@@ -5711,24 +5711,24 @@ def open_gds_viewer_or_copy(proj_gds, proj_md5, cfg_gds, cfg_md5, blk_name=""):
         except Exception:
             pass
     top = tk.Toplevel(w)
-    top.title("GDS 資訊與手動校驗 - " + (blk_name or "[No Block]"))
+    top.title("GDS Info & MD5 Check - " + (blk_name or "[No Block]"))
     top.geometry("760x360")
     top.bind("<Escape>", lambda e: top.destroy())
     f_head = tk.Frame(top, bg="#2C3E50", padx=10, pady=8)
     f_head.pack(fill='x')
-    lbl_status_head = tk.Label(f_head, text="GDS 檔案管理 (點擊下方按鈕進行 MD5 深度比對)", font=("Helvetica", 10, "bold"), fg="#ECF0F1", bg="#2C3E50", image=get_icon("chip", "#ECF0F1") or "", compound='left')
+    lbl_status_head = tk.Label(f_head, text="GDS files (press the button below for a full MD5 compare)", font=("Helvetica", 10, "bold"), fg="#ECF0F1", bg="#2C3E50", image=get_icon("chip", "#ECF0F1") or "", compound='left')
     lbl_status_head.pack(anchor='w')
     f_body = tk.Frame(top, padx=12, pady=10)
     f_body.pack(fill='both', expand=True)
     p_exists = bool(proj_gds and os.path.isfile(proj_gds))
     c_exists = bool(cfg_gds and os.path.isfile(cfg_gds))
-    f_p = tk.LabelFrame(f_body, text="1. HARD_MACROS 計畫 GDS", font=("Helvetica", 9, "bold"), padx=8, pady=6)
+    f_p = tk.LabelFrame(f_body, text="1. Project GDS (HARD_MACROS)", font=("Helvetica", 9, "bold"), padx=8, pady=6)
     f_p.pack(fill='x', pady=4)
-    ent_p = _readonly_entry(f_p, proj_gds if p_exists else "尚未找到檔案", fg="#1E8449" if p_exists else "#C0392B")
+    ent_p = _readonly_entry(f_p, proj_gds if p_exists else "File not found", fg="#1E8449" if p_exists else "#C0392B")
     ent_p.pack(fill='x')
-    f_c = tk.LabelFrame(f_body, text="2. CFG 設定檔之 GDS (LayoutPath)", font=("Helvetica", 9, "bold"), padx=8, pady=6)
+    f_c = tk.LabelFrame(f_body, text="2. GDS in CFG (LayoutPath)", font=("Helvetica", 9, "bold"), padx=8, pady=6)
     f_c.pack(fill='x', pady=4)
-    ent_c = _readonly_entry(f_c, cfg_gds if c_exists else "未指定或不存在: " + safe_unicode(cfg_gds or "-"), fg="#1E8449" if c_exists else "#C0392B")
+    ent_c = _readonly_entry(f_c, cfg_gds if c_exists else "Not set or missing: " + safe_unicode(cfg_gds or "-"), fg="#1E8449" if c_exists else "#C0392B")
     ent_c.pack(fill='x')
     f_bot = tk.Frame(top, padx=10, pady=8)
     f_bot.pack(fill='x')
@@ -5742,7 +5742,7 @@ def open_gds_viewer_or_copy(proj_gds, proj_md5, cfg_gds, cfg_md5, blk_name=""):
         elif p_md5 not in ("-", "Err") and c_md5 not in ("-", "Err"):
             lbl_status_head.config(text="GDS MISMATCH (" + p_md5[-6:] + " != " + c_md5[-6:] + ")", fg="#E74C3C", image=get_icon("cross", "#E74C3C") or "")
         else:
-            lbl_status_head.config(text="校驗完成: Proj(" + p_md5 + ") / CFG(" + c_md5 + ")", fg="#F1C40F", image=get_icon("warn", "#F1C40F") or "")
+            lbl_status_head.config(text="MD5 done: Proj(" + p_md5 + ") / CFG(" + c_md5 + ")", fg="#F1C40F", image=get_icon("warn", "#F1C40F") or "")
         btn_calc.config(text="Recalculate MD5", state="normal")
     def do_calc_md5():
         btn_calc.config(text="Calculating...", state="disabled")
@@ -7814,23 +7814,23 @@ def open_settings_dialog():
         tk.Label(body, text=" " + text, image=get_icon(icon, "#2C3E50") or "", compound='left',
                  font=("Helvetica", 10, "bold"), anchor='w').grid(row=row, column=0, columnspan=3, sticky='w', pady=(10, 2))
     r = 0
-    section(r, "play", u"dvgui 開啟後"); r += 1
-    tk.Checkbutton(body, text=u"自動 Load cfg (Auto Load)", variable=auto_load_cfg_var).grid(row=r, column=0, columnspan=3, sticky='w', padx=16); r += 1
-    tk.Checkbutton(body, text=u"Load 完自動按 Run (Auto Run)", variable=auto_run_var).grid(row=r, column=0, columnspan=3, sticky='w', padx=16); r += 1
-    section(r, "list", u"RUN ALL 開啟方式"); r += 1
-    tk.Radiobutton(body, text=u"同時開（最快）", variable=v_mode, value="parallel").grid(row=r, column=0, columnspan=3, sticky='w', padx=16); r += 1
-    tk.Radiobutton(body, text=u"一個一個開：開啟 → Load →（Run）→ 才開下一個", variable=v_mode, value="seq").grid(row=r, column=0, columnspan=3, sticky='w', padx=16); r += 1
-    section(r, "file", u"要載入哪個 cfg"); r += 1
-    tk.Radiobutton(body, text=u"優先 dvgui_run.cfg，沒有才用 dvgui.cfg", variable=v_newer, value=0).grid(row=r, column=0, columnspan=3, sticky='w', padx=16); r += 1
-    tk.Radiobutton(body, text=u"dvgui.cfg 比 dvgui_run.cfg 新時用 dvgui.cfg（剛用 mkdir & RUN 重新產生過）", variable=v_newer, value=1).grid(row=r, column=0, columnspan=3, sticky='w', padx=16); r += 1
-    section(r, "clock", u"速度"); r += 1
-    tk.Label(body, text=u"dvgui 視窗好了之後，等幾毫秒再按 Load：").grid(row=r, column=0, sticky='w', padx=16)
+    section(r, "play", "After dvgui opens"); r += 1
+    tk.Checkbutton(body, text="Auto Load: press Load with the cfg", variable=auto_load_cfg_var).grid(row=r, column=0, columnspan=3, sticky='w', padx=16); r += 1
+    tk.Checkbutton(body, text="Auto Run: press Run after Load", variable=auto_run_var).grid(row=r, column=0, columnspan=3, sticky='w', padx=16); r += 1
+    section(r, "list", "How RUN ALL opens dvgui"); r += 1
+    tk.Radiobutton(body, text="All at once (fastest)", variable=v_mode, value="parallel").grid(row=r, column=0, columnspan=3, sticky='w', padx=16); r += 1
+    tk.Radiobutton(body, text="One by one: open -> Load -> (Run) -> next", variable=v_mode, value="seq").grid(row=r, column=0, columnspan=3, sticky='w', padx=16); r += 1
+    section(r, "file", "Which cfg to load"); r += 1
+    tk.Radiobutton(body, text="dvgui_run.cfg first, else dvgui.cfg", variable=v_newer, value=0).grid(row=r, column=0, columnspan=3, sticky='w', padx=16); r += 1
+    tk.Radiobutton(body, text="Use dvgui.cfg when it is newer than dvgui_run.cfg (just regenerated by mkdir & RUN)", variable=v_newer, value=1).grid(row=r, column=0, columnspan=3, sticky='w', padx=16); r += 1
+    section(r, "clock", "Speed"); r += 1
+    tk.Label(body, text="Wait before pressing Load (ms):").grid(row=r, column=0, sticky='w', padx=16)
     tk.Spinbox(body, from_=0, to=5000, increment=100, width=6, textvariable=v_delay).grid(row=r, column=1, sticky='w')
-    tk.Label(body, text=u"(預設 200；Load 後欄位被 dvgui 蓋掉時調大)", fg="#7F8C8D").grid(row=r, column=2, sticky='w'); r += 1
-    tk.Label(body, text=u"▶ 按鈕反應間隔（毫秒）：").grid(row=r, column=0, sticky='w', padx=16)
+    tk.Label(body, text="(default 200; raise it if dvgui overwrites the loaded fields)", fg="#7F8C8D").grid(row=r, column=2, sticky='w'); r += 1
+    tk.Label(body, text="Play button check interval (ms):").grid(row=r, column=0, sticky='w', padx=16)
     tk.Spinbox(body, from_=200, to=10000, increment=100, width=6, textvariable=v_trig).grid(row=r, column=1, sticky='w')
-    tk.Label(body, text=u"(預設 1000；越小越快)", fg="#7F8C8D").grid(row=r, column=2, sticky='w'); r += 1
-    section(r, "terminal", u"啟動 dvgui 的指令"); r += 1
+    tk.Label(body, text="(default 1000; smaller = faster)", fg="#7F8C8D").grid(row=r, column=2, sticky='w'); r += 1
+    section(r, "terminal", "Command that starts dvgui"); r += 1
     e_cmd = tk.Entry(body, textvariable=v_cmd, width=70)
     e_cmd.grid(row=r, column=0, columnspan=2, sticky='we', padx=16)
     def do_detect():
@@ -7838,14 +7838,14 @@ def open_settings_dialog():
         if c:
             v_cmd.set(c)
         else:
-            mb.showinfo("Detect", u"找不到正在執行的 dvgui。\n請先手動開一個 dvgui（不要關），再按一次偵測。", parent=top)
+            mb.showinfo("Detect", "No running dvgui found.\nOpen one dvgui by hand (keep it open), then press Detect again.", parent=top)
     b_det = tk.Button(body, text=" Detect", command=do_detect, image=get_icon("search", "#000000") or "", compound='left')
     b_det._icon_done = True
     b_det.grid(row=r, column=2, sticky='w'); r += 1
-    tk.Label(body, text=u"預設 dvgui（經過公司 wrapper）。按 Detect 可抓出 wrapper 背後真正的指令，直接執行可省下 wrapper 的啟動時間。",
+    tk.Label(body, text="Default: dvgui (through the site wrapper). Detect reads the real command behind the wrapper; running it directly skips the wrapper start-up time.",
              fg="#7F8C8D", wraplength=620, justify='left').grid(row=r, column=0, columnspan=3, sticky='w', padx=16); r += 1
-    section(r, "gear", u"其他"); r += 1
-    tk.Checkbutton(body, text=u"dvgui 內部方式不能用時，改用模擬滑鼠鍵盤點 Load（一個一個開）", variable=v_x).grid(row=r, column=0, columnspan=3, sticky='w', padx=16); r += 1
+    section(r, "gear", "Other"); r += 1
+    tk.Checkbutton(body, text="If the in-dvgui hook is not available, click Load by simulated mouse/keyboard (one by one)", variable=v_x).grid(row=r, column=0, columnspan=3, sticky='w', padx=16); r += 1
     f_tools = tk.Frame(body)
     f_tools.grid(row=r, column=0, columnspan=3, sticky='w', padx=16, pady=(4, 0)); r += 1
     def do_log():
@@ -7862,7 +7862,7 @@ def open_settings_dialog():
         show_text_window("Auto Load log", "\n".join(txt.splitlines()[-300:]))
     def do_reset():
         _perl_hook_ok(False)
-        mb.showinfo("Reset", u"已重設：下次 RUN 會重新偵測 dvgui 內部方式能不能用。", parent=top)
+        mb.showinfo("Reset", "Reset done: the next RUN checks again whether the in-dvgui hook works.", parent=top)
     for text, icon, cmd_ in ((" Log", "text", do_log), (" Reset detection", "refresh", do_reset)):
         b = tk.Button(f_tools, text=text, image=get_icon(icon, "#000000") or "", compound='left', command=cmd_)
         b._icon_done = True
@@ -8359,11 +8359,11 @@ def ask_delete_level(block_dir, subdirs, run_files):
     body.pack(fill='both', expand=True)
     tk.Label(body, bitmap="warning", fg="#D35400").grid(row=0, column=0, rowspan=6, sticky='n', padx=(0, 14))
     tk.Label(body, text="Block: " + block_dir, font=("Helvetica", 10, "bold"), anchor='w').grid(row=0, column=1, sticky='w')
-    tk.Label(body, text=u"選擇刪除範圍：", anchor='w').grid(row=1, column=1, sticky='w', pady=(8, 2))
+    tk.Label(body, text="What to delete:", anchor='w').grid(row=1, column=1, sticky='w', pady=(8, 2))
     names = ", ".join([os.path.basename(x) for x in subdirs]) or "-"
-    opts = (("verify", "trash", u"只刪驗證資料夾 (保留 gds)\n  " + names),
-            ("block", "warn", u"刪除整個 Block 資料夾 (連 %s 資料夾本身與 gds 全刪，無法復原)\n  " % os.path.basename(block_dir) + block_dir))
-    cb = tk.Checkbutton(body, text=" " + u"保留 dvgui_run.cfg 等 *_run 檔 (%d 個)" % len(run_files), variable=keep_var,
+    opts = (("verify", "trash", "Verification folders only (gds kept)\n  " + names),
+            ("block", "warn", "The WHOLE block folder (the %s folder itself and gds - cannot be undone)\n  " % os.path.basename(block_dir) + block_dir))
+    cb = tk.Checkbutton(body, text=" " + "Keep dvgui_run.cfg and other *_run files (%d)" % len(run_files), variable=keep_var,
                         image=get_icon("save", "#2980B9") or "", compound='left')
     def on_level():
         if level_var.get() == "block" or not run_files:
@@ -8678,13 +8678,13 @@ def toggle_dir_mode():
     trigger_block_health_refresh()
 def show_help_dialog():
     help_top = tk.Toplevel(w)
-    help_top.title("dvgui 工具使用手冊與標準操作指引 (SOP)")
+    help_top.title("GUI OPEN TOOL - User Guide (SOP)")
     help_top.geometry("780x620")
     help_top.bind("<Escape>", lambda e: help_top.destroy())
     f_header = tk.Frame(help_top, bg="#2C3E50", pady=8)
     f_header.pack(fill='x')
-    tk.Label(f_header, text="dvgui 驗證工具標準作業手冊與流程指引 (SOP)", font=("Helvetica", 12, "bold"), fg="#FFFFFF", bg="#2C3E50").pack()
-    tk.Label(f_header, text="[按 ESC 鍵可隨時關閉此視窗 | 任何輸入框按鍵盤 ↑ 可還原上次輸入記錄]", font=("Helvetica", 9), fg="#BDC3C7", bg="#2C3E50").pack(pady=(2, 0))
+    tk.Label(f_header, text="dvgui Verification Tool - Standard Operating Procedure", font=("Helvetica", 12, "bold"), fg="#FFFFFF", bg="#2C3E50").pack()
+    tk.Label(f_header, text="[ESC closes this window | Up arrow in any entry recalls the previous input]", font=("Helvetica", 9), fg="#BDC3C7", bg="#2C3E50").pack(pady=(2, 0))
     f_tabs = tk.Frame(help_top, bg="#EAEDED", pady=3)
     f_tabs.pack(fill='x')
     f_content = tk.Frame(help_top, bg="#ECF0F1", padx=8, pady=6)
@@ -8712,20 +8712,20 @@ def show_help_dialog():
         set_tab_styles(btn_tab_quick)
         scroll_f = make_scroll_canvas()
         steps = [
-            ("步驟 1：輸入 Project 與 Block 名稱 (或切換工作路徑)",
-             "在介面上方填入專案名 (如 n28) 與模組名 (如 adc_top)。\n★ 替代方式：若您有特定工作資料夾，可點擊「Rule」按鈕切換為「Dir」模式，直接貼上完整路徑。\n★ 實用技巧：任何文字輸入框按【鍵盤 ↑ 向上鍵】，可直接還原上次輸入的歷史記錄！",
+            ("Step 1: Enter Project and Block (or switch to a Dir path)",
+             "Type the project (e.g. n28) and block (e.g. adc_top) at the top.\n* Or press 'Rule' to switch to 'Dir' mode and paste a full working path.\n* Up arrow in any entry recalls the previous input.",
              "#2980B9"),
-            ("步驟 2：點擊「Smart」按鈕 (一鍵智慧自動搜尋)",
-             "直接點擊畫面上的【Smart】按鈕！\n系統會自動在 FROM_DESIGN 目錄中檢索出最新版 CDL 網表、GDS 檔案、power.tcl 與 power_trace.tcl 檔案，自動填寫完畢，完全不必手動尋找檔案路徑。",
+            ("Step 2: Press 'Smart' (one-click search)",
+             "Smart finds the newest CDL netlist, GDS, power.tcl and power_trace.tcl under FROM_DESIGN and fills them in for you.\nWhile a search runs, the top bar and the status cells show 'Searching'.",
              "#27AE60"),
-            ("步驟 3：確認電源與接地 (Power & Ground Trace)",
-             "工具會自動交叉比對 CDL 與 TCL 中之電源 (VDD/VCC) 與接地 (VSS/GND) 網路名稱，確保所有 pin 腳定義正確。",
+            ("Step 3: Check power and ground names",
+             "The tool cross-checks the power (VDD/VCC) and ground (VSS/GND) nets of the CDL and the TCL files (Power Check).",
              "#D35400"),
-            ("步驟 4：點擊「mkdir & RUN dvgui ALL」一鍵建檔並跑驗證",
-             "確認參數無誤後，點擊下方的【mkdir & RUN dvgui ALL】按鈕。\n系統將自動建立 drc/lvs/jump 等子目錄、自動產生設定檔，並立即在背景啟動 Calibre 驗證！",
+            ("Step 4: 'mkdir & RUN dvgui ALL' (or 'mkdir dvgui' without starting dvgui)",
+             "Creates drc/lvs/jump/... folders, writes dvgui.cfg and opens dvgui.\n* Auto Load: dvgui presses Load with dvgui_run.cfg (else dvgui.cfg).\n* Auto Run: dvgui also presses Run.\n* The square play button presses Run in the dvgui windows of the last one-click launch only.\n* Gear button (top right): Settings - open mode, cfg choice, speed, dvgui command.",
              "#8E44AD"),
-            ("步驟 5：透過介面最下方「即時膠囊列」掌握進度",
-             "介面最下方即時膠囊列會自動監控 Calibre 執行狀態：\n★ 黃色 RUN：Calibre 正在背景執行中，每 2.5 秒自動監測並更新。\n★ 綠色 0 / PASS：驗證乾淨通過 (Clean)！\n★ 紅色 ERROR / FAIL：有執行異常或違規錯誤！點擊該膠囊即可查看報告。",
+            ("Step 5: Follow progress in the status bar at the bottom",
+             "The status bar watches Calibre:\n* Yellow RUN: running (checked every 2.5 s).\n* Green 0 / PASS: clean.\n* Red ERROR / FAIL: error or violations - click the capsule to open the report.",
              "#16A085")
         ]
         for title, desc, color in steps:
@@ -8737,17 +8737,17 @@ def show_help_dialog():
         set_tab_styles(btn_tab_capsule)
         scroll_f = make_scroll_canvas()
         capsule_guides = [
-            ("即時膠囊列位置切換 (最下方 ⇋ 最上方)",
-             "★ 預設位置：即時膠囊列預設固定在介面【最下方】（符合現代 IDE 狀態列直覺習慣）。\n★ 切換到最上方：使用滑鼠【右鍵點擊 scan 按鈕】，膠囊列會立即切換到介面頂部！\n★ 切換回最下方：再次用滑鼠【右鍵點擊 scan 按鈕】，即可隨時切換回底部。",
+            ("Status bar position (bottom <-> top)",
+             "* Default: at the bottom of the window.\n* Right-click the scan button to move it to the top, right-click again to move it back.",
              "#16A085"),
-            ("顏色狀態與標籤代表涵義",
-             "● 黃色 (RUN)：Calibre 正在背景執行中。\n● 紅色 (ERROR)：log 檔最後一行包含 ERROR（執行異常）。\n● 綠色 (PASS / 0)：驗證完成且無任何違規或錯誤。\n● 紅色 (FAIL / 數字)：檢測出未豁免的違規錯誤。\n● 灰色 (--)：無 log 檔案或尚未執行。",
+            ("Colors and labels",
+             "* Yellow (RUN): Calibre is running.\n* Red (ERROR): the last log line contains ERROR.\n* Green (PASS / 0): finished without violations.\n* Red (FAIL / number): un-waived violations found.\n* Grey (--): no log yet / not run.",
              "#F39C12"),
-            ("各膠囊按鈕點擊互動功能",
-             "● DRC / ANT 膠囊：點擊開啟【互動式跳過 DB 介面】，可檢視規則名稱並加入 Waive 豁免清單。\n● LVS / JUMP 膠囊：點擊直接開啟【報告檔案檢視視窗 (.rep)】。\n● GDS 膠囊：點擊開啟【GDS 資訊與 MD5 校驗比對視窗】。\n● scan 按鈕：左鍵手動立即刷新；右鍵切換位置。",
+            ("What each capsule does",
+             "* DRC / ANT: opens the DB viewer (rules, Waive list).\n* LVS / JUMP: opens the report (.rep).\n* GDS: opens the GDS info and MD5 compare window.\n* scan: left-click refreshes now; right-click moves the bar.",
              "#2980B9"),
-            ("快捷鍵與輔助技巧",
-             "● 鍵盤 ↑ (向上鍵)：所有文字輸入框均支援還原前次輸入記錄。\n● 鍵盤 ESC 鍵：隨時關閉手冊視窗與各種報告/DB 檢視視窗。\n● Tab 鍵：終端機輸入框與路徑自動補齊。",
+            ("Shortcuts",
+             "* Up arrow: recall the previous input in any entry.\n* ESC: close this guide and the report / DB windows.\n* Tab: path completion in the terminal entry.",
              "#D35400")
         ]
         for title, desc, color in capsule_guides:
@@ -8759,10 +8759,10 @@ def show_help_dialog():
         set_tab_styles(btn_tab_cfg)
         scroll_f = make_scroll_canvas()
         steps = [
-            ("1. 專案與模組設定 (Project & Block)", "輸入專案名稱與模組名稱，或直接切換為 Dir 路徑輸入模式，系統將自動定位相關工作路徑。", "#2980B9"),
-            ("2. 智慧搜尋 (Smart Search)", "點擊 Smart 鈕，自動於 FROM_DESIGN 智慧檢索最新的 CDL、GDS、power.tcl 與 power_trace.tcl 檔案。", "#27AE60"),
-            ("3. 電源比對與填入 (Power Trace)", "自動分析 CDL 與 TCL 中之電源 (Power) 與接地 (Ground) 網路名稱，確保所有 pin 腳定義正確。", "#D35400"),
-            ("4. 建立目錄與執行 (Setup & Execution)", "點擊 mkdir & RUN dvgui ALL 一鍵建立所需驗證子目錄、產生設定檔並啟動 Calibre 驗證。", "#8E44AD")
+            ("1. Project & Block", "Enter project and block names, or switch to Dir mode to type a path; the working folders are located automatically.", "#2980B9"),
+            ("2. Smart Search", "Smart picks the newest CDL, GDS, power.tcl and power_trace.tcl under FROM_DESIGN.", "#27AE60"),
+            ("3. Power Trace", "Power and ground net names are read from the CDL and TCL files and checked against each other.", "#D35400"),
+            ("4. Setup & Execution", "mkdir & RUN dvgui ALL creates the verification folders, writes the cfg files and starts dvgui.", "#8E44AD")
         ]
         for title, desc, color in steps:
             card = tk.Frame(scroll_f, bg="#FFFFFF", bd=1, relief="solid", pady=4, padx=8)
@@ -8773,9 +8773,9 @@ def show_help_dialog():
         set_tab_styles(btn_tab_laker)
         scroll_f = make_scroll_canvas()
         items = [
-            ("工作目錄建立 (Work Location)", "一鍵建立 tf, lib, sch, cdl, gds, pdk 等完整標準 Laker 工作環境子目錄。", "#16A085"),
-            ("技術參考檔案 (PDK / TF / DR / LIB)", "快速檢視與管理技術檔案，支援 cp 複製、ln -s 建立捷徑以及直接開啟 PDF 設計規則手冊。", "#2980B9"),
-            ("電路圖匯入 (Copy / Import SCH)", "選取來源 SCH 資料夾或壓縮檔，一鍵解壓縮並完整匯入至指定之電路設計工作目錄中。", "#E67E22")
+            ("Work Location", "Creates the standard Laker work folders: tf, lib, sch, cdl, gds, pdk.", "#16A085"),
+            ("Tech Files (PDK / TF / DR / LIB)", "Auto/List pick the best match for F/P/T/C/M; cp, ln -s and opening the PDF design rules are supported.", "#2980B9"),
+            ("Copy / Import SCH", "Select a source SCH folder or archive; it is extracted and imported into the design work folder.", "#E67E22")
         ]
         for title, desc, color in items:
             card = tk.Frame(scroll_f, bg="#FFFFFF", bd=1, relief="solid", pady=4, padx=8)
@@ -8786,27 +8786,27 @@ def show_help_dialog():
         set_tab_styles(btn_tab_verify)
         scroll_f = make_scroll_canvas()
         status_guides = [
-            ("Verify > CFG GDS (最新驗證結果)", "驗證執行時間比設定檔中 GDS 的修改時間更新，代表目前驗證報表為最新且有效。", "#27AE60"),
-            ("OUTDATED (驗證已過期)", "CFG 中指定的 GDS 檔案在驗證執行後曾被重新輸出修改過。", "#D35400"),
-            ("NOT_RUN (尚未執行驗證)", "未檢測到 Calibre 驗證記錄檔或完成標記。", "#8E44AD"),
-            ("GDS Match / GDS_MISMATCH (GDS 比對)", "自動比對設定檔中的 Layout GDS 與 HARD_MACROS 目錄下的 GDS MD5 校驗碼。", "#2980B9"),
-            ("驗證報表檢視 (LVS / JUMP / DRC)", "LVS 解析 calibre_lvs.rep；JUMP 解析 .softchk；DRC 自動解析 calibre_drc.db 並支援違規豁免管理。", "#16A085"),
-            ("RD 與 Layout 負責人辨識", "自動偵測 CDL 網表與 GDS 檔案之擁有者帳號，便於即時聯繫相關負責工程師。", "#34495E")
+            ("Verify > CFG GDS (up to date)", "The verification ran after the GDS in the cfg was last changed: the report is current.", "#27AE60"),
+            ("OUTDATED", "The GDS in the cfg was written again after the verification ran.", "#D35400"),
+            ("NOT_RUN", "No Calibre log or finish marker was found.", "#8E44AD"),
+            ("GDS Match / GDS_MISMATCH", "MD5 of the cfg Layout GDS compared with the GDS in HARD_MACROS.", "#2980B9"),
+            ("Reports (LVS / JUMP / DRC)", "LVS reads calibre_lvs.rep; JUMP reads .softchk; DRC reads calibre_drc.db with waiver support.", "#16A085"),
+            ("RD / Layout owner", "Owner accounts of the CDL and GDS files are shown so you know whom to contact.", "#34495E")
         ]
         for title, desc, color in status_guides:
             card = tk.Frame(scroll_f, bg="#FFFFFF", bd=1, relief="solid", pady=4, padx=8)
             card.pack(fill='x', pady=3)
             tk.Label(card, text=title, font=("Helvetica", 9, "bold"), fg=color, bg="#FFFFFF", anchor='w').pack(fill='x')
             tk.Label(card, text=desc, font=("Helvetica", 8), fg="#34495E", bg="#FFFFFF", anchor='w', justify='left').pack(fill='x', pady=(1, 0))
-    btn_tab_quick = tk.Button(f_tabs, text="★ 標準作業流程 (SOP)", command=render_tab_quick, font=("Helvetica", 9, "bold"), padx=6, pady=2)
+    btn_tab_quick = tk.Button(f_tabs, text="Quick Start (SOP)", command=render_tab_quick, font=("Helvetica", 9, "bold"), padx=6, pady=2)
     btn_tab_quick.pack(side='left', padx=2)
-    btn_tab_capsule = tk.Button(f_tabs, text="● 膠囊列與快捷操作", command=render_tab_capsule, font=("Helvetica", 9, "bold"), padx=6, pady=2)
+    btn_tab_capsule = tk.Button(f_tabs, text="Status Bar & Shortcuts", command=render_tab_capsule, font=("Helvetica", 9, "bold"), padx=6, pady=2)
     btn_tab_capsule.pack(side='left', padx=2)
-    btn_tab_cfg = tk.Button(f_tabs, text="1. CFG 設定流程", command=render_tab_cfg, font=("Helvetica", 9, "bold"), padx=6, pady=2)
+    btn_tab_cfg = tk.Button(f_tabs, text="1. CFG Setup", command=render_tab_cfg, font=("Helvetica", 9, "bold"), padx=6, pady=2)
     btn_tab_cfg.pack(side='left', padx=2)
-    btn_tab_laker = tk.Button(f_tabs, text="2. Laker 管理指南", command=render_tab_laker, font=("Helvetica", 9, "bold"), padx=6, pady=2)
+    btn_tab_laker = tk.Button(f_tabs, text="2. Laker Manager", command=render_tab_laker, font=("Helvetica", 9, "bold"), padx=6, pady=2)
     btn_tab_laker.pack(side='left', padx=2)
-    btn_tab_verify = tk.Button(f_tabs, text="3. 驗證狀態手冊", command=render_tab_verify, font=("Helvetica", 9, "bold"), padx=6, pady=2)
+    btn_tab_verify = tk.Button(f_tabs, text="3. Verification Status", command=render_tab_verify, font=("Helvetica", 9, "bold"), padx=6, pady=2)
     btn_tab_verify.pack(side='left', padx=2)
     curr_m = mode_var.get()
     if curr_m == "verify":
@@ -8903,7 +8903,7 @@ def toggle_block_health_auto_wrap(event=None):
     if _bh_auto_wrap[0]:
         install_fixed_auto_wrap(f_bh_badges, padx=2, pady=1)
         refresh_fixed_auto_wrap(f_bh_badges)
-        log("> 狀態列按鈕自動換行：開啟（再雙擊 O 關閉）")
+        log("> Status bar wrap: ON (double-click O to turn off)")
     else:
         try:
             f_bh_badges.unbind("<Configure>")
@@ -8917,7 +8917,7 @@ def toggle_block_health_auto_wrap(event=None):
                 pass
         f_bh_badges.config(height=1)
         f_bh_badges.pack_propagate(True)
-        log("> 狀態列按鈕自動換行：關閉")
+        log("> Status bar wrap: OFF")
     return "break"
 def toggle_block_health_position(event=None):
     if 'f_block_health' not in globals() or not f_block_health.winfo_exists():
@@ -8928,12 +8928,12 @@ def toggle_block_health_position(event=None):
         _bh_position[0] = "top"
         f_block_health.pack_forget()
         f_block_health.pack(side='top', fill='x', before=f_top_bar)
-        log("> 即時膠囊列已切換至介面頂部 (右鍵點擊 scan 可切換回最下方)")
+        log("> Status bar moved to the top (right-click scan to move it back)")
     else:
         _bh_position[0] = "bottom"
         f_block_health.pack_forget()
         f_block_health.pack(side='bottom', fill='x', before=f_top_bar)
-        log("> 即時膠囊列已切換至介面最下方 (右鍵點擊 scan 可切換回頂部)")
+        log("> Status bar moved to the bottom (right-click scan to move it to the top)")
 btn_bh_refresh = tk.Button(f_block_health, text="scan", command=on_manual_scan_click, font=("Helvetica", 8, "bold"), bg="#34495E", fg="#FFFFFF", activebackground="#1ABC9C", activeforeground="#FFFFFF", relief="flat", padx=6, pady=1)
 btn_bh_refresh.pack(side='right', padx=2)
 btn_bh_refresh.bind("<Button-3>", toggle_block_health_position)
@@ -9725,7 +9725,7 @@ def restore_session_state():
     except Exception as e:
         log("> Restore session error: " + safe_unicode(e))
     if restored:
-        log("> 已還原上次工作階段：%s / %s" % (sess.get("project", "-"), sess.get("block", "-")))
+        log("> Restored last session: %s / %s" % (sess.get("project", "-"), sess.get("block", "-")))
     return restored
 
 def _on_toplevel_map(event):
