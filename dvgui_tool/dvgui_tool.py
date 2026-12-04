@@ -193,6 +193,23 @@ STARTUP_SECOND_SEG = get_current_username()
 # Bitmap icons (XBM generated at runtime from ASCII art; no image files).
 # ---------------------------------------------------------------------------
 ICON_ART = {
+    "wand": [
+        "..........#.....",
+        ".........###....",
+        "..........#.....",
+        "....#...........",
+        "...###......#...",
+        "....#......###..",
+        "............#...",
+        ".........##.....",
+        "........###.....",
+        ".......###......",
+        "......###.......",
+        ".....###........",
+        "....###.........",
+        "...###..........",
+        "..###...........",
+        "..##............"],
     "folder": [
         "................",
         "................",
@@ -657,7 +674,9 @@ def get_icon(name, fg="#FFFFFF"):
 _BUTTON_ICON_RULES = [
     (lambda t: t == "T", "terminal", True),
     (lambda t: t == "K", "folder", True),
-    (lambda t: t == "Run" or t.startswith("RUN ") or t.startswith("mkdir &") or t.startswith("Re-run"), "play", False),
+    (lambda t: t == "Auto", "wand", True),
+    (lambda t: t == "List", "list", True),
+    (lambda t: t == "Sync", "link", True),
     (lambda t: t in ("O", "scan", "scan.", "sleep"), "refresh", None),
     (lambda t: t.startswith("Delete Dirs"), "trash", False),
     (lambda t: t == "Smart" or t.startswith("Searching"), "search", False),
@@ -742,6 +761,99 @@ def auto_iconize(root_widget):
         except Exception:
             pass
 
+def _status_char_width(lbl):
+    cw = getattr(lbl, "_char_width", None)
+    if cw is None:
+        try:
+            cw = int(lbl.cget("width")) if not str(lbl.cget("image")) else 0
+        except Exception:
+            cw = 0
+        lbl._char_width = cw
+    return cw
+
+def _status_pixel_width(lbl, text):
+    """Pixel width = icon + max(reserved characters, actual text)."""
+    try:
+        font = lbl.cget("font")
+        zero = int(lbl.tk.call("font", "measure", font, "0"))
+        need = int(lbl.tk.call("font", "measure", font, safe_unicode(text) or " "))
+    except Exception:
+        zero, need = 8, 8 * len(text or " ")
+    reserved = zero * max(_status_char_width(lbl), 3)
+    return 20 + max(reserved, need)
+
+def ask_choice(title, message, choices, kind="question", parent=None, default=0):
+    """Modal choice dialog. choices: [(value, label, icon_name, color)].
+    Every button carries a bitmap icon so the action is obvious."""
+    parent = parent or globals().get("w")
+    top = tk.Toplevel(parent)
+    top.title(title or "")
+    try:
+        top.transient(parent)
+    except Exception:
+        pass
+    top.resizable(False, False)
+    result = [choices[-1][0]]
+    body = tk.Frame(top, padx=16, pady=14)
+    body.pack(fill='both', expand=True)
+    bm_color = {"warning": "#D35400", "error": "#C0392B", "info": "#2980B9"}.get(kind, "#2980B9")
+    tk.Label(body, bitmap=(kind if kind in ("question", "warning", "error", "info") else "question"),
+             fg=bm_color).pack(side='left', anchor='n', padx=(0, 14))
+    tk.Label(body, text=message, justify='left', anchor='w', wraplength=560,
+             font=("Helvetica", 10)).pack(side='left', fill='both', expand=True)
+    bar = tk.Frame(top, padx=12, pady=10)
+    bar.pack(fill='x')
+    buttons = []
+    def choose(value):
+        result[0] = value
+        top.destroy()
+    for value, label, icon, color in reversed(choices):
+        b = tk.Button(bar, text=" " + label, compound='left', bg=color, fg="#FFFFFF",
+                      activebackground=color, activeforeground="#FFFFFF",
+                      font=("Helvetica", 9, "bold"), padx=10, pady=3,
+                      command=lambda v=value: choose(v))
+        img = get_icon(icon, "#FFFFFF") if icon else None
+        if img:
+            b.config(image=img)
+        b._icon_done = True
+        b.pack(side='right', padx=4)
+        buttons.insert(0, b)
+    top.bind("<Escape>", lambda e: choose(choices[-1][0]))
+    top.bind("<Return>", lambda e: choose(choices[default][0]))
+    top.protocol("WM_DELETE_WINDOW", lambda: choose(choices[-1][0]))
+    try:
+        top.update_idletasks()
+        if parent is not None:
+            x = parent.winfo_rootx() + max(0, (parent.winfo_width() - top.winfo_reqwidth()) // 2)
+            y = parent.winfo_rooty() + max(0, (parent.winfo_height() - top.winfo_reqheight()) // 3)
+            top.geometry("+%d+%d" % (x, y))
+        top.wait_visibility()
+        top.grab_set()
+        buttons[default].focus_set()
+    except Exception:
+        pass
+    top.wait_window()
+    return result[0]
+
+_DANGER_WORDS = ("delet", "overwrite", "warning", "remove", "invalid")
+
+def _dialog_kind(title, message):
+    t = (safe_unicode(title) + " " + safe_unicode(message)[:80]).lower()
+    return "warning" if any([k in t for k in _DANGER_WORDS]) else "question"
+
+def _icon_askyesno(title=None, message=None, **opts):
+    kind = _dialog_kind(title, message)
+    yes_color = "#C0392B" if kind == "warning" else "#27AE60"
+    return ask_choice(title, message, [(True, "Yes", "check", yes_color), (False, "No", "cross", "#7F8C8D")],
+                      kind=kind, parent=opts.get("parent")) is True
+
+def _icon_askokcancel(title=None, message=None, **opts):
+    return ask_choice(title, message, [(True, "OK", "check", "#27AE60"), (False, "Cancel", "cross", "#7F8C8D")],
+                      kind=_dialog_kind(title, message), parent=opts.get("parent")) is True
+
+mb.askyesno = _icon_askyesno
+mb.askokcancel = _icon_askokcancel
+
 def status_label(lbl, kind, text=""):
     """Status cell: built-in-style bitmap + short text.
     kind: ok, warn, err, new, same, none"""
@@ -753,10 +865,15 @@ def status_label(lbl, kind, text=""):
     try:
         if kind not in palette:
             lbl.config(text="", image="", compound='none')
+            cw = _status_char_width(lbl)
+            if cw:
+                lbl.config(width=cw)
             return
         icon_name, color = palette[kind]
         img = get_icon(icon_name, color)
         lbl.config(text=text, fg=color, image=img or "", compound='left')
+        if img:
+            lbl.config(width=_status_pixel_width(lbl, text))
     except Exception:
         try:
             lbl.config(text=text)
@@ -6283,7 +6400,6 @@ def _build_verify_mgmt_cards():
     btn_rerun = tk.Button(f_batch, text="Re-run OUTDATED / MISS (%d)" % len(outdated), state=("normal" if outdated else "disabled"),
                           command=lambda items=list(outdated): rerun_folders(items), bg="#D35400", fg="#FFFFFF", font=("Helvetica", 9, "bold"))
     btn_rerun.pack(side='left', padx=2)
-    decorate_button(btn_rerun, "play", False)
     ToolTip(btn_rerun, "一鍵重新執行所有過期 (GDS 比 CFG 新) 或尚未執行的驗證項目")
     tk.Label(f_batch, text="Scanned: " + datetime.datetime.fromtimestamp(b.get("scan_time", time.time())).strftime("%H:%M:%S"), fg="#7F8C8D", image=get_icon("clock", "#7F8C8D") or "", compound='left').pack(side='right', padx=4)
     auto_iconize(scrollable_frame_vm)
@@ -6719,7 +6835,7 @@ def update_dynamic_folder_ui():
     for fn in all_run_folders:
         btn1 = tk.Button(frame_single_run_btns, text="RUN " + fn, command=lambda f=fn: run_single_folder(f), bg="#5C7A95", fg="#FFFFFF", activebackground="#5C7A95", activeforeground="#FFFFFF")
         btn1.pack(side='left', fill='x', expand=True, padx=2)
-        decorate_button(btn1, "play", False)
+
 
 def sync_vars_from_text():
     global syncing_from_text
@@ -6827,6 +6943,17 @@ def recursive_delete(path):
         except Exception as e:
             log("> Delete symlink error: " + safe_unicode(e))
             return False
+    if os.path.isfile(path):
+        try:
+            try:
+                os.remove(path)
+            except OSError:
+                os.chmod(path, 0o666)
+                os.remove(path)
+            return True
+        except Exception as e:
+            log("> Delete file error: " + safe_unicode(e))
+            return False
     errors = []
     def onerror(func, p, exc_info):
         try:
@@ -6852,17 +6979,46 @@ def clean_subdirs_files():
     if not subdirs_to_delete:
         mb.showinfo("Info", "No cleanable subdirectories found (gds excluded, owner must be current user).")
         return
-    msg = "The following subdirectories and their contents will be deleted:\n\n" + "\n".join(["- " + os.path.basename(p) + " (" + p + ")" for p in subdirs_to_delete]) + "\n\nProceed with deletion?"
-    if not mb.askyesno("Confirm Deletion", msg):
+    run_files = []
+    for sp_dir in subdirs_to_delete:
+        for f in list_dir_safe(sp_dir):
+            if "_run" in f.lower() and os.path.isfile(os.path.join(sp_dir, f)):
+                run_files.append(os.path.join(os.path.basename(sp_dir), f))
+    msg = "The following subdirectories and their contents will be deleted:\n\n" + "\n".join(["- " + os.path.basename(p) + " (" + p + ")" for p in subdirs_to_delete])
+    if run_files:
+        shown = run_files[:12] + (["... (%d more)" % (len(run_files) - 12)] if len(run_files) > 12 else [])
+        msg += "\n\nThese folders contain *_run files (e.g. dvgui_run.cfg):\n" + "\n".join(["  " + x for x in shown])
+        msg += "\n\nKeep the *_run files?"
+        choice = ask_choice("Confirm Deletion", msg, [
+            ("keep", "Delete, keep *_run files", "save", "#2980B9"),
+            ("all", "Delete everything", "trash", "#C0392B"),
+            (None, "Cancel", "cross", "#7F8C8D")], kind="warning")
+    else:
+        choice = "all" if mb.askyesno("Confirm Deletion", msg + "\n\nProceed with deletion?") else None
+    if not choice:
         return
     deleted_count = 0
+    kept = 0
     error_msgs = []
     for path in subdirs_to_delete:
-        if recursive_delete(path):
+        if choice == "keep":
+            ok = True
+            for f in list_dir_safe(path):
+                child = os.path.join(path, f)
+                if "_run" in f.lower() and os.path.isfile(child):
+                    kept += 1
+                    continue
+                if not recursive_delete(child):
+                    ok = False
+        else:
+            ok = recursive_delete(path)
+        if ok:
             deleted_count += 1
         else:
             error_msgs.append(os.path.basename(path) + ": could not be fully deleted (check permissions)")
-    result_msg = "Successfully deleted %d subdirectories." % deleted_count
+    result_msg = "Successfully cleaned %d subdirectories." % deleted_count
+    if choice == "keep":
+        result_msg += "\nKept %d *_run file(s)." % kept
     power_tcl_src = resolve_path(var_pwr_tcl_drc.get())
     restored = []
     if power_tcl_src and os.path.isfile(power_tcl_src):
