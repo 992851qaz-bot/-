@@ -7307,7 +7307,7 @@ sub _autoload {
     my ($mw, $n) = @_;
     my $b = _find($mw);
     unless ($b) {
-        if ($n < 60) { $mw->after(300, sub { eval { _autoload($mw, $n + 1) } }); }
+        if ($n < 90) { $mw->after(200, sub { eval { _autoload($mw, $n + 1) } }); }
         else { _log("Load button not found"); }
         return;
     }
@@ -7334,7 +7334,7 @@ eval {
         my $mw = $orig->(@_);
         if (!$done++) {
             _log("main window created");
-            eval { $mw->after(1200, sub { eval { _autoload($mw, 0) } }) };
+            eval { $mw->after(400, sub { eval { _autoload($mw, 0) } }) };
         }
         return $mw;
     };
@@ -7349,8 +7349,39 @@ def _perl_hook_dir():
 def _perl_marker(work_dir):
     return os.path.join(_perl_hook_dir(), "done_" + os.path.realpath(work_dir).replace("/", "%"))
 
+def _perl_hook_ok(set_to=None):
+    """Remember whether the Perl hook works here; then dvgui windows open in parallel."""
+    f = os.path.join(_perl_hook_dir(), "hook_ok")
+    try:
+        if set_to is True and not os.path.exists(f):
+            open(f, "w").close()
+        elif set_to is False and os.path.exists(f):
+            os.remove(f)
+    except Exception:
+        pass
+    return os.path.exists(f)
+
+def _perl_fast_watch(work_dir, cfg, t0):
+    if os.path.exists(_perl_marker(work_dir)):
+        log("> Auto Load CFG (%s): loaded %s  (inside dvgui)" % (os.path.basename(work_dir), cfg))
+        return
+    if time.time() - t0 < 25:
+        return w.after(300, lambda: _perl_fast_watch(work_dir, cfg, t0))
+    _perl_log_report(work_dir, t0)
+    _perl_hook_ok(False)
+    log("> Auto Load CFG (%s): not loaded - please press Load in that dvgui (next RUN uses the slower safe mode)"
+        % os.path.basename(work_dir))
+
 def _perl_log_report(work_dir, since):
     """Show what the Perl module inside dvgui did (or that it never loaded)."""
+    mine = _perl_log_lines(work_dir, since)
+    if not mine:
+        log("> Auto Load CFG: Perl hook was not loaded by dvgui (wrapper may clear PERL5OPT) - trying X click")
+    else:
+        for l in mine[-4:]:
+            log(">   perl hook: " + l.split(" : ", 1)[-1])
+
+def _perl_log_lines(work_dir, since):
     f = os.path.join(_perl_hook_dir(), "autoload.log")
     key = "cwd=" + os.path.realpath(work_dir) + " "
     lines = []
@@ -7363,12 +7394,17 @@ def _perl_log_report(work_dir, since):
                 fh.close()
     except Exception:
         lines = []
-    mine = [l for l in lines if key in l]
-    if not mine:
-        log("> Auto Load CFG: Perl hook was not loaded by dvgui (wrapper may clear PERL5OPT) - trying X click")
-    else:
-        for l in mine[-4:]:
-            log(">   perl hook: " + l.split(" : ", 1)[-1])
+    out = []
+    for l in lines:
+        if key not in l:
+            continue
+        try:
+            t = time.mktime(time.strptime(l.split(" pid=", 1)[0].strip(), "%a %b %d %H:%M:%S %Y"))
+        except Exception:
+            t = since
+        if t >= int(since) - 1:
+            out.append(l)
+    return out
 
 def dvgui_perl_env(work_dir):
     """Environment for launching dvgui with the Perl auto-Load module, or None."""
@@ -7424,6 +7460,12 @@ _DVGUI_TITLE_RE = re.compile(r"physical design verification|dvgui", re.I)
 def _xq_launch_next():
     if _xq["busy"] or not _xq["queue"]:
         return
+    if _perl_hook_ok():
+        # the hook just proved itself: start the rest in parallel
+        rest, _xq["queue"] = _xq["queue"], []
+        for d in rest:
+            launch_dvgui_process(d)
+        return
     work_dir = _xq["queue"].pop(0)
     xa = None if os.environ.get("DVGUI_AUTOLOAD_X") == "0" else get_xauto()
     if xa is None:
@@ -7469,15 +7511,27 @@ def _xq_step(st):
     xa = get_xauto()
     try:
         now = time.time()
+        if st["step"] in ("window", "perlwait") and os.path.exists(_perl_marker(st["dir"])):
+            # the Perl module inside dvgui pressed Load: no X work needed
+            _perl_hook_ok(True)
+            return _xq_done(st, "loaded " + st["cfg"] + "  (inside dvgui)")
         if st["step"] == "window":
             for win, title in xa.titled_windows().items():
                 if win not in st["before"] and _DVGUI_TITLE_RE.search(title):
-                    st["win"], st["step"], st["t1"] = win, "button", now
+                    st["win"], st["step"], st["t3"] = win, "perlwait", now
                     break
             else:
                 if now - st["t0"] > 30:
                     return _xq_done(st, "dvgui window did not appear - press Load yourself")
-            return w.after(400, lambda: _xq_step(st))
+            return w.after(300, lambda: _xq_step(st))
+        if st["step"] == "perlwait":
+            if "hook_loaded" not in st:
+                st["hook_loaded"] = bool(_perl_log_lines(st["dir"], st["t0"]))
+            if st["hook_loaded"] and now - st["t3"] < 4:
+                return w.after(150, lambda: _xq_step(st))
+            _perl_log_report(st["dir"], st["t0"])
+            st["step"], st["t1"] = "button", now
+            return w.after(10, lambda: _xq_step(st))
         if st["step"] == "button":
             found = xa.find_button_row(st["win"])
             if not found:
@@ -7485,18 +7539,8 @@ def _xq_step(st):
                     return _xq_done(st, "Load button not found - press Load yourself")
                 return w.after(400, lambda: _xq_step(st))
             st["btn"] = found
-            st["step"], st["t3"] = "perlwait", now
-            return w.after(400, lambda: _xq_step(st))
-        if st["step"] == "perlwait":
-            # the Perl module inside dvgui may already have pressed Load
-            mk = _perl_marker(st["dir"])
-            if os.path.exists(mk):
-                return _xq_done(st, "loaded " + st["cfg"] + "  (inside dvgui)")
-            if now - st["t3"] < 5:
-                return w.after(300, lambda: _xq_step(st))
-            _perl_log_report(st["dir"], st["t0"])
             st["step"] = "click"
-            return w.after(100, lambda: _xq_step(st))
+            return w.after(10, lambda: _xq_step(st))
         if st["step"] == "click":
             st["before_dlg"] = set(xa.titled_windows().keys())
             btn, a = st["btn"]
@@ -7536,8 +7580,18 @@ def launch_dvgui_process(work_dir):
         if hasattr(os, 'setsid'):
             kwargs['preexec_fn'] = os.setsid
         cmd = _dvgui_wrapper_cmd(work_dir)
-        if not cmd and _dvgui_pick_cfg(work_dir) and ui_val("auto_load_cfg_var") not in ("", "0"):
-            # decided on the UI thread: X automation (xhost +) or Tk send
+        auto_on = ui_val("auto_load_cfg_var") not in ("", "0")
+        perl_env = dvgui_perl_env(work_dir) if (not cmd and auto_on and _perl_hook_ok()) else None
+        if perl_env:
+            # fast mode: the Perl hook worked before -> open all dvgui windows at once
+            kwargs['env'] = perl_env
+            sp.Popen(["dvgui"], **kwargs)
+            cfg_now = _dvgui_pick_cfg(work_dir)
+            log("> dvgui in " + work_dir + "  (auto Load " + os.path.basename(cfg_now) + ")")
+            t0 = time.time()
+            run_on_main(lambda: w.after(300, lambda: _perl_fast_watch(work_dir, cfg_now, t0)))
+        elif not cmd and _dvgui_pick_cfg(work_dir) and auto_on:
+            # safe mode: one window at a time (Perl hook, then X click as fallback)
             _xq["queue"].append(work_dir)
             run_on_main(_xq_launch_next)
         elif cmd:
