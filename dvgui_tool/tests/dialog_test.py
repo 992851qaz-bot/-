@@ -38,8 +38,5 @@ print("lvs after verify+keep:", sorted(os.listdir(os.path.join(blk, "lvs"))))
 print("gds kept:", os.path.isdir(os.path.join(blk, "gds")))
 w.after(800, lambda: answer("block", True, False))
 g["clean_subdirs_files"](); pump(0.5)
-left = []
-for r, ds, fs in os.walk(blk):
-    left += [os.path.relpath(os.path.join(r, f), blk) for f in fs]
-print("block after block+keep:", sorted(left))
+print("block folder exists after whole-block delete:", os.path.exists(blk))
 g["on_main_window_close"]()

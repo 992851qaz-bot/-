@@ -193,6 +193,23 @@ STARTUP_SECOND_SEG = get_current_username()
 # Bitmap icons (XBM generated at runtime from ASCII art; no image files).
 # ---------------------------------------------------------------------------
 ICON_ART = {
+    "undo": [
+        "................",
+        "....#...........",
+        "...##...........",
+        "..##########....",
+        ".############...",
+        "..##########.#..",
+        "...##.......##..",
+        "....#........##.",
+        ".............##.",
+        ".............##.",
+        "............###.",
+        "...###########..",
+        "...##########...",
+        "...#########....",
+        "................",
+        "................"],
     "fetch": [
         ".......##.......",
         ".......##.......",
@@ -746,6 +763,10 @@ def recolor_button_icon(btn):
     """Recolor an existing icon after a fg/state change."""
     try:
         name = getattr(btn, "_icon_name", None)
+        by_text = getattr(btn, "_icon_by_text", None)
+        if by_text:
+            name = by_text.get(safe_unicode(btn.cget("text")).strip(), name)
+            btn._icon_name = name
         if not name:
             return
         fg = btn.cget("fg") or "#000000"
@@ -6720,6 +6741,120 @@ def update_auto_time_correction_from_cfg(force=False, precomputed=None):
     update_auto_time_label()
     return False
 
+# ---- Auto Load into the dvgui window itself (Tk "send") -------------------
+# dvgui is a Tk program on the same X display.  Tk lets one Tk program run
+# Tcl in another one ("send"), so once a new dvgui window appears we press
+# its Load button for the user and answer its file dialog with
+# dvgui_run.cfg (or dvgui.cfg) of that dvgui's working directory.
+_dvgui_known_interps = set()
+_dvgui_watch = {"until": 0.0, "running": False}
+
+_DVGUI_FIND_TCL = r"""
+proc __dvt_find {w} {
+    foreach c [winfo children $w] {
+        if {[winfo class $c] == "Button"} {
+            if {[catch {$c cget -text} t] == 0 && [string match -nocase "load*" [string trim $t]]} {return $c}
+        }
+        set r [__dvt_find $c]
+        if {$r != ""} {return $r}
+    }
+    return ""
+}
+set __dvt_t [wm title .]
+foreach __dvt_c [winfo children .] {
+    if {[winfo toplevel $__dvt_c] == $__dvt_c} {append __dvt_t " | " [wm title $__dvt_c]}
+}
+set __dvt_b [__dvt_find .]
+set __dvt_cmd ""
+if {$__dvt_b != ""} {catch {set __dvt_cmd [$__dvt_b cget -command]}}
+list [pwd] $__dvt_t $__dvt_b $__dvt_cmd
+"""
+
+_DVGUI_LOAD_TCL = r"""
+set ::__dvt_file {%s}
+if {[info commands tk_getOpenFile] == ""} {catch {auto_load tk_getOpenFile}}
+if {[info commands __dvt_orig_open] == "" && [info commands tk_getOpenFile] != ""} {
+    rename tk_getOpenFile __dvt_orig_open
+    proc tk_getOpenFile {args} {
+        rename tk_getOpenFile {}
+        rename __dvt_orig_open tk_getOpenFile
+        return $::__dvt_file
+    }
+}
+catch {%s invoke}
+if {[info commands __dvt_orig_open] != ""} {
+    rename tk_getOpenFile {}
+    rename __dvt_orig_open tk_getOpenFile
+}
+"""
+
+def _tk_interps():
+    try:
+        return set(w.tk.splitlist(w.tk.call("winfo", "interps")))
+    except Exception:
+        return set()
+
+def _dvgui_watch_begin():
+    try:
+        if not auto_load_cfg_var.get():
+            return
+    except Exception:
+        return
+    if not _dvgui_watch["running"]:
+        _dvgui_known_interps.update(_tk_interps())
+    _dvgui_watch["until"] = time.time() + 45
+    if not _dvgui_watch["running"]:
+        _dvgui_watch["running"] = True
+        w.after(700, _dvgui_watch_tick)
+
+def _dvgui_pick_cfg(d):
+    for name in ("dvgui_run.cfg", "dvgui.cfg"):
+        f = os.path.join(d, name)
+        try:
+            if os.path.isfile(f) and os.path.getsize(f) > 0:
+                return f
+        except Exception:
+            pass
+    return ""
+
+def _dvgui_watch_tick():
+    try:
+        me = safe_unicode(w.tk.call("tk", "appname"))
+    except Exception:
+        me = ""
+    for name in sorted(_tk_interps() - _dvgui_known_interps):
+        if name == me:
+            _dvgui_known_interps.add(name)
+            continue
+        try:
+            info = w.tk.splitlist(w.tk.call("send", name, _DVGUI_FIND_TCL))
+        except Exception as e:
+            msg = safe_unicode(e)
+            if "insecure" in msg.lower():
+                _dvgui_known_interps.add(name)
+                log("> Auto Load CFG: X server refuses Tk send (xhost +?) - please press Load in dvgui yourself.")
+            continue  # window may still be starting: try again next tick
+        cwd, title, btn, cmd = [safe_unicode(x) for x in (list(info) + ["", "", "", ""])[:4]]
+        if not re.search(r"dvgui|verification", title, re.I):
+            _dvgui_known_interps.add(name)
+            continue
+        if not btn:
+            continue  # widgets not built yet
+        _dvgui_known_interps.add(name)
+        cfg = _dvgui_pick_cfg(cwd)
+        if not cfg:
+            log("> Auto Load CFG: no dvgui_run.cfg / dvgui.cfg in " + cwd)
+            continue
+        try:
+            w.tk.call("send", "-async", name, _DVGUI_LOAD_TCL % (cfg.replace("}", ""), btn))
+            log("> Auto Load CFG into dvgui [%s]: %s   (Load = %s %s)" % (name, cfg, btn, cmd))
+        except Exception as e:
+            log("> Auto Load CFG failed (%s): %s  (Load command: %s)" % (name, safe_unicode(e), cmd))
+    if time.time() < _dvgui_watch["until"]:
+        w.after(700, _dvgui_watch_tick)
+    else:
+        _dvgui_watch["running"] = False
+
 def launch_dvgui_process(work_dir):
     cfg = os.path.join(work_dir, "dvgui_run.cfg")
     try:
@@ -6733,6 +6868,7 @@ def launch_dvgui_process(work_dir):
         kwargs = dict(cwd=work_dir, stdin=devnull, stdout=devnull, stderr=devnull, close_fds=True)
         if hasattr(os, 'setsid'):
             kwargs['preexec_fn'] = os.setsid
+        run_on_main(_dvgui_watch_begin)
         sp.Popen(["dvgui"], **kwargs)
         log("> dvgui in " + work_dir)
     except Exception as e:
@@ -7102,16 +7238,21 @@ def ask_delete_level(block_dir, subdirs, run_files):
     tk.Label(body, text=u"選擇刪除範圍：", anchor='w').grid(row=1, column=1, sticky='w', pady=(8, 2))
     names = ", ".join([os.path.basename(x) for x in subdirs]) or "-"
     opts = (("verify", "trash", u"只刪驗證資料夾 (保留 gds)\n  " + names),
-            ("block", "warn", u"刪除整個 Block 資料夾 (含 gds，無法復原)\n  " + block_dir))
+            ("block", "warn", u"刪除整個 Block 資料夾 (連 %s 資料夾本身與 gds 全刪，無法復原)\n  " % os.path.basename(block_dir) + block_dir))
+    cb = tk.Checkbutton(body, text=" " + u"保留 dvgui_run.cfg 等 *_run 檔 (%d 個)" % len(run_files), variable=keep_var,
+                        image=get_icon("save", "#2980B9") or "", compound='left')
+    def on_level():
+        if level_var.get() == "block" or not run_files:
+            keep_var.set(0)
+            cb.config(state='disabled')
+        else:
+            cb.config(state='normal')
     for i, (val, icon, text) in enumerate(opts):
         tk.Radiobutton(body, text=" " + text, variable=level_var, value=val, justify='left', anchor='w',
                        image=get_icon(icon, "#C0392B" if val == "block" else "#2C3E50") or "", compound='left',
-                       indicatoron=1).grid(row=2 + i, column=1, sticky='w', pady=2)
-    cb = tk.Checkbutton(body, text=" " + u"保留 dvgui_run.cfg 等 *_run 檔 (%d 個)" % len(run_files), variable=keep_var,
-                        image=get_icon("save", "#2980B9") or "", compound='left')
+                       indicatoron=1, command=on_level).grid(row=2 + i, column=1, sticky='w', pady=2)
     cb.grid(row=4, column=1, sticky='w', pady=(8, 2))
-    if not run_files:
-        cb.config(state='disabled')
+    on_level()
     bar = tk.Frame(top, padx=12, pady=10)
     bar.pack(fill='x')
     def do_ok():
@@ -7175,9 +7316,16 @@ def clean_subdirs_files():
         if not is_owner_current_user(dir_path):
             mb.showerror("Delete", "You are not the owner of:\n" + dir_path)
             return
-        if not mb.askyesno("Delete whole block", "Really delete the WHOLE block folder (including gds)?\n\n" + dir_path
-                           + ("\n\n*_run files will be kept." if keep_run else "")):
+        _pj = project_var.get().strip()
+        bad_roots = set([os.path.abspath(x) for x in (os.path.expanduser("~"), "/", HOME_ROOT,
+                                                      home_path(_pj, "HARD_MACROS") if _pj else "", home_path(_pj) if _pj else "") if x])
+        if dir_path in bad_roots or len([x for x in dir_path.split(os.sep) if x]) < 3:
+            mb.showerror("Delete", "Refusing to delete this folder (not a block folder):\n" + dir_path)
             return
+        if not mb.askyesno("Delete whole block", "Really delete the WHOLE block folder '%s' itself (including gds)?\n\n%s"
+                           % (os.path.basename(dir_path), dir_path)):
+            return
+        keep_run = False
         targets = [dir_path]
     else:
         if not subdirs_to_delete:
@@ -7761,9 +7909,9 @@ ToolTip(btn_clean_subdirs, "刪除 Dir 目錄下所有子資料夾（gds 除外�
 cb_smart = tk.Checkbutton(f3, text="Auto Smart", variable=smart_var, command=on_smart_toggle)
 cb_smart.pack(side='left')
 auto_load_cfg_var = tk.IntVar(value=1)
-cb_auto_load = tk.Checkbutton(f3, text="Auto Load CFG", variable=auto_load_cfg_var)
+cb_auto_load = tk.Checkbutton(f3, text="Auto Load", variable=auto_load_cfg_var)
 cb_auto_load.pack(side='left')
-ToolTip(cb_auto_load, u"切換到有驗證資料夾的 Block/Dir 時，自動載入 dvgui_run.cfg (沒有則載入 dvgui.cfg)")
+ToolTip(cb_auto_load, u"dvgui 視窗開啟後自動按 Load 載入 dvgui_run.cfg (沒有則 dvgui.cfg)；切換 Block 時本工具也自動匯入")
 ToolTip(cb_smart, "路徑變動時是否自動智慧掃描並填入參數")
 mk_var = tk.IntVar(value=1)
 cb_mk = tk.Checkbutton(f3, text="Add Dir", variable=mk_var)
@@ -7782,6 +7930,11 @@ ToolTip(btn_load_cfg, "從外部檔案載入設定檔")
 btn_in = tk.Button(f3, text="Import CFG", command=load_in_cfg, bg="#8E44AD", fg="#FFFFFF", activebackground="#8E44AD", activeforeground="#FFFFFF")
 ToolTip(btn_in, "載入現有資料夾內的設定檔")
 btn_clean = tk.Button(f3, text="Reset", command=set_def_cfg)
+btn_top_smart.config(padx=4)
+for _b, _ic in ((btn_update_undo, "refresh"), (btn_load_cfg, "file"), (btn_in, "import"), (btn_clean, "eraser")):
+    decorate_button(_b, _ic, False)
+    _b.config(padx=4)
+btn_update_undo._icon_by_text = {"Undo": "undo", "Re-detect": "refresh"}
 btn_clean.pack(side='right')
 ToolTip(btn_clean, "清除並重設所有設定值")
 frame_cfg_content = tk.Frame(w)
