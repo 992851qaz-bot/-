@@ -6835,12 +6835,13 @@ def _dvgui_watch_begin():
 TOOL_SETTINGS_DEFAULT = {
     "open_mode": "parallel",      # parallel | seq (open -> Load -> (Run) -> next)
     "prefer_newer_cfg": False,    # use dvgui.cfg when it is newer than dvgui_run.cfg
-    "load_delay_ms": 200,         # wait after dvgui's main window before pressing Load
+    "load_delay_ms": 400,         # wait after dvgui's main window before pressing Load
     "trigger_ms": 1000,           # how often dvgui checks the play button
     "dvgui_cmd": "dvgui",         # command that starts dvgui
     "x_fallback": True,           # simulate mouse/keyboard when the Perl hook is not available
     "auto_load": 1,
     "auto_run": 0,
+    "settings_ver": 2,
 }
 TOOL_SETTINGS = dict(TOOL_SETTINGS_DEFAULT)
 
@@ -6855,9 +6856,16 @@ def load_tool_settings():
                 data = json.load(fh)
             finally:
                 fh.close()
+            old = data.get("settings_ver", 1) != TOOL_SETTINGS_DEFAULT["settings_ver"]
             for k, v in data.items():
-                if k in TOOL_SETTINGS_DEFAULT:
+                if k in TOOL_SETTINGS_DEFAULT and k != "settings_ver":
+                    if isinstance(v, type(u"")):
+                        v = v.strip()
                     TOOL_SETTINGS[k] = v
+            if old:
+                # settings from an older tool version: speed values go back to the safe defaults
+                TOOL_SETTINGS["load_delay_ms"] = TOOL_SETTINGS_DEFAULT["load_delay_ms"]
+                TOOL_SETTINGS["trigger_ms"] = TOOL_SETTINGS_DEFAULT["trigger_ms"]
     except Exception:
         pass
 
@@ -6887,11 +6895,18 @@ def _setting_int(key, lo, hi):
 
 def dvgui_cmd():
     import shlex
+    raw = setting("dvgui_cmd") or "dvgui"
     try:
-        parts = shlex.split(str(setting("dvgui_cmd") or "dvgui"))
+        if str is bytes and isinstance(raw, type(u"")):
+            raw = raw.encode("utf-8")   # shlex on Python 2.6 cannot split unicode
+        parts = [p for p in shlex.split(raw) if p]
     except Exception:
         parts = []
-    return parts or ["dvgui"]
+    if not parts:
+        parts = ["dvgui"]
+    if str is bytes:
+        parts = [p if isinstance(p, bytes) else p.encode("utf-8") for p in parts]
+    return parts
 
 load_tool_settings()
 
@@ -7348,6 +7363,7 @@ my $BATCH = delete $ENV{DVGUI_TOOL_BATCH} || '';
 my $CFG = delete $ENV{DVGUI_TOOL_CFG} || '';
 my $DELAY = delete $ENV{DVGUI_TOOL_LOAD_DELAY};
 $DELAY = 400 unless defined $DELAY && $DELAY =~ /^\d+$/;
+$DELAY = 50 if $DELAY < 50;
 my $TRIG = delete $ENV{DVGUI_TOOL_TRIG_MS};
 $TRIG = 1000 unless defined $TRIG && $TRIG =~ /^\d+$/;
 $TRIG = 200 if $TRIG < 200;
@@ -7415,12 +7431,27 @@ sub _mark {
     (my $k = Cwd::getcwd()) =~ s{/}{%%}g;
     if (open(my $o, '>', "$DIR/done_$k")) { print $o $f; close $o; }
 }
+sub _count {
+    my $w = shift;
+    my $c = 1;
+    foreach my $k (eval { $w->children }) { $c += _count($k); }
+    return $c;
+}
 sub _autoload {
-    my ($mw, $n) = @_;
+    my ($mw, $n, $last, $tries) = @_;
+    $last = -1 unless defined $last;
+    $tries = 0 unless defined $tries;
     my $b = _find($mw);
     unless ($b) {
-        if ($n < 90) { $mw->after(200, sub { eval { _autoload($mw, $n + 1) } }); }
+        if ($n < 150) { $mw->after(200, sub { eval { _autoload($mw, $n + 1, -1, $tries) } }); }
         else { _log("Load button not found"); }
+        return;
+    }
+    # wait until dvgui has finished building its window (shown, widget count stable)
+    my $cnt = _count($mw);
+    my $shown = (eval { $b->viewable } || eval { $mw->viewable }) ? 1 : 0;
+    if ($n < 150 && (!$shown || $cnt != $last)) {
+        $mw->after(150, sub { eval { _autoload($mw, $n + 1, $cnt, $tries) } });
         return;
     }
     my $f = _cfg();
@@ -7440,7 +7471,14 @@ sub _autoload {
         _log("Load done");
         if ($AUTORUN) { $mw->after(800, sub { eval { _press_run($mw, 'auto run') } }); }
     }
-    else { _log("Load failed: $@"); }
+    else {
+        my $err = $@;
+        if ($tries < 4) {
+            _log("Load failed (retry): $err");
+            $mw->after(700, sub { eval { _autoload($mw, 150, -1, $tries + 1) } });
+        }
+        else { _log("Load failed: $err"); }
+    }
 }
 eval {
     require Tk;
@@ -7452,7 +7490,7 @@ eval {
         my $mw = $orig->(@_);
         if (!$done++) {
             _log("main window created" . ($BATCH ? " (batch $BATCH)" : ""));
-            if ($LOAD) { eval { $mw->after($DELAY, sub { eval { _autoload($mw, 0) } }) }; }
+            if ($LOAD) { eval { $mw->after($DELAY, sub { eval { _autoload($mw, 0) } }) } or _log("schedule failed: $@"); }
             if ($BATCH) {
                 $trig_seen = _read_trig();
                 eval { $mw->repeat($TRIG, sub { eval { _check_trigger($mw) } }) };
@@ -7591,7 +7629,16 @@ def dvgui_perl_env(work_dir, batch=""):
     env["DVGUI_TOOL_CFG"] = _dvgui_pick_cfg(work_dir) if want_load else ""
     env["DVGUI_TOOL_LOAD_DELAY"] = str(_setting_int("load_delay_ms", 0, 5000))
     env["DVGUI_TOOL_TRIG_MS"] = str(_setting_int("trigger_ms", 200, 10000))
-    return env
+    return _native_env(env)
+
+def _native(x):
+    """Plain byte str on Python 2 (Popen env / argv), text on Python 3."""
+    if str is bytes and isinstance(x, type(u"")):
+        return x.encode("utf-8")
+    return x
+
+def _native_env(env):
+    return dict([(_native(k), _native(v)) for k, v in env.items()])
 
 _tk_send_ok = [None]
 
@@ -7826,7 +7873,7 @@ def open_settings_dialog():
     section(r, "clock", "Speed"); r += 1
     tk.Label(body, text="Wait before pressing Load (ms):").grid(row=r, column=0, sticky='w', padx=16)
     tk.Spinbox(body, from_=0, to=5000, increment=100, width=6, textvariable=v_delay).grid(row=r, column=1, sticky='w')
-    tk.Label(body, text="(default 200; raise it if dvgui overwrites the loaded fields)", fg="#7F8C8D").grid(row=r, column=2, sticky='w'); r += 1
+    tk.Label(body, text="(default 400; raise it if dvgui overwrites the loaded fields)", fg="#7F8C8D").grid(row=r, column=2, sticky='w'); r += 1
     tk.Label(body, text="Play button check interval (ms):").grid(row=r, column=0, sticky='w', padx=16)
     tk.Spinbox(body, from_=200, to=10000, increment=100, width=6, textvariable=v_trig).grid(row=r, column=1, sticky='w')
     tk.Label(body, text="(default 1000; smaller = faster)", fg="#7F8C8D").grid(row=r, column=2, sticky='w'); r += 1
