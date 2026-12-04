@@ -1339,7 +1339,7 @@ _ctx_local = threading.local()
 _SNAPSHOT_VARS = ("project_var", "block_var", "de_var", "rd_name_var", "dir_mode_var",
                   "var_src_path", "var_layout_path", "var_pwr_tcl", "var_pwr_tcl_drc",
                   "vm_time_correction_var", "show_vm_md5_var", "mode_var",
-                  "var_f", "var_p", "var_t", "var_c", "var_m", "auto_load_cfg_var")
+                  "var_f", "var_p", "var_t", "var_c", "var_m", "auto_load_cfg_var", "auto_run_var")
 
 def ui_val(name):
     """Value of a Tk variable by global name. Worker threads read the snapshot
@@ -6572,10 +6572,12 @@ def rerun_folders(folders):
     if not mb.askyesno("Re-run", "Re-run dvgui for:\n" + ", ".join(folders) + "\n\n(dvgui.cfg is kept; only dvgui is launched)"):
         return
     d_str = de_var.get().strip()
+    begin_dvgui_batch()
     for fn in folders:
         p = os.path.join(d_str, fn)
         if os.path.isdir(p):
             launch_dvgui_process(p)
+    end_dvgui_batch()
     w.after(500, trigger_block_health_refresh)
 
 _verify_render_key = None
@@ -7266,6 +7268,11 @@ use strict;
 BEGIN { delete $ENV{PERL5OPT}; }
 my $DIR = '%(dir)s';
 my $done = 0;
+my $LOAD = delete $ENV{DVGUI_TOOL_LOAD};
+$LOAD = 1 unless defined $LOAD;
+my $AUTORUN = delete $ENV{DVGUI_TOOL_AUTORUN} || 0;
+my $BATCH = delete $ENV{DVGUI_TOOL_BATCH} || '';
+my $trig_seen = '';
 sub _log {
     my $m = shift;
     my $cwd = eval { require Cwd; Cwd::getcwd() } || '?';
@@ -7284,18 +7291,41 @@ sub _cfg {
     }
     return '';
 }
-sub _find {
-    my $w = shift;
+sub _find_btn {
+    my ($w, $re) = @_;
     my @k = eval { $w->children };
     foreach my $c (@k) {
         if (eval { $c->isa('Tk::Button') }) {
             my $t = eval { $c->cget('-text') };
-            return $c if defined $t && $t =~ /^\s*load\b/i;
+            return $c if defined $t && $t =~ $re;
         }
-        my $r = _find($c);
+        my $r = _find_btn($c, $re);
         return $r if $r;
     }
     return undef;
+}
+sub _find { return _find_btn($_[0], qr/^\s*load\b/i); }
+sub _press_run {
+    my ($mw, $why) = @_;
+    my $b = _find_btn($mw, qr/^\s*run\b/i);
+    unless ($b) { _log("Run button not found"); return; }
+    if (eval { $b->invoke; 1 }) { _log("Run pressed ($why)"); }
+    else { _log("Run failed: $@"); }
+}
+sub _read_trig {
+    my $c = '';
+    if ($BATCH && open(my $i, '<', "$DIR/run_$BATCH")) { $c = <$i>; close $i; }
+    $c = '' unless defined $c;
+    chomp $c;
+    return $c;
+}
+sub _check_trigger {
+    my $mw = shift;
+    my $c = _read_trig();
+    if ($c ne '' && $c ne $trig_seen) {
+        $trig_seen = $c;
+        _press_run($mw, 'tool play button');
+    }
 }
 sub _mark {
     my $f = shift;
@@ -7321,7 +7351,11 @@ sub _autoload {
     local *Tk::getOpenFile = $ret;
     local *Tk::FileSelect::Show = $ret if defined &Tk::FileSelect::Show;
     local *Tk::FileDialog::Show = $ret if defined &Tk::FileDialog::Show;
-    if (eval { $b->invoke; 1 }) { _mark($f); _log("Load done"); }
+    if (eval { $b->invoke; 1 }) {
+        _mark($f);
+        _log("Load done");
+        if ($AUTORUN) { $mw->after(800, sub { eval { _press_run($mw, 'auto run') } }); }
+    }
     else { _log("Load failed: $@"); }
 }
 eval {
@@ -7333,8 +7367,12 @@ eval {
     *Tk::MainWindow::new = sub {
         my $mw = $orig->(@_);
         if (!$done++) {
-            _log("main window created");
-            eval { $mw->after(400, sub { eval { _autoload($mw, 0) } }) };
+            _log("main window created" . ($BATCH ? " (batch $BATCH)" : ""));
+            if ($LOAD) { eval { $mw->after(400, sub { eval { _autoload($mw, 0) } }) }; }
+            if ($BATCH) {
+                $trig_seen = _read_trig();
+                eval { $mw->repeat(1000, sub { eval { _check_trigger($mw) } }) };
+            }
         }
         return $mw;
     };
@@ -7406,9 +7444,25 @@ def _perl_log_lines(work_dir, since):
             out.append(l)
     return out
 
-def dvgui_perl_env(work_dir):
-    """Environment for launching dvgui with the Perl auto-Load module, or None."""
-    if ui_val("auto_load_cfg_var") in ("", "0") or not _dvgui_pick_cfg(work_dir):
+_dvgui_batch = {"id": "", "dirs": [], "xwins": {}, "n": 0}
+_launch_batch = [""]
+
+def begin_dvgui_batch():
+    """Start a new 'one-click' batch: the play button later presses Run only in these dvgui windows."""
+    _dvgui_batch["n"] += 1
+    bid = "%d_%d_%d" % (os.getpid(), int(time.time()), _dvgui_batch["n"])
+    _dvgui_batch.update({"id": bid, "dirs": [], "xwins": {}})
+    _launch_batch[0] = bid
+    return bid
+
+def end_dvgui_batch():
+    _launch_batch[0] = ""
+    run_on_main(update_play_button)
+
+def dvgui_perl_env(work_dir, batch=""):
+    """Environment for launching dvgui with the Perl module (auto Load / Run), or None."""
+    want_load = ui_val("auto_load_cfg_var") not in ("", "0") and bool(_dvgui_pick_cfg(work_dir))
+    if not want_load and not batch:
         return None
     d = _perl_hook_dir()
     try:
@@ -7439,6 +7493,9 @@ def dvgui_perl_env(work_dir):
         return None
     env = dict(os.environ)
     env["PERL5OPT"] = (env.get("PERL5OPT", "") + " -I" + d + " -Mdvgui_autoload").strip()
+    env["DVGUI_TOOL_LOAD"] = "1" if want_load else "0"
+    env["DVGUI_TOOL_AUTORUN"] = "1" if (want_load and ui_val("auto_run_var") not in ("", "0")) else "0"
+    env["DVGUI_TOOL_BATCH"] = batch or ""
     return env
 
 _tk_send_ok = [None]
@@ -7463,10 +7520,10 @@ def _xq_launch_next():
     if _perl_hook_ok():
         # the hook just proved itself: start the rest in parallel
         rest, _xq["queue"] = _xq["queue"], []
-        for d in rest:
-            launch_dvgui_process(d)
+        for d, b in rest:
+            launch_dvgui_process(d, b)
         return
-    work_dir = _xq["queue"].pop(0)
+    work_dir, batch = _xq["queue"].pop(0)
     xa = None if os.environ.get("DVGUI_AUTOLOAD_X") == "0" else get_xauto()
     if xa is None:
         log("> Auto Load CFG: X library not usable from Python (libX11) - using Perl hook / Tk send only")
@@ -7474,7 +7531,7 @@ def _xq_launch_next():
     popen_kwargs = dict(cwd=work_dir, stdin=devnull, stdout=devnull, stderr=devnull, close_fds=True)
     if hasattr(os, 'setsid'):
         popen_kwargs['preexec_fn'] = os.setsid
-    perl_env = dvgui_perl_env(work_dir)
+    perl_env = dvgui_perl_env(work_dir, batch)
     if perl_env:
         popen_kwargs['env'] = perl_env
     if xa is None:
@@ -7487,7 +7544,7 @@ def _xq_launch_next():
         devnull.close()
         return w.after(10, _xq_launch_next)
     st = {"dir": work_dir, "cfg": _dvgui_pick_cfg(work_dir), "t0": time.time(), "step": "window",
-          "before": set(xa.titled_windows().keys()), "win": None, "btn": None, "tries": 0, "t3": 0}
+          "before": set(xa.titled_windows().keys()), "win": None, "btn": None, "tries": 0, "t3": 0, "batch": batch}
     _xq["busy"] = True
     try:
         sp.Popen(["dvgui"], **popen_kwargs)
@@ -7562,11 +7619,73 @@ def _xq_step(st):
             return w.after(250, lambda: _xq_step(st))
         if st["step"] == "type":
             xa.type_text(st["dlg"], st["cfg"] + "\n")
+            if st.get("batch") and st["batch"] == _dvgui_batch["id"]:
+                _dvgui_batch["xwins"][st["dir"]] = st["win"]
+            if ui_val("auto_run_var") not in ("", "0"):
+                win = st["win"]
+                w.after(1500, lambda: _x_press_run(win, st["dir"], "auto run"))
             return _xq_done(st, "loaded " + st["cfg"])
     except Exception as e:
         return _xq_done(st, "error " + safe_unicode(e))
 
-def launch_dvgui_process(work_dir):
+def _x_press_run(win, work_dir, why):
+    xa = get_xauto()
+    if xa is None:
+        return False
+    try:
+        found = xa.find_button_row(win, index=2)
+        if not found:
+            log("> Run (%s): Run button not found" % os.path.basename(work_dir))
+            return False
+        xa.click(found[0], found[1].width, found[1].height)
+        log("> Run pressed in dvgui (%s, %s)" % (os.path.basename(work_dir), why))
+        return True
+    except Exception as e:
+        log("> Run (%s) error: %s" % (os.path.basename(work_dir), safe_unicode(e)))
+        return False
+
+def run_last_batch():
+    """Play button: press Run only in the dvgui windows of the last one-click launch."""
+    b = _dvgui_batch
+    if not b["id"] or not b["dirs"]:
+        mb.showinfo("Run", "No one-click dvgui launch yet.\nUse 'mkdir & RUN dvgui ALL' or 'RUN dvgui ALL' first.")
+        return
+    t0 = time.time()
+    try:
+        d = _perl_hook_dir()
+        if not os.path.isdir(d):
+            os.makedirs(d)
+        fh = open(os.path.join(d, "run_" + b["id"]), "w")
+        fh.write("%f\n" % t0)
+        fh.close()
+    except Exception as e:
+        log("> Run trigger error: " + safe_unicode(e))
+    for wd, win in list(b["xwins"].items()):
+        _x_press_run(win, wd, "play button")
+    names = ", ".join([os.path.basename(x) for x in b["dirs"]])
+    log("> Play: pressing Run in the last launched dvgui windows: " + names)
+    def report():
+        ok = []
+        for wd in b["dirs"]:
+            if wd in b["xwins"] or any("Run pressed" in l for l in _perl_log_lines(wd, t0)):
+                ok.append(os.path.basename(wd))
+        missing = [os.path.basename(x) for x in b["dirs"] if os.path.basename(x) not in ok]
+        log("> Play: Run pressed in %d/%d dvgui%s" % (len(ok), len(b["dirs"]),
+            ("  (no answer: " + ", ".join(missing) + " - closed, or press Run there yourself)") if missing else ""))
+    w.after(2500, report)
+
+def update_play_button():
+    try:
+        btn_play_last
+    except NameError:
+        return
+    if _dvgui_batch["id"] and _dvgui_batch["dirs"]:
+        btn_play_last.config(state="normal", bg="#27AE60")
+    else:
+        btn_play_last.config(state="disabled", bg="#D5D8DC")
+    recolor_button_icon(btn_play_last)
+
+def launch_dvgui_process(work_dir, batch=None):
     cfg = os.path.join(work_dir, "dvgui_run.cfg")
     try:
         prev = os.path.getmtime(cfg) if os.path.isfile(cfg) else 0
@@ -7579,9 +7698,13 @@ def launch_dvgui_process(work_dir):
         kwargs = dict(cwd=work_dir, stdin=devnull, stdout=devnull, stderr=devnull, close_fds=True)
         if hasattr(os, 'setsid'):
             kwargs['preexec_fn'] = os.setsid
+        if batch is None:
+            batch = _launch_batch[0]
+        if batch and batch == _dvgui_batch["id"] and work_dir not in _dvgui_batch["dirs"]:
+            _dvgui_batch["dirs"].append(work_dir)
         cmd = _dvgui_wrapper_cmd(work_dir)
         auto_on = ui_val("auto_load_cfg_var") not in ("", "0")
-        perl_env = dvgui_perl_env(work_dir) if (not cmd and auto_on and _perl_hook_ok()) else None
+        perl_env = dvgui_perl_env(work_dir, batch) if (not cmd and auto_on and _perl_hook_ok()) else None
         if perl_env:
             # fast mode: the Perl hook worked before -> open all dvgui windows at once
             kwargs['env'] = perl_env
@@ -7592,12 +7715,15 @@ def launch_dvgui_process(work_dir):
             run_on_main(lambda: w.after(300, lambda: _perl_fast_watch(work_dir, cfg_now, t0)))
         elif not cmd and _dvgui_pick_cfg(work_dir) and auto_on:
             # safe mode: one window at a time (Perl hook, then X click as fallback)
-            _xq["queue"].append(work_dir)
+            _xq["queue"].append((work_dir, batch))
             run_on_main(_xq_launch_next)
         elif cmd:
             sp.Popen(cmd, **kwargs)
             log("> dvgui in " + work_dir + "  (auto Load " + os.path.basename(_dvgui_pick_cfg(work_dir)) + ")")
         else:
+            benv = dvgui_perl_env(work_dir, batch) if (batch and not cmd) else None
+            if benv:
+                kwargs['env'] = benv
             sp.Popen(["dvgui"], **kwargs)
             why = "Auto Load is off" if ui_val("auto_load_cfg_var") in ("", "0") else "no dvgui_run.cfg / dvgui.cfg in this folder"
             log("> dvgui in " + work_dir + "  (no auto Load: " + why + ")")
@@ -7689,6 +7815,8 @@ def execute_core(do_mk, skip_cfg, do_run):
     overwrite_all = True
     if existing_cfg_folders:
         overwrite_all = mb.askyesno("Overwrite Confirmation", "The following folders already contain dvgui.cfg:\n" + ", ".join(existing_cfg_folders) + "\n\nOverwrite these configuration files?")
+    if do_run:
+        begin_dvgui_batch()
     for fn_lower in fs:
         p = os.path.join(d_str, fn_lower)
         ex = os.path.exists(p)
@@ -7710,6 +7838,8 @@ def execute_core(do_mk, skip_cfg, do_run):
                 log("> Write batch cfg error: " + safe_unicode(e))
         if do_run:
             launch_dvgui_process(p)
+    if do_run:
+        end_dvgui_batch()
     w.after(500, trigger_block_health_refresh)
 
 def cmd(ev):
@@ -8641,6 +8771,10 @@ cb_smart.pack(side='left')
 auto_load_cfg_var = tk.IntVar(value=1)
 cb_auto_load = tk.Checkbutton(f3, text="Auto Load", variable=auto_load_cfg_var)
 cb_auto_load.pack(side='left')
+auto_run_var = tk.IntVar(value=0)
+cb_auto_run = tk.Checkbutton(f3, text="Auto Run", variable=auto_run_var)
+cb_auto_run.pack(side='left')
+ToolTip(cb_auto_run, u"dvgui 自動 Load 完成後，接著自動按 Run")
 ToolTip(cb_auto_load, u"dvgui 視窗開啟後自動按 Load 載入 dvgui_run.cfg (沒有則 dvgui.cfg)；切換 Block 時本工具也自動匯入")
 ToolTip(cb_smart, "路徑變動時是否自動智慧掃描並填入參數")
 mk_var = tk.IntVar(value=1)
@@ -9199,6 +9333,12 @@ ToolTip(btn_mkdir_only, u"建立資料夾並產生 dvgui.cfg，但不執行 dvgu
 for _col, (_b, _wgt) in enumerate(((btn_full, 2), (btn_mkdir_only, 1), (btn_dvgui, 1))):
     frame_top_exec_btns.grid_columnconfigure(_col, weight=_wgt, uniform="run_row")
     _b.grid(row=0, column=_col, sticky='ew', padx=2)
+btn_play_last = tk.Button(frame_top_exec_btns, command=run_last_batch, bg="#D5D8DC", fg="#FFFFFF",
+                          activebackground="#27AE60", activeforeground="#FFFFFF", state="disabled")
+decorate_button(btn_play_last, "play", True)
+btn_play_last.config(width=30, height=18)
+btn_play_last.grid(row=0, column=3, sticky='ns', padx=2)
+ToolTip(btn_play_last, u"一鍵按下「上一次一鍵開啟」的所有 dvgui 視窗裡的 Run（其他 dvgui 不受影響）")
 frame_single_run_btns = tk.Frame(frame_smart_btns)
 frame_single_run_btns.pack(fill='x', pady=1)
 frame_term = tk.Frame(w)

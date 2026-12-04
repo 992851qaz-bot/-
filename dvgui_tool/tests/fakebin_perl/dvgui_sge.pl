@@ -12,7 +12,11 @@ $f->Button(-text => "Load", -command => sub {
     my $fn = $mw->getOpenFile(-initialdir => getcwd());
     open(my $o, '>', 'loaded.txt'); print $o (defined $fn ? $fn : ''); close $o;
 })->pack(-side => 'left', -padx => 40);
-$f->Button(-text => "Run")->pack(-side => 'left', -padx => 40);
+$f->Button(-text => "Run", -command => sub {
+    my $n = 0;
+    if (open(my $i, '<', 'ran.txt')) { $n = <$i>; close $i; }
+    open(my $o, '>', 'ran.txt'); print $o ($n + 1); close $o;
+})->pack(-side => 'left', -padx => 40);
 $f->Button(-text => "Stop", -state => 'disabled')->pack(-side => 'left', -padx => 40);
 $mw->after(20000, sub { exit 0 });
 MainLoop;
