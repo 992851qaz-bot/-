@@ -59,7 +59,7 @@ except NameError:
 
 def safe_unicode(obj):
     if obj is None:
-        return u""
+        return ""
     if isinstance(obj, _unicode_type):
         return obj
     if isinstance(obj, _byte_type):
@@ -75,7 +75,7 @@ def safe_unicode(obj):
         try:
             return safe_unicode(str(obj))
         except Exception:
-            return u"?"
+            return "?"
 
 def start_daemon_thread(func):
     t = threading.Thread(target=func)
@@ -103,10 +103,10 @@ def _file_sig(path):
 def read_text(path, max_bytes=None, tail=False, use_cache=True):
     """Return file content as unicode ('' on error). Cached by mtime/size."""
     if not path:
-        return u""
+        return ""
     sig = _file_sig(path)
     if sig is None or not os.path.isfile(path):
-        return u""
+        return ""
     key = (path, max_bytes, tail)
     if use_cache:
         hit = _text_cache.get(key)
@@ -127,7 +127,7 @@ def read_text(path, max_bytes=None, tail=False, use_cache=True):
         finally:
             f.close()
     except Exception:
-        return u""
+        return ""
     text = safe_unicode(data)
     if use_cache:
         if len(_text_cache) >= _TEXT_CACHE_MAX:
@@ -669,7 +669,7 @@ _BUTTON_ICON_RULES = [
     (lambda t: t in ("O", "scan", "scan.", "Update", "Undo") or t.startswith("Recalculate") or t.startswith("Scanning"), "refresh", None),
     (lambda t: t == "Del Dirs" or t.startswith("Remove"), "trash", False),
     (lambda t: t == "in" or t.startswith("Load") or t.startswith("Import"), "import", False),
-    (lambda t: t == "Clean" or t == u"✖" or t == u"✕", "eraser", None),
+    (lambda t: t == "Clean" or t == "✖" or t == "✕", "eraser", None),
     (lambda t: t.startswith("Power Check") or t.startswith("Pwr:"), "bolt", False),
     (lambda t: t.startswith("Get Cell"), "chip", False),
     (lambda t: t.startswith("Save"), "save", False),
@@ -680,7 +680,7 @@ _BUTTON_ICON_RULES = [
     (lambda t: t.startswith("Cancel") or t.startswith("Close"), "cross", False),
     (lambda t: t.startswith("Equalize"), "list", False),
     (lambda t: t in ("Top", "Bottom"), "up", False),
-    (lambda t: t.startswith(u"手動") or t.startswith("Compute"), "shield", False),
+    (lambda t: t.startswith("手動") or t.startswith("Compute"), "shield", False),
     (lambda t: t.startswith("icfb") or t.startswith("laker3"), "play", False),
 ]
 
@@ -757,7 +757,7 @@ def auto_iconize(root_widget):
         except Exception:
             pass
 
-def status_label(lbl, kind, text=u""):
+def status_label(lbl, kind, text=""):
     """Status cell: built-in-style bitmap + short text.
     kind: ok, warn, err, new, same, none"""
     palette = {
@@ -781,7 +781,7 @@ def status_label(lbl, kind, text=u""):
 class ToolTip(object):
     def __init__(self, widget, text):
         self.widget = widget
-        self.text = safe_unicode(text) if text else u""
+        self.text = safe_unicode(text) if text else ""
         self.tip_window = None
         try:
             widget._tip = self
@@ -947,18 +947,18 @@ def mark_user_value(var, key=None):
     _auto_values.pop(key or str(var), None)
 
 def resolve_path(p, base_dir=None):
-    p_str = safe_unicode(p or u"").strip().replace(u"\\", u"/")
+    p_str = safe_unicode(p or "").strip().replace("\\", "/")
     if not p_str:
-        return u""
+        return ""
     # Strip surrounding quotes copied from shells/CFG files.
-    if len(p_str) >= 2 and p_str[0] == p_str[-1] and p_str[0] in (u'"', u"'"):
+    if len(p_str) >= 2 and p_str[0] == p_str[-1] and p_str[0] in ('"', "'"):
         p_str = p_str[1:-1].strip()
-    if p_str.startswith(u"~"):
+    if p_str.startswith("~"):
         p_str = os.path.expanduser(p_str)
-    if u"$" in p_str:
+    if "$" in p_str:
         p_str = os.path.expandvars(p_str)
     # Some CFG files contain a Windows drive prefix before a Linux /home path.
-    home_pos = p_str.lower().find(u"/home/")
+    home_pos = p_str.lower().find("/home/")
     if home_pos > 0:
         linux_path = p_str[home_pos:]
         if os.path.isfile(linux_path) or os.path.isdir(linux_path):
@@ -1109,7 +1109,7 @@ def _append_log_text(u_msg):
     if 'tt' in globals() and tt:
         try:
             tt.config(state='normal')
-            tt.insert('end', u_msg + u'\n')
+            tt.insert('end', u_msg + '\n')
             lines = int(tt.index('end-1c').split('.')[0])
             if lines > 3000:
                 tt.delete('1.0', '%d.0' % (lines - 2500))
@@ -1151,7 +1151,7 @@ def _drain_queues():
             try:
                 func(*args)
             except Exception as e:
-                _append_log_text(u"> UI task error: " + safe_unicode(e))
+                _append_log_text("> UI task error: " + safe_unicode(e))
     except Exception:
         pass
     try:
@@ -2684,26 +2684,26 @@ def open_power_check_window():
     entry_chk_cell = tk.Entry(f_top_ctrl, textvariable=chk_cell_var, width=18)
     entry_chk_cell.pack(side='left', padx=2)
     attach_entry_history(entry_chk_cell, chk_cell_var, "chk_cell")
-    ToolTip(entry_chk_cell, u"輸入欲比對的 CDL Subcircuit 單元名稱 (支援歷史紀錄)")
+    ToolTip(entry_chk_cell, "輸入欲比對的 CDL Subcircuit 單元名稱 (支援歷史紀錄)")
     btn_chk_get_cell = tk.Button(f_top_ctrl, text="Get Cell", command=lambda: open_cell_picker(lambda c: chk_cell_var.set(c)))
     btn_chk_get_cell.pack(side='left', padx=2)
-    ToolTip(btn_chk_get_cell, u"從 CDL 搜尋並選擇電路單元")
+    ToolTip(btn_chk_get_cell, "從 CDL 搜尋並選擇電路單元")
     def set_top():
         top_name = get_top_subckt(resolve_path(var_src_path.get()), prefer_name=block_var.get().strip())
         if top_name:
             chk_cell_var.set(top_name)
     btn_chk_top = tk.Button(f_top_ctrl, text="^", command=set_top, width=2)
     btn_chk_top.pack(side='left', padx=2)
-    ToolTip(btn_chk_top, u"使用最上層 (或與 Block 同名) 的單元名稱")
+    ToolTip(btn_chk_top, "使用最上層 (或與 Block 同名) 的單元名稱")
     tk.Label(f_top_ctrl, text="Filter Nets:", font=("Helvetica", 10, "bold"), image=get_icon("search", "#2C3E50") or "", compound='left').pack(side='left', padx=(12, 4))
     filter_var = tk.StringVar()
     entry_filter = tk.Entry(f_top_ctrl, textvariable=filter_var, width=15)
     entry_filter.pack(side='left', padx=2)
     attach_entry_history(entry_filter, filter_var, "filter")
-    ToolTip(entry_filter, u"輸入網路關鍵字進行即時過濾 (支援歷史紀錄)")
-    btn_chk_filter_clear = tk.Button(f_top_ctrl, text=u"✕", command=lambda: filter_var.set(""), width=2, fg="#7F8C8D")
+    ToolTip(entry_filter, "輸入網路關鍵字進行即時過濾 (支援歷史紀錄)")
+    btn_chk_filter_clear = tk.Button(f_top_ctrl, text="✕", command=lambda: filter_var.set(""), width=2, fg="#7F8C8D")
     btn_chk_filter_clear.pack(side='left')
-    ToolTip(btn_chk_filter_clear, u"清除過濾條件")
+    ToolTip(btn_chk_filter_clear, "清除過濾條件")
     f_category = tk.Frame(top)
     f_category.pack(fill='x', padx=8, pady=2)
     tk.Label(f_category, text="Category:", font=("Helvetica", 9, "bold")).pack(side='left', padx=(0, 4))
@@ -2748,7 +2748,7 @@ def open_power_check_window():
     tk.Checkbutton(f_opts_bar, text="power.tcl", variable=show_col3_var, command=toggle_power_tcl_panel).pack(side='left', padx=2)
     btn_eq = tk.Button(f_opts_bar, text="Equalize (1:1:1)", command=auto_equalize_columns, font=("Helvetica", 8, "bold"), bg="#2980B9", fg="#FFFFFF", padx=6, pady=0)
     btn_eq.pack(side='right', padx=4)
-    ToolTip(btn_eq, u"重設三欄寬度為 1:1:1 平均分配")
+    ToolTip(btn_eq, "重設三欄寬度為 1:1:1 平均分配")
     f_stat_bar = tk.Frame(top, bg="#EAEDED", bd=1, relief="solid")
     f_stat_bar.pack(fill='x', padx=8, pady=3, ipady=3)
     for col_i in range(3):
@@ -2757,10 +2757,10 @@ def open_power_check_window():
     lbl_stat_cdl.grid(row=0, column=0, sticky='nsew')
     lbl_stat_pt = tk.Label(f_stat_bar, text="power_trace: 0 extra, 0 missing", font=("Helvetica", 9, "bold"), bg="#EAEDED", fg="#16A085", compound='left')
     lbl_stat_pt.grid(row=0, column=1, sticky='nsew')
-    ToolTip(lbl_stat_pt, u"power_trace.tcl 統計：\n綠色 extra 為多定義網路，紅色 missing 為遺漏網路")
+    ToolTip(lbl_stat_pt, "power_trace.tcl 統計：\n綠色 extra 為多定義網路，紅色 missing 為遺漏網路")
     lbl_stat_pd = tk.Label(f_stat_bar, text="power.tcl: 0 extra, 0 missing", font=("Helvetica", 9, "bold"), bg="#EAEDED", fg="#8E44AD", compound='left')
     lbl_stat_pd.grid(row=0, column=2, sticky='nsew')
-    ToolTip(lbl_stat_pd, u"power.tcl 統計：\n綠色 extra 為多定義網路，紅色 missing 為遺漏網路")
+    ToolTip(lbl_stat_pd, "power.tcl 統計：\n綠色 extra 為多定義網路，紅色 missing 為遺漏網路")
     paned_win = tk.PanedWindow(top, orient=tk.HORIZONTAL, sashrelief=tk.RAISED, bd=1)
     paned_win.pack(fill='both', expand=True, padx=8, pady=5)
     def make_column(title):
@@ -2966,12 +2966,12 @@ def open_power_check_window():
     btn_pwr_help = tk.Button(f_top_ctrl, text="?", bitmap="question", bg="#E67E22", fg="#FFFFFF", width=22, pady=1)
     btn_pwr_help.pack(side='right', padx=(2, 4))
     ToolTip(btn_pwr_help, (
-        u"【Power Check 使用指引】\n"
-        u"• 比對 CDL 網表、power_trace.tcl 與 power.tcl 的電源/接地定義\n"
-        u"• CDL Cell：輸入/Get Cell 挑選，^ 帶入 Top (或與 Block 同名) 單元\n"
-        u"• Category：ALL / PWR / NEG / GND / IO_PAD 分類檢視\n"
-        u"• 綠色 [+]：此檔多定義、CDL 沒有  | 紅色 [-]：CDL 有但此檔遺漏\n"
-        u"• 點擊藍色底線標題可展開/折疊 Pad 群組；ESC 關閉"))
+        "【Power Check 使用指引】\n"
+        "• 比對 CDL 網表、power_trace.tcl 與 power.tcl 的電源/接地定義\n"
+        "• CDL Cell：輸入/Get Cell 挑選，^ 帶入 Top (或與 Block 同名) 單元\n"
+        "• Category：ALL / PWR / NEG / GND / IO_PAD 分類檢視\n"
+        "• 綠色 [+]：此檔多定義、CDL 沒有  | 紅色 [-]：CDL 有但此檔遺漏\n"
+        "• 點擊藍色底線標題可展開/折疊 Pad 群組；ESC 關閉"))
     btn_compare_refresh = tk.Button(f_top_ctrl, text="Compare / Refresh", command=run_comparison, bg="#5C7A95", fg="#FFFFFF", font=("Helvetica", 9, "bold"))
     btn_compare_refresh.pack(side='right', padx=2)
     chk_cell_var.trace('w', lambda *a: debounce("pc_compare", 250, run_comparison))
@@ -3792,9 +3792,9 @@ def confirm_laker_command(target_dir, default_command, title_text):
     top.title(title_text)
     top.geometry("620x180")
     top.transient(w)
-    tk.Label(top, text=u"Working Directory:", font=("Helvetica", 9, "bold"), image=get_icon("folder", "#2C3E50") or "", compound='left').pack(anchor='w', padx=10, pady=(10, 2))
+    tk.Label(top, text="Working Directory:", font=("Helvetica", 9, "bold"), image=get_icon("folder", "#2C3E50") or "", compound='left').pack(anchor='w', padx=10, pady=(10, 2))
     tk.Label(top, text=target_dir, fg="#555555", anchor='w').pack(fill='x', padx=10)
-    tk.Label(top, text=u"Command (Editable):", font=("Helvetica", 9, "bold"), image=get_icon("terminal", "#2C3E50") or "", compound='left').pack(anchor='w', padx=10, pady=(8, 2))
+    tk.Label(top, text="Command (Editable):", font=("Helvetica", 9, "bold"), image=get_icon("terminal", "#2C3E50") or "", compound='left').pack(anchor='w', padx=10, pady=(8, 2))
     cmd_var = tk.StringVar(value=default_command)
     ent = tk.Entry(top, textvariable=cmd_var, font=("Courier", 10))
     ent.pack(fill='x', padx=10)
@@ -3815,9 +3815,9 @@ def confirm_laker_command(target_dir, default_command, title_text):
         open_terminal_at(target_dir)
     f_btn = tk.Frame(top)
     f_btn.pack(fill='x', padx=10, pady=12)
-    tk.Button(f_btn, text=u"Run Command", command=execute_now, bg="#27AE60", fg="#FFFFFF", font=("Helvetica", 9, "bold")).pack(side='left', padx=2)
-    tk.Button(f_btn, text=u"Terminal Only", command=terminal_only, bg="#34495E", fg="#FFFFFF", font=("Helvetica", 9, "bold")).pack(side='left', padx=2)
-    tk.Button(f_btn, text=u"Cancel", command=top.destroy).pack(side='right', padx=2)
+    tk.Button(f_btn, text="Run Command", command=execute_now, bg="#27AE60", fg="#FFFFFF", font=("Helvetica", 9, "bold")).pack(side='left', padx=2)
+    tk.Button(f_btn, text="Terminal Only", command=terminal_only, bg="#34495E", fg="#FFFFFF", font=("Helvetica", 9, "bold")).pack(side='left', padx=2)
+    tk.Button(f_btn, text="Cancel", command=top.destroy).pack(side='right', padx=2)
     ent.bind('<Return>', lambda event: execute_now())
     top.bind('<Escape>', lambda event: top.destroy())
 
@@ -3929,21 +3929,21 @@ def update_create_dirs_button_state():
             tip.text = text
     if not base_dir:
         btn.config(state="disabled", text="Path Not Set", bg="#BDC3C7")
-        set_tip(u"請先設定工作目錄路徑")
+        set_tip("請先設定工作目錄路徑")
     elif not os.path.exists(base_dir):
         btn.config(state="normal", text="Create Project & Folders", bg="#27AE60", fg="#FFFFFF")
-        set_tip(u"專案目錄不存在，將建立專案主目錄及所有子資料夾")
+        set_tip("專案目錄不存在，將建立專案主目錄及所有子資料夾")
     elif not subdirs:
         btn.config(state="disabled", text="No Folders to Create", bg="#BDC3C7")
-        set_tip(u"專案目錄已存在，且未指定子資料夾")
+        set_tip("專案目錄已存在，且未指定子資料夾")
     else:
         missing = [s for s in subdirs if not os.path.exists(os.path.join(base_dir, s))]
         if missing:
             btn.config(state="normal", text="Create Missing Folders", bg="#27AE60", fg="#FFFFFF")
-            set_tip(u"將建立缺少的子資料夾: " + ", ".join(missing))
+            set_tip("將建立缺少的子資料夾: " + ", ".join(missing))
         else:
             btn.config(state="disabled", text="Folders Complete", bg="#BDC3C7", fg="#7F8C8D")
-            set_tip(u"所有指定的資料夾均已存在")
+            set_tip("所有指定的資料夾均已存在")
     recolor_button_icon(btn)
 
 def create_laker_personal_dirs():
@@ -4107,7 +4107,7 @@ def parse_time_correction(value=None):
             value = vm_time_correction_var.get()
         except Exception:
             value = "+00:00:00"
-    match = re.match(r'^([+-]?)(\d+):(\d{1,2}):(\d{1,2})$', safe_unicode(value or u"").strip())
+    match = re.match(r'^([+-]?)(\d+):(\d{1,2}):(\d{1,2})$', safe_unicode(value or "").strip())
     if not match:
         return 0
     sign = -1 if match.group(1) == '-' else 1
@@ -4562,7 +4562,7 @@ def open_report_viewer(file_path, title_prefix="Report Viewer", blk_name=""):
     entry_path.pack(side='left', fill='x', expand=True, padx=4)
     if file_path and os.path.exists(file_path):
         try:
-            ToolTip(entry_path, u"【狀態】 檔案存在 (" + format_size_bytes(os.path.getsize(file_path)) + u")\n【時間】 " + format_file_time(file_path) + u"\n【位置】 " + safe_unicode(file_path))
+            ToolTip(entry_path, "【狀態】 檔案存在 (" + format_size_bytes(os.path.getsize(file_path)) + ")\n【時間】 " + format_file_time(file_path) + "\n【位置】 " + safe_unicode(file_path))
         except Exception:
             pass
     def copy_path_action():
@@ -4599,7 +4599,7 @@ def open_report_viewer(file_path, title_prefix="Report Viewer", blk_name=""):
         size = os.path.getsize(real_f)
         content = read_text(real_f, max_bytes=8000000, tail=True, use_cache=False)
         if size > 8000000:
-            content = u"[... file is %s, showing last 8 MB ...]\n" % format_size_bytes(size) + content
+            content = "[... file is %s, showing last 8 MB ...]\n" % format_size_bytes(size) + content
         txt.insert('1.0', content)
         start = '1.0'
         for kw in ("ERROR", "INCORRECT", "FATAL"):
@@ -4611,7 +4611,7 @@ def open_report_viewer(file_path, title_prefix="Report Viewer", blk_name=""):
                 txt.tag_add("err", pos, "%s+%dc" % (pos, len(kw)))
                 start = "%s+%dc" % (pos, len(kw))
     else:
-        txt.insert('1.0', u"[Report file not found or not yet generated:\n" + safe_unicode(file_path or "-") + u"]")
+        txt.insert('1.0', "[Report file not found or not yet generated:\n" + safe_unicode(file_path or "-") + "]")
     txt.config(state='disabled')
     find_state = {"hits": [], "idx": -1}
     def do_find(*args):
@@ -4666,9 +4666,9 @@ def open_interactive_rule_viewer(folder_name, file_path, blk_name="", is_jump=Fa
     entry_db_path = _readonly_entry(f_db_header, file_path or "", font=("Courier", 9), bg="#FDFEFE")
     entry_db_path.pack(side='left', fill='x', expand=True, padx=4)
     if has_real_file:
-        ToolTip(entry_db_path, u"【狀態】 檔案存在 (" + format_size_bytes(os.path.getsize(file_path)) + u")\n【時間】 " + format_file_time(file_path) + u"\n【位置】 " + safe_unicode(file_path))
+        ToolTip(entry_db_path, "【狀態】 檔案存在 (" + format_size_bytes(os.path.getsize(file_path)) + ")\n【時間】 " + format_file_time(file_path) + "\n【位置】 " + safe_unicode(file_path))
     else:
-        ToolTip(entry_db_path, u"【狀態】 尚未產生實體資料庫檔案\n【位置】 " + (safe_unicode(file_path) if file_path else u"-"))
+        ToolTip(entry_db_path, "【狀態】 尚未產生實體資料庫檔案\n【位置】 " + (safe_unicode(file_path) if file_path else "-"))
     def copy_db_path_action():
         if file_path:
             top.clipboard_clear()
@@ -4676,7 +4676,7 @@ def open_interactive_rule_viewer(folder_name, file_path, blk_name="", is_jump=Fa
             log("> Copied DB path for RVE: " + file_path)
     btn_copy_db = tk.Button(f_db_header, text="Copy Path", command=copy_db_path_action, bg="#27AE60", fg="#FFFFFF", font=("Helvetica", 8, "bold"), padx=6, pady=1)
     btn_copy_db.pack(side='right', padx=2)
-    ToolTip(btn_copy_db, u"複製資料庫完整路徑至剪貼簿 (供貼至 RVE 使用)")
+    ToolTip(btn_copy_db, "複製資料庫完整路徑至剪貼簿 (供貼至 RVE 使用)")
     f_ctrl = tk.Frame(top, bg="#EAEDED", padx=8, pady=6, bd=1, relief="solid")
     f_ctrl.pack(fill='x')
     tk.Label(f_ctrl, text="Filter:", font=("Helvetica", 9, "bold"), bg="#EAEDED", image=get_icon("search", "#2C3E50") or "", compound='left').pack(side='left')
@@ -5121,37 +5121,37 @@ _last_health_has_running = [False]
 _last_health_full_scan = [0.0]
 
 def make_health_tooltip(cat, status_text, file_path, extra_desc="", is_rep=False):
-    lines = [u"【類別】 " + safe_unicode(cat), u"【狀態】 " + safe_unicode(status_text)]
+    lines = ["【類別】 " + safe_unicode(cat), "【狀態】 " + safe_unicode(status_text)]
     if extra_desc:
-        lines.append(u"【說明】 " + safe_unicode(extra_desc))
+        lines.append("【說明】 " + safe_unicode(extra_desc))
     if file_path and os.path.exists(file_path):
         try:
             ago = format_seconds_diff(server_now() - os.path.getmtime(file_path)) + " ago"
-            lines.append(u"【時間】 " + format_file_time(file_path) + u" (" + ago + u")")
+            lines.append("【時間】 " + format_file_time(file_path) + " (" + ago + ")")
         except Exception:
-            lines.append(u"【時間】 -")
-        lines.append(u"【位置】 " + safe_unicode(file_path))
+            lines.append("【時間】 -")
+        lines.append("【位置】 " + safe_unicode(file_path))
     else:
-        lines.append(u"【時間】 - (尚未產出)")
-        lines.append(u"【位置】 " + (safe_unicode(file_path) if file_path else u"尚未產生檔案"))
-    lines.append(u"(點擊開啟報表 .rep)" if (is_rep or cat in ("LVS", "JUMP")) else u"(點擊開啟規則檢視與 Waive 介面)")
-    return u"\n".join(lines)
+        lines.append("【時間】 - (尚未產出)")
+        lines.append("【位置】 " + (safe_unicode(file_path) if file_path else "尚未產生檔案"))
+    lines.append("(點擊開啟報表 .rep)" if (is_rep or cat in ("LVS", "JUMP")) else "(點擊開啟規則檢視與 Waive 介面)")
+    return "\n".join(lines)
 
 def make_gds_tooltip(status_text, gds_path, md5_val):
-    lines = [u"【類別】 GDS", u"【狀態】 " + safe_unicode(status_text)]
+    lines = ["【類別】 GDS", "【狀態】 " + safe_unicode(status_text)]
     if gds_path and os.path.exists(gds_path):
         try:
             ago = format_seconds_diff(server_now() - os.path.getmtime(gds_path)) + " ago"
-            lines.append(u"【時間】 " + format_file_time(gds_path) + u" (" + ago + u")")
+            lines.append("【時間】 " + format_file_time(gds_path) + " (" + ago + ")")
         except Exception:
-            lines.append(u"【時間】 -")
-        lines.append(u"【校驗】 MD5: " + safe_unicode(md5_val))
-        lines.append(u"【位置】 " + safe_unicode(gds_path))
-        lines.append(u"(點擊複製路徑並開啟 GDS 校驗詳細視窗)")
+            lines.append("【時間】 -")
+        lines.append("【校驗】 MD5: " + safe_unicode(md5_val))
+        lines.append("【位置】 " + safe_unicode(gds_path))
+        lines.append("(點擊複製路徑並開啟 GDS 校驗詳細視窗)")
     else:
-        lines.append(u"【位置】 尚未找到實體 GDS 檔案")
-        lines.append(u"(點擊檢視 GDS 比對詳細資訊)")
-    return u"\n".join(lines)
+        lines.append("【位置】 尚未找到實體 GDS 檔案")
+        lines.append("(點擊檢視 GDS 比對詳細資訊)")
+    return "\n".join(lines)
 
 def open_gds_viewer_or_copy(proj_gds, proj_md5, cfg_gds, cfg_md5, blk_name=""):
     target_p = proj_gds if (proj_gds and os.path.isfile(proj_gds)) else (cfg_gds if (cfg_gds and os.path.isfile(cfg_gds)) else "")
@@ -5159,42 +5159,42 @@ def open_gds_viewer_or_copy(proj_gds, proj_md5, cfg_gds, cfg_md5, blk_name=""):
         try:
             w.clipboard_clear()
             w.clipboard_append(target_p)
-            log(u"> Copied GDS path: " + target_p)
+            log("> Copied GDS path: " + target_p)
         except Exception:
             pass
     top = tk.Toplevel(w)
-    top.title(u"GDS 資訊與手動校驗 - " + (blk_name or u"[No Block]"))
+    top.title("GDS 資訊與手動校驗 - " + (blk_name or "[No Block]"))
     top.geometry("760x360")
     top.bind("<Escape>", lambda e: top.destroy())
     f_head = tk.Frame(top, bg="#2C3E50", padx=10, pady=8)
     f_head.pack(fill='x')
-    lbl_status_head = tk.Label(f_head, text=u"GDS 檔案管理 (點擊下方按鈕進行 MD5 深度比對)", font=("Helvetica", 10, "bold"), fg="#ECF0F1", bg="#2C3E50", image=get_icon("chip", "#ECF0F1") or "", compound='left')
+    lbl_status_head = tk.Label(f_head, text="GDS 檔案管理 (點擊下方按鈕進行 MD5 深度比對)", font=("Helvetica", 10, "bold"), fg="#ECF0F1", bg="#2C3E50", image=get_icon("chip", "#ECF0F1") or "", compound='left')
     lbl_status_head.pack(anchor='w')
     f_body = tk.Frame(top, padx=12, pady=10)
     f_body.pack(fill='both', expand=True)
     p_exists = bool(proj_gds and os.path.isfile(proj_gds))
     c_exists = bool(cfg_gds and os.path.isfile(cfg_gds))
-    f_p = tk.LabelFrame(f_body, text=u"1. HARD_MACROS 計畫 GDS", font=("Helvetica", 9, "bold"), padx=8, pady=6)
+    f_p = tk.LabelFrame(f_body, text="1. HARD_MACROS 計畫 GDS", font=("Helvetica", 9, "bold"), padx=8, pady=6)
     f_p.pack(fill='x', pady=4)
-    ent_p = _readonly_entry(f_p, proj_gds if p_exists else u"尚未找到檔案", fg="#1E8449" if p_exists else "#C0392B")
+    ent_p = _readonly_entry(f_p, proj_gds if p_exists else "尚未找到檔案", fg="#1E8449" if p_exists else "#C0392B")
     ent_p.pack(fill='x')
-    f_c = tk.LabelFrame(f_body, text=u"2. CFG 設定檔之 GDS (LayoutPath)", font=("Helvetica", 9, "bold"), padx=8, pady=6)
+    f_c = tk.LabelFrame(f_body, text="2. CFG 設定檔之 GDS (LayoutPath)", font=("Helvetica", 9, "bold"), padx=8, pady=6)
     f_c.pack(fill='x', pady=4)
-    ent_c = _readonly_entry(f_c, cfg_gds if c_exists else u"未指定或不存在: " + safe_unicode(cfg_gds or "-"), fg="#1E8449" if c_exists else "#C0392B")
+    ent_c = _readonly_entry(f_c, cfg_gds if c_exists else "未指定或不存在: " + safe_unicode(cfg_gds or "-"), fg="#1E8449" if c_exists else "#C0392B")
     ent_c.pack(fill='x')
     f_bot = tk.Frame(top, padx=10, pady=8)
     f_bot.pack(fill='x')
     def show_result(p_md5, c_md5):
         if p_exists:
-            _set_readonly_entry(ent_p, u"MD5 " + p_md5 + u" | " + proj_gds)
+            _set_readonly_entry(ent_p, "MD5 " + p_md5 + " | " + proj_gds)
         if c_exists:
-            _set_readonly_entry(ent_c, u"MD5 " + c_md5 + u" | " + cfg_gds)
+            _set_readonly_entry(ent_c, "MD5 " + c_md5 + " | " + cfg_gds)
         if p_md5 not in ("-", "Err") and p_md5 == c_md5:
-            lbl_status_head.config(text=u"GDS MD5 MATCH (" + p_md5[-6:] + u")", fg="#2ECC71", image=get_icon("check", "#2ECC71") or "")
+            lbl_status_head.config(text="GDS MD5 MATCH (" + p_md5[-6:] + ")", fg="#2ECC71", image=get_icon("check", "#2ECC71") or "")
         elif p_md5 not in ("-", "Err") and c_md5 not in ("-", "Err"):
-            lbl_status_head.config(text=u"GDS MISMATCH (" + p_md5[-6:] + u" != " + c_md5[-6:] + u")", fg="#E74C3C", image=get_icon("cross", "#E74C3C") or "")
+            lbl_status_head.config(text="GDS MISMATCH (" + p_md5[-6:] + " != " + c_md5[-6:] + ")", fg="#E74C3C", image=get_icon("cross", "#E74C3C") or "")
         else:
-            lbl_status_head.config(text=u"校驗完成: Proj(" + p_md5 + u") / CFG(" + c_md5 + u")", fg="#F1C40F", image=get_icon("warn", "#F1C40F") or "")
+            lbl_status_head.config(text="校驗完成: Proj(" + p_md5 + ") / CFG(" + c_md5 + ")", fg="#F1C40F", image=get_icon("warn", "#F1C40F") or "")
         btn_calc.config(text="Recalculate MD5", state="normal")
     def do_calc_md5():
         btn_calc.config(text="Calculating...", state="disabled")
@@ -5205,7 +5205,7 @@ def open_gds_viewer_or_copy(proj_gds, proj_md5, cfg_gds, cfg_md5, blk_name=""):
         start_daemon_thread(worker)
     btn_calc = tk.Button(f_bot, text="Compute MD5", command=do_calc_md5, bg="#2980B9", fg="#FFFFFF", font=("Helvetica", 9, "bold"), padx=10)
     btn_calc.pack(side='left')
-    tk.Button(f_bot, text=u"Close (ESC)", command=top.destroy, bg="#95A5A6", fg="#FFFFFF", font=("Helvetica", 9), padx=10).pack(side='right')
+    tk.Button(f_bot, text="Close (ESC)", command=top.destroy, bg="#95A5A6", fg="#FFFFFF", font=("Helvetica", 9), padx=10).pack(side='right')
 
 VIOLATION_COLOR = "#E67E22"
 
@@ -5250,12 +5250,12 @@ def scan_single_block_health(target_dir, blk_name="", proj_name="", layout_path_
             open_cmd = lambda f=target_file, b=blk_name, s=sub: open_interactive_rule_viewer(s, f, b, False)
         if log_st == "RUNNING":
             results.append({"category": cat_u, "label": log_sh, "color": "#F1C40F", "fg": "#000000", "status": "RUNNING", "is_fail": False, "icon": "clock",
-                            "tooltip": make_health_tooltip(cat_u, log_fl, tgt_log, u"正在背景執行中\nLog: " + safe_unicode(tgt_log), is_rep=is_rep_tool),
+                            "tooltip": make_health_tooltip(cat_u, log_fl, tgt_log, "正在背景執行中\nLog: " + safe_unicode(tgt_log), is_rep=is_rep_tool),
                             "command": open_cmd})
         elif log_st == "ABNORMAL":
             err_cmd = lambda f=tgt_log, b=blk_name, t=cat_u: open_report_viewer(f, t + " Error LOG", b)
             results.append({"category": cat_u, "label": "ERR", "color": "#C0392B", "fg": "#FFFFFF", "status": "ERROR", "is_fail": True, "icon": "cross",
-                            "tooltip": make_health_tooltip(cat_u, "ERROR", tgt_log, u"執行異常 (Log 最後一行包含 ERROR)；點擊開啟 Log"),
+                            "tooltip": make_health_tooltip(cat_u, "ERROR", tgt_log, "執行異常 (Log 最後一行包含 ERROR)；點擊開啟 Log"),
                             "command": err_cmd})
         elif log_st == "COMPLETED":
             if is_rep_tool and sub.lower() == "lvs":
@@ -5267,12 +5267,12 @@ def scan_single_block_health(target_dir, blk_name="", proj_name="", layout_path_
             results.append({"category": cat_u, "label": label, "color": VIOLATION_COLOR if failed else "#27AE60", "fg": "#FFFFFF",
                             "status": "COMPLETED", "is_fail": failed, "icon": "warn" if failed else "check",
                             "tooltip": make_health_tooltip(cat_u, "FAIL" if failed else "PASS", tgt_log,
-                                                           veri_res.get("summary", "") + u"\n檔案: " + safe_unicode(veri_res.get("file", "")) + u"\n完成時間: " + safe_unicode(log_fl) +
-                                                           ((u"\n注意: " + veri_res["summary_mismatch"]) if veri_res.get("summary_mismatch") else u""), is_rep=is_rep_tool),
+                                                           veri_res.get("summary", "") + "\n檔案: " + safe_unicode(veri_res.get("file", "")) + "\n完成時間: " + safe_unicode(log_fl) +
+                                                           (("\n注意: " + veri_res["summary_mismatch"]) if veri_res.get("summary_mismatch") else ""), is_rep=is_rep_tool),
                             "command": open_cmd})
         else:
             results.append({"category": cat_u, "label": "--", "color": "#7F8C8D", "fg": "#FFFFFF", "status": "NO_LOG", "is_fail": False, "icon": None,
-                            "tooltip": make_health_tooltip(cat_u, "NO LOG", sub_p, u"尚未執行或無 Log", is_rep=is_rep_tool),
+                            "tooltip": make_health_tooltip(cat_u, "NO LOG", sub_p, "尚未執行或無 Log", is_rep=is_rep_tool),
                             "command": open_cmd})
     # GDS badge uses the block's own CFG LayoutPath (not the main form value).
     cfg_file, cfg_dict = read_block_cfg(target_dir)
@@ -5282,13 +5282,13 @@ def scan_single_block_health(target_dir, blk_name="", proj_name="", layout_path_
     cmd_gds = lambda pg=proj_gds, cg=cfg_gds, bn=blk_name: open_gds_viewer_or_copy(pg, "-", cg, "-", bn)
     if proj_gds and os.path.isfile(proj_gds):
         results.append({"category": "GDS", "label": "OK", "color": "#27AE60", "status": "PASS", "is_fail": False, "icon": "chip",
-                        "tooltip": make_gds_tooltip(u"計畫 GDS 存在 (點擊開啟並校驗 MD5)", proj_gds, "-"), "command": cmd_gds})
+                        "tooltip": make_gds_tooltip("計畫 GDS 存在 (點擊開啟並校驗 MD5)", proj_gds, "-"), "command": cmd_gds})
     elif cfg_gds and os.path.isfile(cfg_gds):
         results.append({"category": "GDS", "label": "NOT IN PROJ", "color": VIOLATION_COLOR, "status": "FAIL", "is_fail": True, "icon": "chip",
-                        "tooltip": make_gds_tooltip(u"CFG GDS 存在，但未放入 HARD_MACROS/%s/gds" % blk_name, cfg_gds, "-"), "command": cmd_gds})
+                        "tooltip": make_gds_tooltip("CFG GDS 存在，但未放入 HARD_MACROS/%s/gds" % blk_name, cfg_gds, "-"), "command": cmd_gds})
     else:
         results.append({"category": "GDS", "label": "NO GDS", "color": "#7F8C8D", "status": "NOT_RUN", "is_fail": False, "icon": "chip",
-                        "tooltip": make_gds_tooltip(u"找不到 GDS 檔案", "", "-"), "command": cmd_gds})
+                        "tooltip": make_gds_tooltip("找不到 GDS 檔案", "", "-"), "command": cmd_gds})
     return results
 
 def get_current_active_block_context():
@@ -5798,7 +5798,7 @@ def _build_verify_mgmt_cards():
         state=("normal" if c_exists else "disabled"), bg="#8E44AD", fg="#FFFFFF", font=("Helvetica", 8, "bold"), padx=5, pady=0)
     btn_cfg_to_project.pack(side='right', padx=2)
     decorate_button(btn_cfg_to_project, "copy", False)
-    ToolTip(btn_cfg_to_project, u"檢視並複製 CFG GDS (含同名 .mcell/.pcell) 到計畫 gds 資料夾")
+    ToolTip(btn_cfg_to_project, "檢視並複製 CFG GDS (含同名 .mcell/.pcell) 到計畫 gds 資料夾")
     p_dir = os.path.dirname(proj_gds) if p_exists else (os.path.dirname(cfg_gds) if c_exists else "")
     if p_dir and os.path.isdir(p_dir):
         tk.Button(r_gds_bot, text="Terminal (T)", command=lambda d=p_dir: open_terminal_at(d), bg="#34495E", fg="#FFFFFF", font=("Helvetica", 8), padx=5, pady=0).pack(side='right', padx=2)
@@ -5838,7 +5838,7 @@ def _build_verify_mgmt_cards():
         hdr = tk.Label(tbl_f, text=title, font=("Helvetica", 9, "bold"), bg="#2C3E50", fg="#FFFFFF", anchor='center', padx=2, pady=3)
         hdr.grid(row=0, column=ci, sticky='nsew', padx=1, pady=1)
         if ci == 2:
-            ToolTip(hdr, u"點擊下方任一 CFG GDS 作為比較基準；相同顯示灰色，不同顯示紅色")
+            ToolTip(hdr, "點擊下方任一 CFG GDS 作為比較基準；相同顯示灰色，不同顯示紅色")
     selected_norm = _vm_cfg_gds_selected_path or _norm_path(cfg_gds)
     for idx_fs, fs in enumerate(folder_list):
         r_num = idx_fs + 1
@@ -5881,7 +5881,7 @@ def _build_verify_mgmt_cards():
         lbl_row_gds.grid(row=r_num, column=2, sticky='nsew', padx=1, pady=1)
         _vm_payload(lbl_row_gds, path=gds_path_for_row)
         lbl_row_gds.bind("<Button-1>", lambda e, wdg=lbl_row_gds: select_vm_cfg_gds_baseline(getattr(wdg, "_vm_payload", {}).get("path", "")))
-        ToolTip(lbl_row_gds, u"GDS: " + safe_unicode(gds_path_for_row or "-") + u"\n預設以 LVS CFG 的 LayoutPath 為基準；點擊改用此格為基準。")
+        ToolTip(lbl_row_gds, "GDS: " + safe_unicode(gds_path_for_row or "-") + "\n預設以 LVS CFG 的 LayoutPath 為基準；點擊改用此格為基準。")
         vs_text = fs.get("time_diff_desc", "MISS") if has_cfg and has_log else "MISS"
         vs_upper = safe_unicode(vs_text).strip().upper()
         if vs_upper.startswith("<"):
@@ -5895,7 +5895,7 @@ def _build_verify_mgmt_cards():
         lbl_vs_time = tk.Label(tbl_f, text=vs_text, font=("Helvetica", 9, "bold"), bg=row_bg, fg=vs_fg, padx=2, pady=2,
                                image=(get_icon(vs_icon, vs_fg) if vs_icon else "") or "", compound='left')
         lbl_vs_time.grid(row=r_num, column=3, sticky='nsew', padx=1, pady=1)
-        ToolTip(lbl_vs_time, u"綠色 <：CFG 較新，驗證有效；紅色 >：GDS 較新，驗證過期；橘色 RUN：驗證中；灰色 MISS：缺少檔案。")
+        ToolTip(lbl_vs_time, "綠色 <：CFG 較新，驗證有效；紅色 >：GDS 較新，驗證過期；橘色 RUN：驗證中；灰色 MISS：缺少檔案。")
         tk.Label(tbl_f, text=format_file_time(cfg_file, with_year=False) if has_cfg else "MISS", anchor='center', **common).grid(row=r_num, column=4, sticky='nsew', padx=1, pady=1)
         tk.Label(tbl_f, text=format_file_time(tgt_log, with_year=False) if has_log else "MISS", anchor='center', **common).grid(row=r_num, column=5, sticky='nsew', padx=1, pady=1)
         db_file = v_res.get("file", "")
@@ -5933,24 +5933,24 @@ def _build_verify_mgmt_cards():
         ex_text = ", ".join(exception_items[:6]) if exception_items else "-"
         ex_lazy = []
         if t_st == "OUTDATED":
-            ex_lazy.append(u"驗證時間比 GDS 舊 [請再次驗證]")
+            ex_lazy.append("驗證時間比 GDS 舊 [請再次驗證]")
         if not b.get("gds_is_ok", False):
-            ex_lazy.append(u"計畫 GDS 與 CFG GDS 不相符或缺少 [可用 CFG_GDS >>> Project]")
+            ex_lazy.append("計畫 GDS 與 CFG GDS 不相符或缺少 [可用 CFG_GDS >>> Project]")
         if path_mismatch:
-            ex_lazy.append(u"Layout PATH 與基準不同 [請確認]")
+            ex_lazy.append("Layout PATH 與基準不同 [請確認]")
         if not has_cfg:
-            ex_lazy.append(u"缺少 dvgui_run.cfg [請重新執行驗證]")
+            ex_lazy.append("缺少 dvgui_run.cfg [請重新執行驗證]")
         if not has_log:
-            ex_lazy.append(u"缺少驗證 Log [請確認是否已執行完成]")
+            ex_lazy.append("缺少驗證 Log [請確認是否已執行完成]")
         if act_errs > 0:
-            ex_lazy.append(u"驗證結果有差異 [請開啟 DB/Report 查看]")
+            ex_lazy.append("驗證結果有差異 [請開啟 DB/Report 查看]")
         if fs.get("log_status") == "ABNORMAL":
-            ex_lazy.append(u"Log 最後出現 ERROR/FATAL，驗證中斷 [請開 LOG 查看]")
+            ex_lazy.append("Log 最後出現 ERROR/FATAL，驗證中斷 [請開 LOG 查看]")
         if not ex_lazy:
-            ex_lazy.append(u"目前無需處理的錯誤")
+            ex_lazy.append("目前無需處理的錯誤")
         lbl_exception = tk.Label(tbl_f, text=ex_text, font=("Helvetica", 9), bg=row_bg, fg="#C0392B" if exception_items else "#555555", anchor='w', justify='left', padx=3, pady=2, wraplength=170)
         lbl_exception.grid(row=r_num, column=8, sticky='nsew', padx=1, pady=1)
-        ToolTip(lbl_exception, u"【錯誤資訊懶人包】\n" + u"\n".join([u"• " + item for item in ex_lazy]))
+        ToolTip(lbl_exception, "【錯誤資訊懶人包】\n" + "\n".join(["• " + item for item in ex_lazy]))
     f_batch = tk.Frame(f_tbl_box)
     f_batch.pack(fill='x', pady=(4, 0))
     outdated = [fs.get("folder") for fs in folder_list if fs.get("time_status") in ("OUTDATED", "NOT_RUN")]
@@ -5958,7 +5958,7 @@ def _build_verify_mgmt_cards():
                           command=lambda items=list(outdated): rerun_folders(items), bg="#D35400", fg="#FFFFFF", font=("Helvetica", 9, "bold"))
     btn_rerun.pack(side='left', padx=2)
     decorate_button(btn_rerun, "play", False)
-    ToolTip(btn_rerun, u"一鍵重新執行所有過期 (GDS 比 CFG 新) 或尚未執行的驗證項目")
+    ToolTip(btn_rerun, "一鍵重新執行所有過期 (GDS 比 CFG 新) 或尚未執行的驗證項目")
     tk.Label(f_batch, text="Scanned: " + datetime.datetime.fromtimestamp(b.get("scan_time", time.time())).strftime("%H:%M:%S"), fg="#7F8C8D", image=get_icon("clock", "#7F8C8D") or "", compound='left').pack(side='right', padx=4)
     auto_iconize(scrollable_frame_vm)
 
@@ -6126,7 +6126,7 @@ def update_auto_time_correction_from_cfg(force=False):
     global _auto_time_block_key, _auto_time_cfg_path, _auto_time_cfg_mtime
     global _auto_time_correction_seconds, _auto_time_correction_text, _auto_time_initialized
     target_dir, blk_name, proj_name = get_current_active_block_context()
-    block_key = safe_unicode(proj_name) + u"/" + safe_unicode(blk_name)
+    block_key = safe_unicode(proj_name) + "/" + safe_unicode(blk_name)
     cfg_path, cfg_mtime = find_latest_block_run_cfg()
     if block_key != _auto_time_block_key:
         _auto_time_block_key = block_key
@@ -6742,13 +6742,13 @@ def toggle_dir_mode():
     trigger_block_health_refresh()
 def show_help_dialog():
     help_top = tk.Toplevel(w)
-    help_top.title(u"dvgui 工具使用手冊與標準操作指引 (SOP)")
+    help_top.title("dvgui 工具使用手冊與標準操作指引 (SOP)")
     help_top.geometry("780x620")
     help_top.bind("<Escape>", lambda e: help_top.destroy())
     f_header = tk.Frame(help_top, bg="#2C3E50", pady=8)
     f_header.pack(fill='x')
-    tk.Label(f_header, text=u"dvgui 驗證工具標準作業手冊與流程指引 (SOP)", font=("Helvetica", 12, "bold"), fg="#FFFFFF", bg="#2C3E50").pack()
-    tk.Label(f_header, text=u"[按 ESC 鍵可隨時關閉此視窗 | 任何輸入框按鍵盤 ↑ 可還原上次輸入記錄]", font=("Helvetica", 9), fg="#BDC3C7", bg="#2C3E50").pack(pady=(2, 0))
+    tk.Label(f_header, text="dvgui 驗證工具標準作業手冊與流程指引 (SOP)", font=("Helvetica", 12, "bold"), fg="#FFFFFF", bg="#2C3E50").pack()
+    tk.Label(f_header, text="[按 ESC 鍵可隨時關閉此視窗 | 任何輸入框按鍵盤 ↑ 可還原上次輸入記錄]", font=("Helvetica", 9), fg="#BDC3C7", bg="#2C3E50").pack(pady=(2, 0))
     f_tabs = tk.Frame(help_top, bg="#EAEDED", pady=3)
     f_tabs.pack(fill='x')
     f_content = tk.Frame(help_top, bg="#ECF0F1", padx=8, pady=6)
@@ -6776,20 +6776,20 @@ def show_help_dialog():
         set_tab_styles(btn_tab_quick)
         scroll_f = make_scroll_canvas()
         steps = [
-            (u"步驟 1：輸入 Project 與 Block 名稱 (或切換工作路徑)",
-             u"在介面上方填入專案名 (如 n28) 與模組名 (如 adc_top)。\n★ 替代方式：若您有特定工作資料夾，可點擊「Rule」按鈕切換為「Dir」模式，直接貼上完整路徑。\n★ 實用技巧：任何文字輸入框按【鍵盤 ↑ 向上鍵】，可直接還原上次輸入的歷史記錄！",
+            ("步驟 1：輸入 Project 與 Block 名稱 (或切換工作路徑)",
+             "在介面上方填入專案名 (如 n28) 與模組名 (如 adc_top)。\n★ 替代方式：若您有特定工作資料夾，可點擊「Rule」按鈕切換為「Dir」模式，直接貼上完整路徑。\n★ 實用技巧：任何文字輸入框按【鍵盤 ↑ 向上鍵】，可直接還原上次輸入的歷史記錄！",
              "#2980B9"),
-            (u"步驟 2：點擊「Smart」按鈕 (一鍵智慧自動搜尋)",
-             u"直接點擊畫面上的【Smart】按鈕！\n系統會自動在 FROM_DESIGN 目錄中檢索出最新版 CDL 網表、GDS 檔案、power.tcl 與 power_trace.tcl 檔案，自動填寫完畢，完全不必手動尋找檔案路徑。",
+            ("步驟 2：點擊「Smart」按鈕 (一鍵智慧自動搜尋)",
+             "直接點擊畫面上的【Smart】按鈕！\n系統會自動在 FROM_DESIGN 目錄中檢索出最新版 CDL 網表、GDS 檔案、power.tcl 與 power_trace.tcl 檔案，自動填寫完畢，完全不必手動尋找檔案路徑。",
              "#27AE60"),
-            (u"步驟 3：確認電源與接地 (Power & Ground Trace)",
-             u"工具會自動交叉比對 CDL 與 TCL 中之電源 (VDD/VCC) 與接地 (VSS/GND) 網路名稱，確保所有 pin 腳定義正確。",
+            ("步驟 3：確認電源與接地 (Power & Ground Trace)",
+             "工具會自動交叉比對 CDL 與 TCL 中之電源 (VDD/VCC) 與接地 (VSS/GND) 網路名稱，確保所有 pin 腳定義正確。",
              "#D35400"),
-            (u"步驟 4：點擊「mkdir & RUN dvgui ALL」一鍵建檔並跑驗證",
-             u"確認參數無誤後，點擊下方的【mkdir & RUN dvgui ALL】按鈕。\n系統將自動建立 drc/lvs/jump 等子目錄、自動產生設定檔，並立即在背景啟動 Calibre 驗證！",
+            ("步驟 4：點擊「mkdir & RUN dvgui ALL」一鍵建檔並跑驗證",
+             "確認參數無誤後，點擊下方的【mkdir & RUN dvgui ALL】按鈕。\n系統將自動建立 drc/lvs/jump 等子目錄、自動產生設定檔，並立即在背景啟動 Calibre 驗證！",
              "#8E44AD"),
-            (u"步驟 5：透過介面最下方「即時膠囊列」掌握進度",
-             u"介面最下方即時膠囊列會自動監控 Calibre 執行狀態：\n★ 黃色 RUN：Calibre 正在背景執行中，每 2.5 秒自動監測並更新。\n★ 綠色 0 / PASS：驗證乾淨通過 (Clean)！\n★ 紅色 ERROR / FAIL：有執行異常或違規錯誤！點擊該膠囊即可查看報告。",
+            ("步驟 5：透過介面最下方「即時膠囊列」掌握進度",
+             "介面最下方即時膠囊列會自動監控 Calibre 執行狀態：\n★ 黃色 RUN：Calibre 正在背景執行中，每 2.5 秒自動監測並更新。\n★ 綠色 0 / PASS：驗證乾淨通過 (Clean)！\n★ 紅色 ERROR / FAIL：有執行異常或違規錯誤！點擊該膠囊即可查看報告。",
              "#16A085")
         ]
         for title, desc, color in steps:
@@ -6801,17 +6801,17 @@ def show_help_dialog():
         set_tab_styles(btn_tab_capsule)
         scroll_f = make_scroll_canvas()
         capsule_guides = [
-            (u"即時膠囊列位置切換 (最下方 ⇋ 最上方)",
-             u"★ 預設位置：即時膠囊列預設固定在介面【最下方】（符合現代 IDE 狀態列直覺習慣）。\n★ 切換到最上方：使用滑鼠【右鍵點擊 scan 按鈕】，膠囊列會立即切換到介面頂部！\n★ 切換回最下方：再次用滑鼠【右鍵點擊 scan 按鈕】，即可隨時切換回底部。",
+            ("即時膠囊列位置切換 (最下方 ⇋ 最上方)",
+             "★ 預設位置：即時膠囊列預設固定在介面【最下方】（符合現代 IDE 狀態列直覺習慣）。\n★ 切換到最上方：使用滑鼠【右鍵點擊 scan 按鈕】，膠囊列會立即切換到介面頂部！\n★ 切換回最下方：再次用滑鼠【右鍵點擊 scan 按鈕】，即可隨時切換回底部。",
              "#16A085"),
-            (u"顏色狀態與標籤代表涵義",
-             u"● 黃色 (RUN)：Calibre 正在背景執行中。\n● 紅色 (ERROR)：log 檔最後一行包含 ERROR（執行異常）。\n● 綠色 (PASS / 0)：驗證完成且無任何違規或錯誤。\n● 紅色 (FAIL / 數字)：檢測出未豁免的違規錯誤。\n● 灰色 (--)：無 log 檔案或尚未執行。",
+            ("顏色狀態與標籤代表涵義",
+             "● 黃色 (RUN)：Calibre 正在背景執行中。\n● 紅色 (ERROR)：log 檔最後一行包含 ERROR（執行異常）。\n● 綠色 (PASS / 0)：驗證完成且無任何違規或錯誤。\n● 紅色 (FAIL / 數字)：檢測出未豁免的違規錯誤。\n● 灰色 (--)：無 log 檔案或尚未執行。",
              "#F39C12"),
-            (u"各膠囊按鈕點擊互動功能",
-             u"● DRC / ANT 膠囊：點擊開啟【互動式跳過 DB 介面】，可檢視規則名稱並加入 Waive 豁免清單。\n● LVS / JUMP 膠囊：點擊直接開啟【報告檔案檢視視窗 (.rep)】。\n● GDS 膠囊：點擊開啟【GDS 資訊與 MD5 校驗比對視窗】。\n● scan 按鈕：左鍵手動立即刷新；右鍵切換位置。",
+            ("各膠囊按鈕點擊互動功能",
+             "● DRC / ANT 膠囊：點擊開啟【互動式跳過 DB 介面】，可檢視規則名稱並加入 Waive 豁免清單。\n● LVS / JUMP 膠囊：點擊直接開啟【報告檔案檢視視窗 (.rep)】。\n● GDS 膠囊：點擊開啟【GDS 資訊與 MD5 校驗比對視窗】。\n● scan 按鈕：左鍵手動立即刷新；右鍵切換位置。",
              "#2980B9"),
-            (u"快捷鍵與輔助技巧",
-             u"● 鍵盤 ↑ (向上鍵)：所有文字輸入框均支援還原前次輸入記錄。\n● 鍵盤 ESC 鍵：隨時關閉手冊視窗與各種報告/DB 檢視視窗。\n● Tab 鍵：終端機輸入框與路徑自動補齊。",
+            ("快捷鍵與輔助技巧",
+             "● 鍵盤 ↑ (向上鍵)：所有文字輸入框均支援還原前次輸入記錄。\n● 鍵盤 ESC 鍵：隨時關閉手冊視窗與各種報告/DB 檢視視窗。\n● Tab 鍵：終端機輸入框與路徑自動補齊。",
              "#D35400")
         ]
         for title, desc, color in capsule_guides:
@@ -6823,10 +6823,10 @@ def show_help_dialog():
         set_tab_styles(btn_tab_cfg)
         scroll_f = make_scroll_canvas()
         steps = [
-            (u"1. 專案與模組設定 (Project & Block)", u"輸入專案名稱與模組名稱，或直接切換為 Dir 路徑輸入模式，系統將自動定位相關工作路徑。", "#2980B9"),
-            (u"2. 智慧搜尋 (Smart Search)", u"點擊 Smart 鈕，自動於 FROM_DESIGN 智慧檢索最新的 CDL、GDS、power.tcl 與 power_trace.tcl 檔案。", "#27AE60"),
-            (u"3. 電源比對與填入 (Power Trace)", u"自動分析 CDL 與 TCL 中之電源 (Power) 與接地 (Ground) 網路名稱，確保所有 pin 腳定義正確。", "#D35400"),
-            (u"4. 建立目錄與執行 (Setup & Execution)", u"點擊 mkdir & RUN dvgui ALL 一鍵建立所需驗證子目錄、產生設定檔並啟動 Calibre 驗證。", "#8E44AD")
+            ("1. 專案與模組設定 (Project & Block)", "輸入專案名稱與模組名稱，或直接切換為 Dir 路徑輸入模式，系統將自動定位相關工作路徑。", "#2980B9"),
+            ("2. 智慧搜尋 (Smart Search)", "點擊 Smart 鈕，自動於 FROM_DESIGN 智慧檢索最新的 CDL、GDS、power.tcl 與 power_trace.tcl 檔案。", "#27AE60"),
+            ("3. 電源比對與填入 (Power Trace)", "自動分析 CDL 與 TCL 中之電源 (Power) 與接地 (Ground) 網路名稱，確保所有 pin 腳定義正確。", "#D35400"),
+            ("4. 建立目錄與執行 (Setup & Execution)", "點擊 mkdir & RUN dvgui ALL 一鍵建立所需驗證子目錄、產生設定檔並啟動 Calibre 驗證。", "#8E44AD")
         ]
         for title, desc, color in steps:
             card = tk.Frame(scroll_f, bg="#FFFFFF", bd=1, relief="solid", pady=4, padx=8)
@@ -6837,9 +6837,9 @@ def show_help_dialog():
         set_tab_styles(btn_tab_laker)
         scroll_f = make_scroll_canvas()
         items = [
-            (u"工作目錄建立 (Work Location)", u"一鍵建立 tf, lib, sch, cdl, gds, pdk 等完整標準 Laker 工作環境子目錄。", "#16A085"),
-            (u"技術參考檔案 (PDK / TF / DR / LIB)", u"快速檢視與管理技術檔案，支援 cp 複製、ln -s 建立捷徑以及直接開啟 PDF 設計規則手冊。", "#2980B9"),
-            (u"電路圖匯入 (Copy / Import SCH)", u"選取來源 SCH 資料夾或壓縮檔，一鍵解壓縮並完整匯入至指定之電路設計工作目錄中。", "#E67E22")
+            ("工作目錄建立 (Work Location)", "一鍵建立 tf, lib, sch, cdl, gds, pdk 等完整標準 Laker 工作環境子目錄。", "#16A085"),
+            ("技術參考檔案 (PDK / TF / DR / LIB)", "快速檢視與管理技術檔案，支援 cp 複製、ln -s 建立捷徑以及直接開啟 PDF 設計規則手冊。", "#2980B9"),
+            ("電路圖匯入 (Copy / Import SCH)", "選取來源 SCH 資料夾或壓縮檔，一鍵解壓縮並完整匯入至指定之電路設計工作目錄中。", "#E67E22")
         ]
         for title, desc, color in items:
             card = tk.Frame(scroll_f, bg="#FFFFFF", bd=1, relief="solid", pady=4, padx=8)
@@ -6850,27 +6850,27 @@ def show_help_dialog():
         set_tab_styles(btn_tab_verify)
         scroll_f = make_scroll_canvas()
         status_guides = [
-            (u"Verify > CFG GDS (最新驗證結果)", u"驗證執行時間比設定檔中 GDS 的修改時間更新，代表目前驗證報表為最新且有效。", "#27AE60"),
-            (u"OUTDATED (驗證已過期)", u"CFG 中指定的 GDS 檔案在驗證執行後曾被重新輸出修改過。", "#D35400"),
-            (u"NOT_RUN (尚未執行驗證)", u"未檢測到 Calibre 驗證記錄檔或完成標記。", "#8E44AD"),
-            (u"GDS Match / GDS_MISMATCH (GDS 比對)", u"自動比對設定檔中的 Layout GDS 與 HARD_MACROS 目錄下的 GDS MD5 校驗碼。", "#2980B9"),
-            (u"驗證報表檢視 (LVS / JUMP / DRC)", u"LVS 解析 calibre_lvs.rep；JUMP 解析 .softchk；DRC 自動解析 calibre_drc.db 並支援違規豁免管理。", "#16A085"),
-            (u"RD 與 Layout 負責人辨識", u"自動偵測 CDL 網表與 GDS 檔案之擁有者帳號，便於即時聯繫相關負責工程師。", "#34495E")
+            ("Verify > CFG GDS (最新驗證結果)", "驗證執行時間比設定檔中 GDS 的修改時間更新，代表目前驗證報表為最新且有效。", "#27AE60"),
+            ("OUTDATED (驗證已過期)", "CFG 中指定的 GDS 檔案在驗證執行後曾被重新輸出修改過。", "#D35400"),
+            ("NOT_RUN (尚未執行驗證)", "未檢測到 Calibre 驗證記錄檔或完成標記。", "#8E44AD"),
+            ("GDS Match / GDS_MISMATCH (GDS 比對)", "自動比對設定檔中的 Layout GDS 與 HARD_MACROS 目錄下的 GDS MD5 校驗碼。", "#2980B9"),
+            ("驗證報表檢視 (LVS / JUMP / DRC)", "LVS 解析 calibre_lvs.rep；JUMP 解析 .softchk；DRC 自動解析 calibre_drc.db 並支援違規豁免管理。", "#16A085"),
+            ("RD 與 Layout 負責人辨識", "自動偵測 CDL 網表與 GDS 檔案之擁有者帳號，便於即時聯繫相關負責工程師。", "#34495E")
         ]
         for title, desc, color in status_guides:
             card = tk.Frame(scroll_f, bg="#FFFFFF", bd=1, relief="solid", pady=4, padx=8)
             card.pack(fill='x', pady=3)
             tk.Label(card, text=title, font=("Helvetica", 9, "bold"), fg=color, bg="#FFFFFF", anchor='w').pack(fill='x')
             tk.Label(card, text=desc, font=("Helvetica", 8), fg="#34495E", bg="#FFFFFF", anchor='w', justify='left').pack(fill='x', pady=(1, 0))
-    btn_tab_quick = tk.Button(f_tabs, text=u"★ 標準作業流程 (SOP)", command=render_tab_quick, font=("Helvetica", 9, "bold"), padx=6, pady=2)
+    btn_tab_quick = tk.Button(f_tabs, text="★ 標準作業流程 (SOP)", command=render_tab_quick, font=("Helvetica", 9, "bold"), padx=6, pady=2)
     btn_tab_quick.pack(side='left', padx=2)
-    btn_tab_capsule = tk.Button(f_tabs, text=u"● 膠囊列與快捷操作", command=render_tab_capsule, font=("Helvetica", 9, "bold"), padx=6, pady=2)
+    btn_tab_capsule = tk.Button(f_tabs, text="● 膠囊列與快捷操作", command=render_tab_capsule, font=("Helvetica", 9, "bold"), padx=6, pady=2)
     btn_tab_capsule.pack(side='left', padx=2)
-    btn_tab_cfg = tk.Button(f_tabs, text=u"1. CFG 設定流程", command=render_tab_cfg, font=("Helvetica", 9, "bold"), padx=6, pady=2)
+    btn_tab_cfg = tk.Button(f_tabs, text="1. CFG 設定流程", command=render_tab_cfg, font=("Helvetica", 9, "bold"), padx=6, pady=2)
     btn_tab_cfg.pack(side='left', padx=2)
-    btn_tab_laker = tk.Button(f_tabs, text=u"2. Laker 管理指南", command=render_tab_laker, font=("Helvetica", 9, "bold"), padx=6, pady=2)
+    btn_tab_laker = tk.Button(f_tabs, text="2. Laker 管理指南", command=render_tab_laker, font=("Helvetica", 9, "bold"), padx=6, pady=2)
     btn_tab_laker.pack(side='left', padx=2)
-    btn_tab_verify = tk.Button(f_tabs, text=u"3. 驗證狀態手冊", command=render_tab_verify, font=("Helvetica", 9, "bold"), padx=6, pady=2)
+    btn_tab_verify = tk.Button(f_tabs, text="3. 驗證狀態手冊", command=render_tab_verify, font=("Helvetica", 9, "bold"), padx=6, pady=2)
     btn_tab_verify.pack(side='left', padx=2)
     curr_m = mode_var.get()
     if curr_m == "verify":
@@ -6954,7 +6954,7 @@ f_block_health = tk.Frame(w, bg="#1C2833", pady=3, padx=6)
 f_block_health.pack(side='bottom', fill='x', before=f_top_bar)
 lbl_bh_cell = tk.Label(f_block_health, text="[No Block]", font=("Helvetica", 9, "bold"), fg="#F4D03F", bg="#1C2833")
 lbl_bh_cell.pack(side='left', padx=(2, 6))
-ToolTip(lbl_bh_cell, u"當前模組 Cell Name")
+ToolTip(lbl_bh_cell, "當前模組 Cell Name")
 f_bh_badges = tk.Frame(f_block_health, bg="#1C2833")
 f_bh_badges.pack(side='left', fill='x', expand=True)
 _bh_position = ["bottom"]
@@ -6967,7 +6967,7 @@ def toggle_block_health_auto_wrap(event=None):
     if _bh_auto_wrap[0]:
         install_fixed_auto_wrap(f_bh_badges, padx=2, pady=1)
         refresh_fixed_auto_wrap(f_bh_badges)
-        log(u"> 狀態列按鈕自動換行：開啟（再雙擊 O 關閉）")
+        log("> 狀態列按鈕自動換行：開啟（再雙擊 O 關閉）")
     else:
         try:
             f_bh_badges.unbind("<Configure>")
@@ -6981,7 +6981,7 @@ def toggle_block_health_auto_wrap(event=None):
                 pass
         f_bh_badges.config(height=1)
         f_bh_badges.pack_propagate(True)
-        log(u"> 狀態列按鈕自動換行：關閉")
+        log("> 狀態列按鈕自動換行：關閉")
     return "break"
 def toggle_block_health_position(event=None):
     if 'f_block_health' not in globals() or not f_block_health.winfo_exists():
@@ -6992,18 +6992,18 @@ def toggle_block_health_position(event=None):
         _bh_position[0] = "top"
         f_block_health.pack_forget()
         f_block_health.pack(side='top', fill='x', before=f_top_bar)
-        log(u"> 即時膠囊列已切換至介面頂部 (右鍵點擊 scan 可切換回最下方)")
+        log("> 即時膠囊列已切換至介面頂部 (右鍵點擊 scan 可切換回最下方)")
     else:
         _bh_position[0] = "bottom"
         f_block_health.pack_forget()
         f_block_health.pack(side='bottom', fill='x', before=f_top_bar)
-        log(u"> 即時膠囊列已切換至介面最下方 (右鍵點擊 scan 可切換回頂部)")
+        log("> 即時膠囊列已切換至介面最下方 (右鍵點擊 scan 可切換回頂部)")
 btn_bh_refresh = tk.Button(f_block_health, text="scan", command=on_manual_scan_click, font=("Helvetica", 8, "bold"), bg="#34495E", fg="#FFFFFF", activebackground="#1ABC9C", activeforeground="#FFFFFF", relief="flat", padx=6, pady=1)
 btn_bh_refresh.pack(side='right', padx=2)
 btn_bh_refresh.bind("<Button-3>", toggle_block_health_position)
 btn_bh_refresh.bind("<Button-2>", toggle_block_health_position)
 btn_bh_refresh.bind("<Double-Button-1>", toggle_block_health_auto_wrap)
-ToolTip(btn_bh_refresh, u"左鍵: 手動刷新掃描\n雙擊 O: 開啟/關閉狀態按鈕自動換行\n右鍵: 切換膠囊列位置 (最下方 ⇋ 最上方)\n(scan: 正常 | scan.: 刷新中 | O: 有結果可檢視)")
+ToolTip(btn_bh_refresh, "左鍵: 手動刷新掃描\n雙擊 O: 開啟/關閉狀態按鈕自動換行\n右鍵: 切換膠囊列位置 (最下方 ⇋ 最上方)\n(scan: 正常 | scan.: 刷新中 | O: 有結果可檢視)")
 lbl_bh_summary = tk.Label(f_block_health, text="", font=("Helvetica", 8, "bold"), fg="#BDC3C7", bg="#1C2833")
 lbl_bh_summary.pack(side='right', padx=6)
 btn_nav_auto = tk.Button(f_top_bar, text="CFG Auto", command=lambda: switch_to_app_mode("auto"), bg="#2980B9", fg="#FFFFFF", relief="sunken", bd=2, font=("Helvetica", 9, "bold"), padx=8, pady=2)
@@ -7015,9 +7015,9 @@ ToolTip(btn_nav_text, "切換至 CFG 文字檔直接編輯模式")
 btn_nav_laker = tk.Button(f_top_bar, text="Laker Manager", command=lambda: switch_to_app_mode("laker"), bg="#EAEDED", fg="#2C3E50", relief="raised", bd=1, font=("Helvetica", 9, "bold"), padx=8, pady=2)
 btn_nav_laker.pack(side='left', padx=2)
 try:
-    ToolTip(btn_nav_laker, u"切換至 Laker 工作環境與規則檔案管理模式")
+    ToolTip(btn_nav_laker, "切換至 Laker 工作環境與規則檔案管理模式")
 except Exception as ex:
-    log(u"> Laker tooltip error: " + safe_unicode(ex))
+    log("> Laker tooltip error: " + safe_unicode(ex))
 btn_nav_verify = tk.Button(f_top_bar, text="Verify Dashboard", command=lambda: switch_to_app_mode("verify"), bg="#EAEDED", fg="#2C3E50", relief="raised", bd=1, font=("Helvetica", 9, "bold"), padx=8, pady=2)
 btn_nav_verify.pack(side='left', padx=2)
 ToolTip(btn_nav_verify, "切換至全專案驗證狀態總覽面板")
@@ -7087,7 +7087,7 @@ btn_mode = tk.Button(f3, text="Mode: CFG Auto", command=toggle_mode)
 btn_mode.pack(side='left')
 lbl_auto_time_correction = tk.Label(f3, text="  Time fix: auto", fg="#8A8A8A", font=("Helvetica", 8))
 # Time fix 僅在 Verify Dashboard 顯示，由 switch_to_app_mode() 控制 pack/forget。
-ToolTip(lbl_auto_time_correction, u"自動依目前 Block 最新更新的 dvgui_run.cfg 校正本機與驗證主機時間差")
+ToolTip(lbl_auto_time_correction, "自動依目前 Block 最新更新的 dvgui_run.cfg 校正本機與驗證主機時間差")
 ToolTip(btn_mode, "切換自動設定、文字編輯、Laker檔案管理或驗證管理模式")
 cb_skip_overwrite = tk.Checkbutton(f3, text="Skip Overwrite", variable=skip_overwrite_var, command=on_skip_overwrite_toggle)
 cb_skip_overwrite.pack(side='left', padx=2)
@@ -7182,7 +7182,7 @@ lbl_pwr_tcl_status.pack(side='right', padx=2)
 tk.Button(r8, text="...", command=lambda: brw_file(var_pwr_tcl)).pack(side='right')
 btn_select_pwr_tcl = tk.Button(r8, text="^", command=lambda: popup_select_candidate_tcl(var_pwr_tcl, "Select power_trace.tcl"), font=("Helvetica", 8), width=2)
 btn_select_pwr_tcl.pack(side='right', padx=2)
-ToolTip(btn_select_pwr_tcl, u"從專案與 RD 目錄中選擇 power_trace.tcl；若未找到可再瀏覽其他 .tcl 檔案")
+ToolTip(btn_select_pwr_tcl, "從專案與 RD 目錄中選擇 power_trace.tcl；若未找到可再瀏覽其他 .tcl 檔案")
 btn_view_pwr_tcl = tk.Button(r8, text="View", command=lambda: view_file_content(var_pwr_tcl.get(), "View power_trace.tcl"))
 btn_view_pwr_tcl.pack(side='right', padx=2)
 ToolTip(btn_view_pwr_tcl, "預覽電源軌跡檔案內容")
@@ -7197,7 +7197,7 @@ lbl_pwr_tcl_drc_status.pack(side='right', padx=2)
 tk.Button(r9, text="...", command=lambda: brw_file(var_pwr_tcl_drc)).pack(side='right')
 btn_select_pwr_tcl_drc = tk.Button(r9, text="^", command=lambda: popup_select_candidate_tcl(var_pwr_tcl_drc, "Select power.tcl"), font=("Helvetica", 8), width=2)
 btn_select_pwr_tcl_drc.pack(side='right', padx=2)
-ToolTip(btn_select_pwr_tcl_drc, u"從專案與 RD 目錄中選擇 power.tcl；若未找到可再瀏覽其他 .tcl 檔案")
+ToolTip(btn_select_pwr_tcl_drc, "從專案與 RD 目錄中選擇 power.tcl；若未找到可再瀏覽其他 .tcl 檔案")
 btn_view_pwr_tcl_drc = tk.Button(r9, text="View", command=lambda: view_file_content(var_pwr_tcl_drc.get(), "View power.tcl"))
 btn_view_pwr_tcl_drc.pack(side='right', padx=2)
 ToolTip(btn_view_pwr_tcl_drc, "預覽電源設計檔案內容")
@@ -7402,7 +7402,7 @@ btn_t_pdk.pack(side='right', padx=(0, 2))
 ToolTip(btn_t_pdk, "開啟終端機並前往 PDK 路徑")
 btn_icfb_pdk = tk.Button(r_laker_pdk, text="icfb &", command=lambda: confirm_laker_command(get_personal_project_subdir("pdk"), "icfb &", "Confirm icfb Command"), bg="#6C3483", fg="#FFFFFF", font=("Helvetica", 8, "bold"), padx=3, pady=0)
 btn_icfb_pdk.pack(side='right', padx=(0, 2))
-ToolTip(btn_icfb_pdk, u"在個人專案的 PDK 資料夾執行 icfb &；執行前可修改指令或只開 Terminal")
+ToolTip(btn_icfb_pdk, "在個人專案的 PDK 資料夾執行 icfb &；執行前可修改指令或只開 Terminal")
 btn_brw_pdk = tk.Button(r_laker_pdk, text="...", command=lambda: brw_file(var_laker_pdk))
 btn_brw_pdk.pack(side='right', padx=(0, 2))
 btn_cp_pdk = tk.Button(r_laker_pdk, text="cp", command=lambda: execute_laker_action(var_laker_pdk, "cp", "pdk"), bg="#E67E22", fg="#FFFFFF", font=("Helvetica", 8, "bold"), padx=3, pady=0)
@@ -7427,7 +7427,7 @@ btn_t_lib.pack(side='right', padx=(0, 2))
 ToolTip(btn_t_lib, "開啟終端機並前往元件庫路徑")
 btn_laker3_lib = tk.Button(r_laker_lib, text="laker3 &", command=lambda: confirm_laker_command(resolve_path(var_laker_lib.get()), "laker3 &", "Confirm laker3 Command"), bg="#6C3483", fg="#FFFFFF", font=("Helvetica", 8, "bold"), padx=3, pady=0)
 btn_laker3_lib.pack(side='right', padx=(0, 2))
-ToolTip(btn_laker3_lib, u"在 LIB 資料夾執行 laker3 &；執行前可修改指令或只開 Terminal")
+ToolTip(btn_laker3_lib, "在 LIB 資料夾執行 laker3 &；執行前可修改指令或只開 Terminal")
 btn_brw_lib = tk.Button(r_laker_lib, text="...", command=lambda: brw_file(var_laker_lib))
 btn_brw_lib.pack(side='right', padx=(0, 2))
 entry_laker_lib = tk.Entry(r_laker_lib, textvariable=var_laker_lib)
@@ -7567,7 +7567,7 @@ ToolTip(btn_vm_load, "將當前模組之 GDS/CDL 參數載入至主編輯器")
 
 def do_open_curr_block_term():
     p_curr = project_var.get().strip() if 'project_var' in globals() else ""
-    b_curr = safe_unicode(block_var.get()).strip() if 'block_var' in globals() else u""
+    b_curr = safe_unicode(block_var.get()).strip() if 'block_var' in globals() else ""
     if p_curr and b_curr:
         b_dir = home_path(p_curr, "HARD_MACROS", b_curr)
         open_terminal_at(b_dir)
@@ -7643,7 +7643,7 @@ frame_single_run_btns = tk.Frame(frame_smart_btns)
 frame_single_run_btns.pack(fill='x', pady=1)
 frame_term = tk.Frame(w)
 frame_term.pack(fill='x', pady=2)
-btn_clear = tk.Button(frame_term, text=u"\u2716", command=clear_log, padx=2, pady=0)
+btn_clear = tk.Button(frame_term, text="\u2716", command=clear_log, padx=2, pady=0)
 btn_clear.pack(side='left', padx=(0, 2))
 ToolTip(btn_clear, "清除終端機記錄")
 tk.Label(frame_term, text="Terminal:").pack(side='left')
@@ -7672,7 +7672,7 @@ if _pending_logs:
     try:
         tt.config(state='normal')
         for _p_msg in _pending_logs:
-            tt.insert('end', _p_msg + u'\n')
+            tt.insert('end', _p_msg + '\n')
         tt.config(state='disabled')
         tt.see('end')
     except Exception:
@@ -7751,7 +7751,7 @@ def restore_session_state():
     except Exception as e:
         log("> Restore session error: " + safe_unicode(e))
     if restored:
-        log(u"> 已還原上次工作階段：%s / %s" % (sess.get("project", "-"), sess.get("block", "-")))
+        log("> 已還原上次工作階段：%s / %s" % (sess.get("project", "-"), sess.get("block", "-")))
     return restored
 
 def _on_toplevel_map(event):
