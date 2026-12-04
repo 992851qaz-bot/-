@@ -7453,6 +7453,14 @@ def begin_dvgui_batch():
     bid = "%d_%d_%d" % (os.getpid(), int(time.time()), _dvgui_batch["n"])
     _dvgui_batch.update({"id": bid, "dirs": [], "xwins": {}})
     _launch_batch[0] = bid
+    try:
+        # create the (empty) trigger now: dvgui then only sees its content change (no NFS lookup delay)
+        d = _perl_hook_dir()
+        if not os.path.isdir(d):
+            os.makedirs(d)
+        open(os.path.join(d, "run_" + bid), "w").close()
+    except Exception:
+        pass
     return bid
 
 def end_dvgui_batch():
