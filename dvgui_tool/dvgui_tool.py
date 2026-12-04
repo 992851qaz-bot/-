@@ -14,6 +14,11 @@ import shutil
 import tarfile
 import subprocess as sp
 import threading
+try:
+    import ctypes
+    import ctypes.util
+except Exception:
+    ctypes = None
 import hashlib
 import datetime
 import time
@@ -1334,7 +1339,7 @@ _ctx_local = threading.local()
 _SNAPSHOT_VARS = ("project_var", "block_var", "de_var", "rd_name_var", "dir_mode_var",
                   "var_src_path", "var_layout_path", "var_pwr_tcl", "var_pwr_tcl_drc",
                   "vm_time_correction_var", "show_vm_md5_var", "mode_var",
-                  "var_f", "var_p", "var_t", "var_c", "var_m")
+                  "var_f", "var_p", "var_t", "var_c", "var_m", "auto_load_cfg_var")
 
 def ui_val(name):
     """Value of a Tk variable by global name. Worker threads read the snapshot
@@ -6815,10 +6820,7 @@ def _tk_interps():
         return set()
 
 def _dvgui_watch_begin():
-    try:
-        if not auto_load_cfg_var.get():
-            return
-    except Exception:
+    if ui_val("auto_load_cfg_var") in ("", "0"):
         return
     if not _dvgui_watch["running"]:
         _dvgui_known_interps.update(_tk_interps())
@@ -6982,10 +6984,7 @@ def dvgui_script_info():
 
 def _dvgui_wrapper_cmd(work_dir):
     """Command that starts dvgui and auto-presses its Load, or None."""
-    try:
-        if not auto_load_cfg_var.get():
-            return None
-    except Exception:
+    if ui_val("auto_load_cfg_var") in ("", "0"):
         return None
     if not _dvgui_pick_cfg(work_dir):
         return None
@@ -7009,6 +7008,357 @@ def _dvgui_wrapper_cmd(work_dir):
     run_on_main(lambda: w.after(60000, _cleanup))
     return [interp, wrap]
 
+# ---- X11 automation (ctypes, no Tk send): press dvgui's Load, type cfg path ----
+
+class _XWinAttr(ctypes.Structure):
+    _fields_ = [("x", ctypes.c_int), ("y", ctypes.c_int), ("width", ctypes.c_int), ("height", ctypes.c_int),
+                ("border_width", ctypes.c_int), ("depth", ctypes.c_int), ("visual", ctypes.c_void_p),
+                ("root", ctypes.c_ulong), ("class_", ctypes.c_int), ("bit_gravity", ctypes.c_int),
+                ("win_gravity", ctypes.c_int), ("backing_store", ctypes.c_int), ("backing_planes", ctypes.c_ulong),
+                ("backing_pixel", ctypes.c_ulong), ("save_under", ctypes.c_int), ("colormap", ctypes.c_ulong),
+                ("map_installed", ctypes.c_int), ("map_state", ctypes.c_int), ("all_event_masks", ctypes.c_long),
+                ("your_event_mask", ctypes.c_long), ("do_not_propagate_mask", ctypes.c_long),
+                ("override_redirect", ctypes.c_int), ("screen", ctypes.c_void_p)]
+
+class _XInputEv(ctypes.Structure):
+    # common layout of XKeyEvent / XButtonEvent / XCrossingEvent (first fields)
+    _fields_ = [("type", ctypes.c_int), ("serial", ctypes.c_ulong), ("send_event", ctypes.c_int),
+                ("display", ctypes.c_void_p), ("window", ctypes.c_ulong), ("root", ctypes.c_ulong),
+                ("subwindow", ctypes.c_ulong), ("time", ctypes.c_ulong), ("x", ctypes.c_int), ("y", ctypes.c_int),
+                ("x_root", ctypes.c_int), ("y_root", ctypes.c_int), ("a", ctypes.c_uint), ("b", ctypes.c_uint),
+                ("c", ctypes.c_int), ("d", ctypes.c_int), ("e", ctypes.c_uint)]
+
+class _XEvent(ctypes.Union):
+    _fields_ = [("ev", _XInputEv), ("pad", ctypes.c_long * 24)]
+
+_X_ERR_HANDLER_T = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)
+
+class XAuto(object):
+    KeyPress, KeyRelease, ButtonPress, ButtonRelease, EnterNotify = 2, 3, 4, 5, 7
+
+    def __init__(self):
+        self.ok = False
+        self.x = self.xt = None
+        try:
+            name = ctypes.util.find_library("X11") or "libX11.so.6"
+            x = ctypes.CDLL(name)
+        except Exception:
+            return
+        self.x = x
+        x.XOpenDisplay.restype = ctypes.c_void_p
+        x.XOpenDisplay.argtypes = [ctypes.c_char_p]
+        x.XDefaultRootWindow.restype = ctypes.c_ulong
+        x.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+        x.XQueryTree.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_ulong),
+                                 ctypes.POINTER(ctypes.POINTER(ctypes.c_ulong)), ctypes.POINTER(ctypes.c_uint)]
+        x.XFree.argtypes = [ctypes.c_void_p]
+        x.XFetchName.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(ctypes.c_void_p)]
+        x.XGetWindowAttributes.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(_XWinAttr)]
+        x.XTranslateCoordinates.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_int, ctypes.c_int,
+                                            ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_ulong)]
+        x.XSendEvent.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_long, ctypes.POINTER(_XEvent)]
+        x.XFlush.argtypes = [ctypes.c_void_p]
+        x.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        x.XStringToKeysym.restype = ctypes.c_ulong
+        x.XStringToKeysym.argtypes = [ctypes.c_char_p]
+        x.XKeysymToKeycode.restype = ctypes.c_ubyte
+        x.XKeysymToKeycode.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+        x.XKeycodeToKeysym.restype = ctypes.c_ulong
+        x.XKeycodeToKeysym.argtypes = [ctypes.c_void_p, ctypes.c_ubyte, ctypes.c_int]
+        x.XSetInputFocus.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_ulong]
+        x.XRaiseWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+        x.XSetErrorHandler.restype = ctypes.c_void_p
+        x.XSetErrorHandler.argtypes = [ctypes.c_void_p]
+        self.d = x.XOpenDisplay(None)
+        if not self.d:
+            return
+        self.root = x.XDefaultRootWindow(self.d)
+        # Ignore X errors on OUR connection only (windows may vanish); chain the rest to Tk's handler.
+        me = self
+        prev = [None]
+        def handler(disp, ev):
+            if disp == me.d or not prev[0]:
+                return 0
+            return prev[0](disp, ev)
+        self._handler = _X_ERR_HANDLER_T(handler)
+        old = x.XSetErrorHandler(ctypes.cast(self._handler, ctypes.c_void_p))
+        if old:
+            prev[0] = _X_ERR_HANDLER_T(old)
+        try:
+            xt = ctypes.CDLL(ctypes.util.find_library("Xtst") or "libXtst.so.6")
+            xt.XTestFakeKeyEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_ulong]
+            xt.XTestFakeButtonEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_ulong]
+            xt.XTestFakeMotionEvent.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_ulong]
+            xt.XTestQueryExtension.argtypes = [ctypes.c_void_p] + [ctypes.POINTER(ctypes.c_int)] * 4
+            a, b, c, e = ctypes.c_int(), ctypes.c_int(), ctypes.c_int(), ctypes.c_int()
+            if xt.XTestQueryExtension(self.d, ctypes.byref(a), ctypes.byref(b), ctypes.byref(c), ctypes.byref(e)):
+                self.xt = xt
+        except Exception:
+            self.xt = None
+        self.ok = True
+
+    # -- window tree --
+    def children(self, win):
+        r, p = ctypes.c_ulong(), ctypes.c_ulong()
+        ch = ctypes.POINTER(ctypes.c_ulong)()
+        n = ctypes.c_uint()
+        if not self.x.XQueryTree(self.d, win, ctypes.byref(r), ctypes.byref(p), ctypes.byref(ch), ctypes.byref(n)):
+            return []
+        out = [ch[i] for i in range(n.value)]
+        if ch:
+            self.x.XFree(ch)
+        return out
+
+    def name(self, win):
+        p = ctypes.c_void_p()
+        if self.x.XFetchName(self.d, win, ctypes.byref(p)) and p.value:
+            s = ctypes.string_at(p.value)
+            self.x.XFree(p)
+            try:
+                return s.decode("utf-8", "replace")
+            except Exception:
+                return s
+        return ""
+
+    def attrs(self, win):
+        a = _XWinAttr()
+        if not self.x.XGetWindowAttributes(self.d, win, ctypes.byref(a)):
+            return None
+        return a
+
+    def titled_windows(self):
+        """{window: title} for client windows (searched under WM frames too)."""
+        out = {}
+        def walk(win, depth):
+            for c in self.children(win):
+                t = self.name(c)
+                if t:
+                    out[c] = t
+                elif depth < 3:
+                    walk(c, depth + 1)
+        walk(self.root, 0)
+        return out
+
+    def root_xy(self, win, x, y):
+        rx, ry = ctypes.c_int(), ctypes.c_int()
+        ch = ctypes.c_ulong()
+        self.x.XTranslateCoordinates(self.d, win, self.root, x, y, ctypes.byref(rx), ctypes.byref(ry), ctypes.byref(ch))
+        return rx.value, ry.value
+
+    def find_button_row(self, top, index=1, count=4):
+        """Find a row of `count` same-size sibling widgets (e.g. Save Load Run Stop); return widget #index."""
+        best = None
+        stack = [top]
+        while stack:
+            win = stack.pop()
+            kids = []
+            for c in self.children(win):
+                a = self.attrs(c)
+                if a is None or a.map_state != 2:
+                    continue
+                kids.append((c, a))
+                stack.append(c)
+            rows = {}
+            for c, a in kids:
+                if 16 <= a.height <= 60 and 25 <= a.width <= 250:
+                    rows.setdefault(a.y // 6, []).append((a.x, c, a))
+            for key, row in rows.items():
+                if len(row) == count:
+                    row.sort()
+                    ry = self.root_xy(row[0][1], 0, 0)[1]
+                    if best is None or ry > best[0]:
+                        best = (ry, row[index][1], row[index][2])
+        return best and (best[1], best[2])
+
+    # -- input --
+    def _send(self, win, etype, x, y, a, b=0, c=1, d=0, mask=0):
+        ev = _XEvent()
+        e = ev.ev
+        e.type, e.send_event, e.display, e.window, e.root = etype, 1, self.d, win, self.root
+        e.subwindow, e.time, e.x, e.y = 0, 0, x, y
+        e.x_root, e.y_root = self.root_xy(win, x, y)
+        if etype == self.EnterNotify:
+            # mode, detail, same_screen, focus, state
+            e.a, e.b, e.c, e.d, e.e = 0, 0, 1, 1, 0
+        else:
+            e.a, e.b, e.c = a, b, c       # state, button/keycode, same_screen
+        self.x.XSendEvent(self.d, win, 0, mask, ctypes.byref(ev))
+
+    def click(self, win, w, h, use_xtest=False):
+        cx, cy = w // 2, h // 2
+        if use_xtest and self.xt:
+            rx, ry = self.root_xy(win, cx, cy)
+            self.xt.XTestFakeMotionEvent(self.d, -1, rx, ry, 0)
+            self.xt.XTestFakeButtonEvent(self.d, 1, 1, 30)
+            self.xt.XTestFakeButtonEvent(self.d, 1, 0, 60)
+        else:
+            self._send(win, self.EnterNotify, cx, cy, 0)
+            self._send(win, self.ButtonPress, cx, cy, 0, 1)
+            self._send(win, self.ButtonRelease, cx, cy, 0x100, 1)
+        self.x.XFlush(self.d)
+
+    _KEYSYM = {"/": "slash", ".": "period", "_": "underscore", "-": "minus", " ": "space", "+": "plus",
+               "~": "asciitilde", ",": "comma", "@": "at", "#": "numbersign", "=": "equal", ":": "colon",
+               "%": "percent", "\n": "Return"}
+
+    def _code(self, ch):
+        sym = self.x.XStringToKeysym((self._KEYSYM.get(ch, ch)).encode("ascii"))
+        if not sym:
+            return 0, False
+        code = self.x.XKeysymToKeycode(self.d, sym)
+        if not code:
+            return 0, False
+        shift = self.x.XKeycodeToKeysym(self.d, code, 0) != sym
+        return code, shift
+
+    def focus(self, win):
+        self.x.XRaiseWindow(self.d, win)
+        self.x.XSetInputFocus(self.d, win, 2, 0)
+        self.x.XSync(self.d, 0)
+
+    def type_text(self, win, text, select_all=True):
+        shift_code = self.x.XKeysymToKeycode(self.d, self.x.XStringToKeysym(b"Shift_L"))
+        ctrl_code = self.x.XKeysymToKeycode(self.d, self.x.XStringToKeysym(b"Control_L"))
+        seq = []
+        if select_all:
+            seq.append(("/", 4))       # Control-/ = select all in a Tk entry
+        for ch in text:
+            seq.append((ch, None))
+        for ch, mods in seq:
+            code, shift = self._code(ch)
+            if not code:
+                continue
+            state = mods if mods is not None else (1 if shift else 0)
+            if self.xt:
+                if state & 4:
+                    self.xt.XTestFakeKeyEvent(self.d, ctrl_code, 1, 0)
+                if state & 1:
+                    self.xt.XTestFakeKeyEvent(self.d, shift_code, 1, 0)
+                self.xt.XTestFakeKeyEvent(self.d, code, 1, 0)
+                self.xt.XTestFakeKeyEvent(self.d, code, 0, 0)
+                if state & 1:
+                    self.xt.XTestFakeKeyEvent(self.d, shift_code, 0, 0)
+                if state & 4:
+                    self.xt.XTestFakeKeyEvent(self.d, ctrl_code, 0, 0)
+            else:
+                self._send(win, self.KeyPress, 1, 1, state, code)
+                self._send(win, self.KeyRelease, 1, 1, state, code)
+        self.x.XFlush(self.d)
+
+_xauto = [None]
+
+def get_xauto():
+    if _xauto[0] is None:
+        try:
+            _xauto[0] = XAuto()
+        except Exception:
+            _xauto[0] = False
+    return _xauto[0] if _xauto[0] and _xauto[0].ok else None
+
+_tk_send_ok = [None]
+
+def tk_send_allowed():
+    """False when the X server is 'insecure' (xhost +): Tk send is refused then."""
+    if _tk_send_ok[0] is None:
+        try:
+            me = w.tk.call("tk", "appname")
+            w.tk.call("send", me, "set __dvt_probe 1")
+            _tk_send_ok[0] = True
+        except Exception as e:
+            _tk_send_ok[0] = "insecure" not in safe_unicode(e).lower()
+    return _tk_send_ok[0]
+
+_xq = {"queue": [], "busy": False}
+_DVGUI_TITLE_RE = re.compile(r"physical design verification|dvgui", re.I)
+
+def _xq_launch_next():
+    if _xq["busy"] or not _xq["queue"]:
+        return
+    work_dir = _xq["queue"].pop(0)
+    xa = None
+    if os.environ.get("DVGUI_AUTOLOAD_X") == "1" or not tk_send_allowed():
+        xa = get_xauto()
+    devnull = open(os.devnull, 'wb')
+    popen_kwargs = dict(cwd=work_dir, stdin=devnull, stdout=devnull, stderr=devnull, close_fds=True)
+    if hasattr(os, 'setsid'):
+        popen_kwargs['preexec_fn'] = os.setsid
+    if xa is None:
+        try:
+            _dvgui_watch_begin()
+            sp.Popen(["dvgui"], **popen_kwargs)
+            log("> dvgui in " + work_dir)
+        except Exception as e:
+            log("> Launch dvgui error: " + safe_unicode(e))
+        devnull.close()
+        return w.after(10, _xq_launch_next)
+    st = {"dir": work_dir, "cfg": _dvgui_pick_cfg(work_dir), "t0": time.time(), "step": "window",
+          "before": set(xa.titled_windows().keys()), "win": None, "btn": None, "tries": 0}
+    _xq["busy"] = True
+    try:
+        sp.Popen(["dvgui"], **popen_kwargs)
+        devnull.close()
+        log("> dvgui in " + work_dir + "  (auto Load " + os.path.basename(st["cfg"]) + ")")
+    except Exception as e:
+        devnull.close()
+        log("> Launch dvgui error: " + safe_unicode(e))
+        _xq["busy"] = False
+        w.after(10, _xq_launch_next)
+        return
+    w.after(500, lambda: _xq_step(st))
+
+def _xq_done(st, msg):
+    if msg:
+        log("> Auto Load CFG (%s): %s" % (os.path.basename(st["dir"]), msg))
+    _xq["busy"] = False
+    w.after(200, _xq_launch_next)
+
+def _xq_step(st):
+    xa = get_xauto()
+    try:
+        now = time.time()
+        if st["step"] == "window":
+            for win, title in xa.titled_windows().items():
+                if win not in st["before"] and _DVGUI_TITLE_RE.search(title):
+                    st["win"], st["step"], st["t1"] = win, "button", now
+                    break
+            else:
+                if now - st["t0"] > 30:
+                    return _xq_done(st, "dvgui window did not appear - press Load yourself")
+            return w.after(400, lambda: _xq_step(st))
+        if st["step"] == "button":
+            found = xa.find_button_row(st["win"])
+            if not found:
+                if now - st["t1"] > 15:
+                    return _xq_done(st, "Load button not found - press Load yourself")
+                return w.after(400, lambda: _xq_step(st))
+            st["btn"] = found
+            st["step"] = "click"
+            return w.after(800, lambda: _xq_step(st))  # let dvgui finish starting
+        if st["step"] == "click":
+            st["before_dlg"] = set(xa.titled_windows().keys())
+            btn, a = st["btn"]
+            xa.click(btn, a.width, a.height, use_xtest=st["tries"] > 0)
+            st["tries"] += 1
+            st["step"], st["t2"] = "dialog", now
+            return w.after(300, lambda: _xq_step(st))
+        if st["step"] == "dialog":
+            for win, title in xa.titled_windows().items():
+                if win not in st["before_dlg"]:
+                    st["dlg"], st["step"] = win, "type"
+                    xa.focus(win)
+                    return w.after(400, lambda: _xq_step(st))
+            if now - st["t2"] > 3:
+                if st["tries"] < 2 and xa.xt:
+                    st["step"] = "click"
+                    return w.after(100, lambda: _xq_step(st))
+                return _xq_done(st, "no file dialog after pressing Load - press Load yourself")
+            return w.after(250, lambda: _xq_step(st))
+        if st["step"] == "type":
+            xa.type_text(st["dlg"], st["cfg"] + "\n")
+            return _xq_done(st, "loaded " + st["cfg"])
+    except Exception as e:
+        return _xq_done(st, "error " + safe_unicode(e))
+
 def launch_dvgui_process(work_dir):
     cfg = os.path.join(work_dir, "dvgui_run.cfg")
     try:
@@ -7023,7 +7373,11 @@ def launch_dvgui_process(work_dir):
         if hasattr(os, 'setsid'):
             kwargs['preexec_fn'] = os.setsid
         cmd = _dvgui_wrapper_cmd(work_dir)
-        if cmd:
+        if not cmd and _dvgui_pick_cfg(work_dir) and ui_val("auto_load_cfg_var") not in ("", "0"):
+            # decided on the UI thread: X automation (xhost +) or Tk send
+            _xq["queue"].append(work_dir)
+            run_on_main(_xq_launch_next)
+        elif cmd:
             sp.Popen(cmd, **kwargs)
             log("> dvgui in " + work_dir + "  (auto Load " + os.path.basename(_dvgui_pick_cfg(work_dir)) + ")")
         else:

@@ -12,7 +12,7 @@ for sub in ("lvs", "ant"):
     d = os.path.join(blk, sub)
     if os.path.exists(os.path.join(d, "loaded.txt")): os.remove(os.path.join(d, "loaded.txt"))
     g["launch_dvgui_process"](d)
-pump(8)
+pump(int(os.environ.get("PUMP","8")))
 for sub in ("lvs", "ant"):
     f = os.path.join(blk, sub, "loaded.txt")
     print(sub, "LOADED:", open(f).read() if os.path.exists(f) else None)

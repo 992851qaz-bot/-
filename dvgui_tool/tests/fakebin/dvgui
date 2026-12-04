@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 import tkinter as tk, os
 r = tk.Tk(); r.title("Focaltech' physical design verification GUI v1.0")
-f = tk.LabelFrame(r, text="Actions"); f.pack()
+tk.Label(r, text="Run-time setting", width=60, height=10).pack()
+f = tk.LabelFrame(r, text="Actions"); f.pack(fill='x')
 def load():
     fn = r.tk.call("tk_getOpenFile", "-initialdir", os.getcwd())
     open("loaded.txt", "w").write(str(fn))
-tk.Button(f, text="Save").pack(side='left')
-tk.Button(f, text="Load", command=load).pack(side='left')
-r.after(15000, r.destroy); r.mainloop()
+for t, c in (("Save", None), ("Load", load), ("Run", None), ("Stop", None)):
+    tk.Button(f, text=t, command=c).pack(side='left', padx=40)
+tk.Text(r, height=5).pack()
+r.after(20000, r.destroy); r.mainloop()
