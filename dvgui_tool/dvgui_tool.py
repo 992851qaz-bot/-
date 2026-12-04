@@ -7584,6 +7584,13 @@ def _xq_step(st):
             # the Perl module inside dvgui pressed Load: no X work needed
             _perl_hook_ok(True)
             return _xq_done(st, "loaded " + st["cfg"] + "  (inside dvgui)")
+        if st["step"] in ("window", "perlwait") and _xq["queue"] and _perl_log_lines(st["dir"], st["t0"]):
+            # Perl started inside this dvgui -> the hook works: open all the others now
+            _perl_hook_ok(True)
+            rest, _xq["queue"] = _xq["queue"], []
+            log("> Auto Load CFG: Perl hook works - opening the other %d dvgui at once" % len(rest))
+            for d, b in rest:
+                launch_dvgui_process(d, b)
         if st["step"] == "window":
             for win, title in xa.titled_windows().items():
                 if win not in st["before"] and _DVGUI_TITLE_RE.search(title):
