@@ -7360,6 +7360,8 @@ my $LOAD = delete $ENV{DVGUI_TOOL_LOAD};
 $LOAD = 1 unless defined $LOAD;
 my $AUTORUN = delete $ENV{DVGUI_TOOL_AUTORUN} || 0;
 my $BATCH = delete $ENV{DVGUI_TOOL_BATCH} || '';
+my $TOKEN = delete $ENV{DVGUI_TOOL_TOKEN} || '';
+$TOKEN =~ s/[^\w.-]//g;
 my $CFG = delete $ENV{DVGUI_TOOL_CFG} || '';
 my $DELAY = delete $ENV{DVGUI_TOOL_LOAD_DELAY};
 $DELAY = 400 unless defined $DELAY && $DELAY =~ /^\d+$/;
@@ -7374,7 +7376,7 @@ sub _log {
     if (open(my $o, '>>', "$DIR/autoload.log")) {
         my $t = eval { require Time::HiRes; Time::HiRes::time() } || time();
         my $ms = sprintf("%%03d", int(($t - int($t)) * 1000));
-        print $o scalar(localtime(int($t))) . " pid=$$ cwd=$cwd : [" . ($ms) . "ms] $m\n";
+        print $o scalar(localtime(int($t))) . " pid=$$ tok=$TOKEN cwd=$cwd : [" . ($ms) . "ms] $m\n";
         close $o;
     }
 }
@@ -7430,6 +7432,7 @@ sub _mark {
     require Cwd;
     (my $k = Cwd::getcwd()) =~ s{/}{%%}g;
     if (open(my $o, '>', "$DIR/done_$k")) { print $o $f; close $o; }
+    if ($TOKEN && open(my $o2, '>', "$DIR/done_tok_$TOKEN")) { print $o2 $f; close $o2; }
 }
 sub _count {
     my $w = shift;
@@ -7506,12 +7509,28 @@ eval {
 def _perl_hook_dir():
     return os.path.join(os.path.expanduser("~"), ".dvgui_tool", "perl")
 
+_perl_tokens = {}
+_perl_token_n = [0]
+
+def _perl_new_token(work_dir):
+    _perl_token_n[0] += 1
+    tok = "%d_%d_%d" % (os.getpid(), int(time.time() * 1000) % 100000000, _perl_token_n[0])
+    _perl_tokens[os.path.realpath(work_dir)] = tok
+    return tok
+
 def _perl_marker(work_dir):
+    tok = _perl_tokens.get(os.path.realpath(work_dir))
+    if tok:
+        return os.path.join(_perl_hook_dir(), "done_tok_" + tok)
     return os.path.join(_perl_hook_dir(), "done_" + os.path.realpath(work_dir).replace("/", "%"))
+
+def _perl_in_gui(work_dir, since):
+    """True when the Perl module runs inside the process that owns the dvgui window."""
+    return any("main window created" in l for l in _perl_log_lines(work_dir, since))
 
 def _perl_hook_ok(set_to=None):
     """Remember whether the Perl hook works here; then dvgui windows open in parallel."""
-    f = os.path.join(_perl_hook_dir(), "hook_ok")
+    f = os.path.join(_perl_hook_dir(), "hook_ok2")
     try:
         if set_to is True and not os.path.exists(f):
             open(f, "w").close()
@@ -7537,16 +7556,20 @@ def _perl_log_report(work_dir, since):
     mine = _perl_log_lines(work_dir, since)
     if not mine:
         log("> Auto Load CFG: Perl hook was not loaded by dvgui (wrapper may clear PERL5OPT) - trying X click")
+    elif not any("main window created" in l for l in mine):
+        log("> Auto Load CFG: Perl hook loaded, but not in the dvgui window process - trying X click")
     else:
         for l in mine[-4:]:
             log(">   perl hook: " + l.split(" : ", 1)[-1])
 
 def _perl_log_lines(work_dir, since):
     f = os.path.join(_perl_hook_dir(), "autoload.log")
-    key = "cwd=" + os.path.realpath(work_dir) + " "
+    tok = _perl_tokens.get(os.path.realpath(work_dir))
+    key = (" tok=" + tok + " ") if tok else ("cwd=" + os.path.realpath(work_dir) + " ")
     lines = []
     try:
-        if os.path.isfile(f) and os.path.getmtime(f) >= since - 1:
+        # no mtime check: on NFS the file server clock may differ from this host
+        if os.path.isfile(f):
             fh = open(f, "rb")
             try:
                 lines = [safe_unicode(l.decode("utf-8", "replace")).rstrip() for l in fh.readlines()[-200:]]
@@ -7626,6 +7649,7 @@ def dvgui_perl_env(work_dir, batch=""):
     env["DVGUI_TOOL_LOAD"] = "1" if want_load else "0"
     env["DVGUI_TOOL_AUTORUN"] = "1" if (want_load and ui_val("auto_run_var") not in ("", "0")) else "0"
     env["DVGUI_TOOL_BATCH"] = batch or ""
+    env["DVGUI_TOOL_TOKEN"] = _perl_new_token(work_dir)
     env["DVGUI_TOOL_CFG"] = _dvgui_pick_cfg(work_dir) if want_load else ""
     env["DVGUI_TOOL_LOAD_DELAY"] = str(_setting_int("load_delay_ms", 0, 5000))
     env["DVGUI_TOOL_TRIG_MS"] = str(_setting_int("trigger_ms", 200, 10000))
@@ -7720,7 +7744,7 @@ def _xq_step(st):
                     return w.after(150, lambda: _xq_step(st))  # one-by-one: wait for Run too
             return _xq_done(st, "loaded " + st["cfg"] + "  (inside dvgui)")
         if (st["step"] in ("window", "perlwait") and _xq["queue"] and setting("open_mode") != "seq"
-                and _perl_log_lines(st["dir"], st["t0"])):
+                and _perl_in_gui(st["dir"], st["t0"])):
             # Perl started inside this dvgui -> the hook works: open all the others now
             _perl_hook_ok(True)
             rest, _xq["queue"] = _xq["queue"], []
@@ -7738,15 +7762,22 @@ def _xq_step(st):
             return w.after(300, lambda: _xq_step(st))
         if st["step"] == "perlwait":
             if "hook_loaded" not in st:
-                st["hook_loaded"] = bool(_perl_log_lines(st["dir"], st["t0"]))
-            if not st["hook_loaded"] and now - st["t3"] < 0.5:
+                # only 'main window created' proves the module is in the dvgui window's process
+                st["hook_loaded"] = _perl_in_gui(st["dir"], st["t0"])
+            if not st["hook_loaded"] and now - st["t3"] < 1.0:
                 st.pop("hook_loaded")  # the log line may still be on its way
                 return w.after(150, lambda: _xq_step(st))
             if st["hook_loaded"]:
-                if now - st["t3"] < 60:
+                gave_up = any(("Load failed:" in l or "Load button not found" in l or "no dvgui_run.cfg" in l)
+                              for l in _perl_log_lines(st["dir"], st["t0"]))
+                if not gave_up and now - st["t3"] < 60:
                     return w.after(150, lambda: _xq_step(st))
                 _perl_log_report(st["dir"], st["t0"])
-                return _xq_done(st, "Perl hook did not finish Load in 60 s - press Load yourself")
+                if not gave_up or not setting("x_fallback"):
+                    return _xq_done(st, "Perl hook did not finish Load in 60 s - press Load yourself")
+                log("> Auto Load CFG: Perl hook could not Load - trying X click")
+                st["step"], st["t1"] = "button", now
+                return w.after(10, lambda: _xq_step(st))
             _perl_log_report(st["dir"], st["t0"])
             if not setting("x_fallback"):
                 return _xq_done(st, "Perl hook not available and X click is off in Settings - press Load yourself")
