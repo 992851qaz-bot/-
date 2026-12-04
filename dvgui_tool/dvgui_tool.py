@@ -7266,6 +7266,15 @@ use strict;
 BEGIN { delete $ENV{PERL5OPT}; }
 my $DIR = '%(dir)s';
 my $done = 0;
+sub _log {
+    my $m = shift;
+    my $cwd = eval { require Cwd; Cwd::getcwd() } || '?';
+    if (open(my $o, '>>', "$DIR/autoload.log")) {
+        print $o scalar(localtime()) . " pid=$$ cwd=$cwd : $m\n";
+        close $o;
+    }
+}
+_log("module loaded by $0");
 sub _cfg {
     require Cwd;
     my $d = Cwd::getcwd();
@@ -7298,11 +7307,13 @@ sub _autoload {
     my ($mw, $n) = @_;
     my $b = _find($mw);
     unless ($b) {
-        $mw->after(300, sub { eval { _autoload($mw, $n + 1) } }) if $n < 60;
+        if ($n < 60) { $mw->after(300, sub { eval { _autoload($mw, $n + 1) } }); }
+        else { _log("Load button not found"); }
         return;
     }
     my $f = _cfg();
-    return unless $f;
+    unless ($f) { _log("no dvgui_run.cfg / dvgui.cfg here"); return; }
+    _log("pressing Load with $f");
     my $ret = sub { return $f };
     no strict 'refs';
     no warnings;
@@ -7310,7 +7321,8 @@ sub _autoload {
     local *Tk::getOpenFile = $ret;
     local *Tk::FileSelect::Show = $ret if defined &Tk::FileSelect::Show;
     local *Tk::FileDialog::Show = $ret if defined &Tk::FileDialog::Show;
-    _mark($f) if eval { $b->invoke; 1 };
+    if (eval { $b->invoke; 1 }) { _mark($f); _log("Load done"); }
+    else { _log("Load failed: $@"); }
 }
 eval {
     require Tk;
@@ -7321,12 +7333,13 @@ eval {
     *Tk::MainWindow::new = sub {
         my $mw = $orig->(@_);
         if (!$done++) {
+            _log("main window created");
             eval { $mw->after(1200, sub { eval { _autoload($mw, 0) } }) };
         }
         return $mw;
     };
     1;
-};
+} or _log("hook failed: $@");
 1;
 """
 
@@ -7335,6 +7348,27 @@ def _perl_hook_dir():
 
 def _perl_marker(work_dir):
     return os.path.join(_perl_hook_dir(), "done_" + os.path.realpath(work_dir).replace("/", "%"))
+
+def _perl_log_report(work_dir, since):
+    """Show what the Perl module inside dvgui did (or that it never loaded)."""
+    f = os.path.join(_perl_hook_dir(), "autoload.log")
+    key = "cwd=" + os.path.realpath(work_dir) + " "
+    lines = []
+    try:
+        if os.path.isfile(f) and os.path.getmtime(f) >= since - 1:
+            fh = open(f, "rb")
+            try:
+                lines = [safe_unicode(l.decode("utf-8", "replace")).rstrip() for l in fh.readlines()[-200:]]
+            finally:
+                fh.close()
+    except Exception:
+        lines = []
+    mine = [l for l in lines if key in l]
+    if not mine:
+        log("> Auto Load CFG: Perl hook was not loaded by dvgui (wrapper may clear PERL5OPT) - trying X click")
+    else:
+        for l in mine[-4:]:
+            log(">   perl hook: " + l.split(" : ", 1)[-1])
 
 def dvgui_perl_env(work_dir):
     """Environment for launching dvgui with the Perl auto-Load module, or None."""
@@ -7391,9 +7425,9 @@ def _xq_launch_next():
     if _xq["busy"] or not _xq["queue"]:
         return
     work_dir = _xq["queue"].pop(0)
-    xa = None
-    if os.environ.get("DVGUI_AUTOLOAD_X") == "1" or not tk_send_allowed():
-        xa = get_xauto()
+    xa = None if os.environ.get("DVGUI_AUTOLOAD_X") == "0" else get_xauto()
+    if xa is None:
+        log("> Auto Load CFG: X library not usable from Python (libX11) - using Perl hook / Tk send only")
     devnull = open(os.devnull, 'wb')
     popen_kwargs = dict(cwd=work_dir, stdin=devnull, stdout=devnull, stderr=devnull, close_fds=True)
     if hasattr(os, 'setsid'):
@@ -7460,6 +7494,7 @@ def _xq_step(st):
                 return _xq_done(st, "loaded " + st["cfg"] + "  (inside dvgui)")
             if now - st["t3"] < 5:
                 return w.after(300, lambda: _xq_step(st))
+            _perl_log_report(st["dir"], st["t0"])
             st["step"] = "click"
             return w.after(100, lambda: _xq_step(st))
         if st["step"] == "click":
@@ -7509,9 +7544,9 @@ def launch_dvgui_process(work_dir):
             sp.Popen(cmd, **kwargs)
             log("> dvgui in " + work_dir + "  (auto Load " + os.path.basename(_dvgui_pick_cfg(work_dir)) + ")")
         else:
-            run_on_main(_dvgui_watch_begin)
             sp.Popen(["dvgui"], **kwargs)
-            log("> dvgui in " + work_dir)
+            why = "Auto Load is off" if ui_val("auto_load_cfg_var") in ("", "0") else "no dvgui_run.cfg / dvgui.cfg in this folder"
+            log("> dvgui in " + work_dir + "  (no auto Load: " + why + ")")
     except Exception as e:
         log("> Launch dvgui error: " + safe_unicode(e))
         _dvgui_launch_epochs.pop(os.path.abspath(work_dir), None)
