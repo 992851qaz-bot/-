@@ -193,6 +193,23 @@ STARTUP_SECOND_SEG = get_current_username()
 # Bitmap icons (XBM generated at runtime from ASCII art; no image files).
 # ---------------------------------------------------------------------------
 ICON_ART = {
+    "fetch": [
+        ".......##.......",
+        ".......##.......",
+        ".......##.......",
+        ".......##.......",
+        ".......##.......",
+        "...#...##...#...",
+        "....#..##..#....",
+        ".....#.##.#.....",
+        "......####......",
+        ".......##.......",
+        "................",
+        "##............##",
+        "##............##",
+        "##............##",
+        "################",
+        "################"],
     "wand": [
         "..........#.....",
         ".........###....",
@@ -674,7 +691,7 @@ def get_icon(name, fg="#FFFFFF"):
 _BUTTON_ICON_RULES = [
     (lambda t: t == "T", "terminal", True),
     (lambda t: t == "K", "folder", True),
-    (lambda t: t == "Auto", "wand", True),
+    (lambda t: t == "Auto", "fetch", True),
     (lambda t: t == "List", "list", True),
     (lambda t: t == "Sync", "link", True),
     (lambda t: t in ("O", "scan", "scan.", "sleep"), "refresh", None),
@@ -782,6 +799,50 @@ def _status_pixel_width(lbl, text):
     reserved = zero * max(_status_char_width(lbl), 3)
     return 20 + max(reserved, need)
 
+_busy_tasks = {}
+_busy_labels = {}
+
+def _label_is_busy(lbl):
+    for lst in _busy_labels.values():
+        if lbl in lst:
+            return True
+    return False
+
+def busy_begin(key, text, labels=()):
+    """Show that a background search is running (top bar + status cells)."""
+    _busy_tasks[key] = text
+    _busy_labels[key] = list(labels)
+    for lbl in labels:
+        try:
+            status_label(lbl, "run", "Searching")
+        except Exception:
+            pass
+    _refresh_busy()
+
+def busy_end(key):
+    _busy_tasks.pop(key, None)
+    had = _busy_labels.pop(key, None)
+    _refresh_busy()
+    if had:
+        for fn in ("check_embed_statuses", "check_laker_all_statuses"):
+            try:
+                globals()[fn]()
+            except Exception:
+                pass
+
+def _refresh_busy():
+    lbl = globals().get("lbl_nav_loading")
+    if lbl is None:
+        return
+    try:
+        if _busy_tasks:
+            lbl.config(text=" Searching: " + ", ".join(sorted(_busy_tasks.values())) + " ...",
+                       image=get_icon("clock", "#F39C12") or "", compound='left')
+        else:
+            lbl.config(text="", image="", compound='none')
+    except Exception:
+        pass
+
 def ask_choice(title, message, choices, kind="question", parent=None, default=0):
     """Modal choice dialog. choices: [(value, label, icon_name, color)].
     Every button carries a bitmap icon so the action is obvious."""
@@ -862,6 +923,8 @@ def status_label(lbl, kind, text=""):
         "warn": ("warn", "#B7950B"), "new": ("warn", "#B7950B"),
         "err": ("cross", "#C0392B"), "run": ("clock", "#D35400"),
     }
+    if kind in ("none", "err") and _label_is_busy(lbl):
+        kind, text = "run", "Searching"
     try:
         if kind not in palette:
             lbl.config(text="", image="", compound='none')
@@ -2407,6 +2470,7 @@ def smart_find_from_design_cdl_and_tcl():
 
     def execute_search_with_rd(selected_rd):
         btn_top_smart.config(state="disabled", text="Searching...")
+        busy_begin("smart_btn", "Smart search", (lbl_src_status, lbl_pwr_tcl_status, lbl_pwr_tcl_drc_status))
         def _runner():
             try:
                 background_search_task(selected_rd)
@@ -2424,6 +2488,7 @@ def smart_find_from_design_cdl_and_tcl():
         execute_search_with_rd(rd_name_var.get().strip())
 
 def reset_smart_button_ui_state():
+    busy_end("smart_btn")
     is_proj_valid = is_project_name(project_var.get().strip())
     if is_proj_valid:
         btn_top_smart.config(state="normal", text="Smart", bg="#27AE60", fg="#FFFFFF")
@@ -3363,8 +3428,16 @@ def smart_scan_from_dir(force=False):
     _smart_scan_token[0] += 1
     tok = _smart_scan_token[0]
     cur_src_auto = _auto_values.get("src_path") == var_src_path.get().strip()
+    pending_lbls = []
+    for var, lbl_name in ((var_src_path, "lbl_src_status"), (var_layout_path, "lbl_layout_status"),
+                          (var_pwr_tcl, "lbl_pwr_tcl_status"), (var_pwr_tcl_drc, "lbl_pwr_tcl_drc_status")):
+        cur = resolve_path(var.get())
+        if force or not cur or not os.path.exists(cur):
+            pending_lbls.append(globals()[lbl_name])
+    busy_begin("smart", "CDL / TCL / GDS", pending_lbls)
     def done(plan):
         if tok == _smart_scan_token[0]:
+            busy_end("smart")
             _apply_smart_scan(plan, force)
     run_in_background(capture_ui_snapshot(), lambda: _compute_smart_scan(force, cur_src_auto), done)
 
@@ -3636,6 +3709,42 @@ def _import_folders_from_cfg(d_str):
     update_clean_button_visibility()
     log("> Imported Folders from CFG: " + folders_text)
     return cfg_folders
+
+_auto_loaded_dirs = set()
+
+def auto_load_cfg_for_dir(force=False):
+    """Load dvgui_run.cfg (or dvgui.cfg) automatically, once per Dir."""
+    try:
+        if not auto_load_cfg_var.get() and not force:
+            return False
+    except NameError:
+        return False
+    d_str = de_var.get().strip()
+    if not d_str or not os.path.isdir(d_str):
+        return False
+    key = os.path.abspath(d_str)
+    if key in _auto_loaded_dirs and not force:
+        return False
+    has_cfg = [f for f in list_dir_safe(d_str)
+               if not f.startswith('.') and os.path.isdir(os.path.join(d_str, f)) and _find_cfg_file_in_folder(os.path.join(d_str, f))]
+    if not has_cfg:
+        return False
+    _auto_loaded_dirs.add(key)
+    log("> Auto Load CFG: " + d_str)
+    load_in_cfg()
+    return True
+
+def load_cfg_from_cwd():
+    """Started inside a verification folder: load its dvgui_run.cfg, else dvgui.cfg."""
+    cwd = os.getcwd()
+    run_cfg = os.path.join(cwd, "dvgui_run.cfg")
+    std_cfg = os.path.join(cwd, "dvgui.cfg")
+    target = run_cfg if (os.path.isfile(run_cfg) and os.path.getsize(run_cfg) > 0) else (std_cfg if os.path.isfile(std_cfg) else "")
+    if not target:
+        return False
+    apply_cfg_dict(parse_cfg_file_dict(target))
+    log("> Auto Load CFG from start folder: " + target)
+    return True
 
 def load_in_cfg():
     d_str = de_var.get().strip()
@@ -4121,11 +4230,16 @@ def update_laker_paths(proj_changed=False):
     _laker_scan_token[0] += 1
     tok = _laker_scan_token[0]
     def done(res):
-        if tok == _laker_scan_token[0] and res is not None:
-            _laker_force_pending[0] = False
-            apply_laker_paths(res, force)
-    run_in_background(capture_ui_snapshot(), compute_laker_paths, done)
+        if tok == _laker_scan_token[0]:
+            busy_end("laker")
+            if res is not None:
+                _laker_force_pending[0] = False
+                apply_laker_paths(res, force)
+            else:
+                check_laker_all_statuses()
     check_laker_all_statuses()
+    busy_begin("laker", "DR / TF / PDK", (lbl_dr_status, lbl_tf_status, lbl_pdk_status, lbl_udd_status))
+    run_in_background(capture_ui_snapshot(), compute_laker_paths, done)
 
 def pick_laker_candidate(key, var, title):
     ranked = _laker_cands.get(key) or []
@@ -5966,6 +6080,7 @@ def refresh_verify_mgmt_ui(event=None, force=False):
         pass
     if not have_cache:
         render_verify_mgmt_cards()  # first time only: "Scanning..." placeholder
+    busy_begin("verify", "verification results")
     def worker():
         try:
             data = scan_single_block_detail_data(p_val, b_val)
@@ -5975,6 +6090,7 @@ def refresh_verify_mgmt_ui(event=None, force=False):
         run_on_main(done)
     def done():
         _verify_scan_busy[0] = False
+        busy_end("verify")
         try:
             btn_vm_refresh.config(state="normal")
         except Exception:
@@ -6969,6 +7085,77 @@ def recursive_delete(path):
         log("> Delete error: " + e)
     return not errors and not os.path.exists(path)
 
+def ask_delete_level(block_dir, subdirs, run_files):
+    """Dialog: choose what to delete. Returns (level, keep_run) or (None, None).
+    level: 'verify' = verification sub-folders, 'block' = whole block folder."""
+    top = tk.Toplevel(w)
+    top.title("Delete")
+    top.transient(w)
+    top.resizable(False, False)
+    res = [None, None]
+    level_var = tk.StringVar(value="verify")
+    keep_var = tk.IntVar(value=1 if run_files else 0)
+    body = tk.Frame(top, padx=16, pady=12)
+    body.pack(fill='both', expand=True)
+    tk.Label(body, bitmap="warning", fg="#D35400").grid(row=0, column=0, rowspan=6, sticky='n', padx=(0, 14))
+    tk.Label(body, text="Block: " + block_dir, font=("Helvetica", 10, "bold"), anchor='w').grid(row=0, column=1, sticky='w')
+    tk.Label(body, text=u"選擇刪除範圍：", anchor='w').grid(row=1, column=1, sticky='w', pady=(8, 2))
+    names = ", ".join([os.path.basename(x) for x in subdirs]) or "-"
+    opts = (("verify", "trash", u"只刪驗證資料夾 (保留 gds)\n  " + names),
+            ("block", "warn", u"刪除整個 Block 資料夾 (含 gds，無法復原)\n  " + block_dir))
+    for i, (val, icon, text) in enumerate(opts):
+        tk.Radiobutton(body, text=" " + text, variable=level_var, value=val, justify='left', anchor='w',
+                       image=get_icon(icon, "#C0392B" if val == "block" else "#2C3E50") or "", compound='left',
+                       indicatoron=1).grid(row=2 + i, column=1, sticky='w', pady=2)
+    cb = tk.Checkbutton(body, text=" " + u"保留 dvgui_run.cfg 等 *_run 檔 (%d 個)" % len(run_files), variable=keep_var,
+                        image=get_icon("save", "#2980B9") or "", compound='left')
+    cb.grid(row=4, column=1, sticky='w', pady=(8, 2))
+    if not run_files:
+        cb.config(state='disabled')
+    bar = tk.Frame(top, padx=12, pady=10)
+    bar.pack(fill='x')
+    def do_ok():
+        res[0] = level_var.get()
+        res[1] = bool(keep_var.get())
+        top.destroy()
+    b_cancel = tk.Button(bar, text=" Cancel", image=get_icon("cross", "#FFFFFF") or "", compound='left', bg="#7F8C8D", fg="#FFFFFF",
+                         font=("Helvetica", 9, "bold"), padx=10, command=top.destroy)
+    b_cancel._icon_done = True
+    b_cancel.pack(side='right', padx=4)
+    b_ok = tk.Button(bar, text=" Delete", image=get_icon("trash", "#FFFFFF") or "", compound='left', bg="#C0392B", fg="#FFFFFF",
+                     font=("Helvetica", 9, "bold"), padx=10, command=do_ok)
+    b_ok._icon_done = True
+    b_ok.pack(side='right', padx=4)
+    top.bind("<Escape>", lambda e: top.destroy())
+    try:
+        top.update_idletasks()
+        top.geometry("+%d+%d" % (w.winfo_rootx() + 60, w.winfo_rooty() + 120))
+        top.wait_visibility()
+        top.grab_set()
+        b_cancel.focus_set()
+    except Exception:
+        pass
+    top.wait_window()
+    return res[0], res[1]
+
+def _delete_tree_keep_run(path, keep_run, counter):
+    """Delete path; with keep_run, files named *_run* survive (with their folders)."""
+    if not keep_run or os.path.islink(path) or os.path.isfile(path):
+        if keep_run and os.path.isfile(path) and "_run" in os.path.basename(path).lower():
+            counter[0] += 1
+            return True
+        return recursive_delete(path)
+    ok = True
+    for f in list_dir_safe(path):
+        if not _delete_tree_keep_run(os.path.join(path, f), keep_run, counter):
+            ok = False
+    try:
+        if not list_dir_safe(path):
+            os.rmdir(path)
+    except Exception:
+        pass
+    return ok
+
 def clean_subdirs_files():
     d_str = de_var.get().strip()
     if not d_str or not os.path.isdir(d_str):
@@ -6976,72 +7163,61 @@ def clean_subdirs_files():
         return
     dir_path = os.path.abspath(d_str)
     subdirs_to_delete = sorted([p for p in _cleanable_dirs() if is_owner_current_user(p)])
-    if not subdirs_to_delete:
-        mb.showinfo("Info", "No cleanable subdirectories found (gds excluded, owner must be current user).")
-        return
     run_files = []
     for sp_dir in subdirs_to_delete:
         for f in list_dir_safe(sp_dir):
             if "_run" in f.lower() and os.path.isfile(os.path.join(sp_dir, f)):
-                run_files.append(os.path.join(os.path.basename(sp_dir), f))
-    msg = "The following subdirectories and their contents will be deleted:\n\n" + "\n".join(["- " + os.path.basename(p) + " (" + p + ")" for p in subdirs_to_delete])
-    if run_files:
-        shown = run_files[:12] + (["... (%d more)" % (len(run_files) - 12)] if len(run_files) > 12 else [])
-        msg += "\n\nThese folders contain *_run files (e.g. dvgui_run.cfg):\n" + "\n".join(["  " + x for x in shown])
-        msg += "\n\nKeep the *_run files?"
-        choice = ask_choice("Confirm Deletion", msg, [
-            ("keep", "Delete, keep *_run files", "save", "#2980B9"),
-            ("all", "Delete everything", "trash", "#C0392B"),
-            (None, "Cancel", "cross", "#7F8C8D")], kind="warning")
-    else:
-        choice = "all" if mb.askyesno("Confirm Deletion", msg + "\n\nProceed with deletion?") else None
-    if not choice:
+                run_files.append(os.path.join(sp_dir, f))
+    level, keep_run = ask_delete_level(dir_path, subdirs_to_delete, run_files)
+    if not level:
         return
+    if level == "block":
+        if not is_owner_current_user(dir_path):
+            mb.showerror("Delete", "You are not the owner of:\n" + dir_path)
+            return
+        if not mb.askyesno("Delete whole block", "Really delete the WHOLE block folder (including gds)?\n\n" + dir_path
+                           + ("\n\n*_run files will be kept." if keep_run else "")):
+            return
+        targets = [dir_path]
+    else:
+        if not subdirs_to_delete:
+            mb.showinfo("Info", "No cleanable subdirectories found (gds excluded, owner must be current user).")
+            return
+        targets = subdirs_to_delete
+    kept = [0]
     deleted_count = 0
-    kept = 0
     error_msgs = []
-    for path in subdirs_to_delete:
-        if choice == "keep":
-            ok = True
-            for f in list_dir_safe(path):
-                child = os.path.join(path, f)
-                if "_run" in f.lower() and os.path.isfile(child):
-                    kept += 1
-                    continue
-                if not recursive_delete(child):
-                    ok = False
-        else:
-            ok = recursive_delete(path)
-        if ok:
+    for path in targets:
+        if _delete_tree_keep_run(path, keep_run, kept):
             deleted_count += 1
         else:
             error_msgs.append(os.path.basename(path) + ": could not be fully deleted (check permissions)")
-    result_msg = "Successfully cleaned %d subdirectories." % deleted_count
-    if choice == "keep":
-        result_msg += "\nKept %d *_run file(s)." % kept
-    power_tcl_src = resolve_path(var_pwr_tcl_drc.get())
+    result_msg = ("Deleted block folder." if level == "block" else "Cleaned %d subdirectories." % deleted_count)
+    if keep_run:
+        result_msg += "\nKept %d *_run file(s)." % kept[0]
     restored = []
-    if power_tcl_src and os.path.isfile(power_tcl_src):
-        for verify_folder in ("drc", "aerc"):
-            if verify_folder not in [x.lower().strip('/') for x in fe.get().split()]:
-                continue
-            target_dir = os.path.join(dir_path, verify_folder)
-            try:
-                if not os.path.isdir(target_dir):
-                    os.makedirs(target_dir)
-                shutil.copy2(power_tcl_src, os.path.join(target_dir, "power.tcl"))
-                restored.append(os.path.join(target_dir, "power.tcl"))
-            except Exception as copy_error:
-                error_msgs.append(verify_folder + " power.tcl: " + safe_unicode(copy_error))
-    else:
-        error_msgs.append("power.tcl source invalid: " + safe_unicode(power_tcl_src or "-"))
+    if level == "verify":
+        power_tcl_src = resolve_path(var_pwr_tcl_drc.get())
+        if power_tcl_src and os.path.isfile(power_tcl_src):
+            for verify_folder in ("drc", "aerc"):
+                if verify_folder not in [x.lower().strip('/') for x in fe.get().split()]:
+                    continue
+                target_dir = os.path.join(dir_path, verify_folder)
+                try:
+                    if not os.path.isdir(target_dir):
+                        os.makedirs(target_dir)
+                    shutil.copy2(power_tcl_src, os.path.join(target_dir, "power.tcl"))
+                    restored.append(os.path.join(target_dir, "power.tcl"))
+                except Exception as copy_error:
+                    error_msgs.append(verify_folder + " power.tcl: " + safe_unicode(copy_error))
     if restored:
         result_msg += "\n\npower.tcl restored to:\n" + "\n".join(restored)
     if error_msgs:
         mb.showwarning("Deletion Result", result_msg + "\n\nIssues:\n" + "\n".join(error_msgs))
     else:
         mb.showinfo("Deletion Result", result_msg)
-    log("> Del Dirs: " + result_msg.replace("\n", " "))
+    log("> Delete: " + result_msg.replace("\n", " "))
+    _auto_loaded_dirs.discard(dir_path)
     cache_drop_block()
     update_clean_button_visibility()
     trigger_block_health_refresh()
@@ -7204,6 +7380,8 @@ def on_rule_change(*args):
                 with AutoFill():
                     cur_var.set("")
                 _auto_values.pop(k, None)
+    if block_changed:
+        auto_load_cfg_for_dir()
     check_dir_status()
     update_auto_time_correction_from_cfg()
     if mode_var.get() == "verify":
@@ -7582,6 +7760,10 @@ btn_clean_subdirs = tk.Button(f3, text="Delete Dirs", command=clean_subdirs_file
 ToolTip(btn_clean_subdirs, "刪除 Dir 目錄下所有子資料夾（gds 除外，且持有人為本人）的檔案與目錄")
 cb_smart = tk.Checkbutton(f3, text="Auto Smart", variable=smart_var, command=on_smart_toggle)
 cb_smart.pack(side='left')
+auto_load_cfg_var = tk.IntVar(value=1)
+cb_auto_load = tk.Checkbutton(f3, text="Auto Load CFG", variable=auto_load_cfg_var)
+cb_auto_load.pack(side='left')
+ToolTip(cb_auto_load, u"切換到有驗證資料夾的 Block/Dir 時，自動載入 dvgui_run.cfg (沒有則載入 dvgui.cfg)")
 ToolTip(cb_smart, "路徑變動時是否自動智慧掃描並填入參數")
 mk_var = tk.IntVar(value=1)
 cb_mk = tk.Checkbutton(f3, text="Add Dir", variable=mk_var)
@@ -8129,8 +8311,11 @@ btn_full = tk.Button(frame_top_exec_btns, text="mkdir & RUN dvgui ALL", command=
 ToolTip(btn_full, "建立所有驗證資料夾並啟動工具")
 btn_dvgui = tk.Button(frame_top_exec_btns, text="RUN dvgui ALL", command=run_dvgui_only, bg="#5C7A95", fg="#FFFFFF", activebackground="#5C7A95", activeforeground="#FFFFFF")
 ToolTip(btn_dvgui, "直接啟動現有的驗證工具")
-btn_full.pack(side='left', fill='x', expand=True, padx=2)
-btn_dvgui.pack(side='left', fill='x', expand=True, padx=2)
+btn_mkdir_only = tk.Button(frame_top_exec_btns, text="mkdir dvgui", command=lambda: execute_core(1, 0, 0), bg="#7D6A9E", fg="#FFFFFF", activebackground="#7D6A9E", activeforeground="#FFFFFF")
+ToolTip(btn_mkdir_only, u"建立資料夾並產生 dvgui.cfg，但不執行 dvgui&")
+for _col, (_b, _wgt) in enumerate(((btn_full, 2), (btn_mkdir_only, 1), (btn_dvgui, 1))):
+    frame_top_exec_btns.grid_columnconfigure(_col, weight=_wgt, uniform="run_row")
+    _b.grid(row=0, column=_col, sticky='ew', padx=2)
 frame_single_run_btns = tk.Frame(frame_smart_btns)
 frame_single_run_btns.pack(fill='x', pady=1)
 frame_term = tk.Frame(w)
@@ -8270,8 +8455,15 @@ def on_main_window_close():
         pass
 
 w.protocol("WM_DELETE_WINDOW", on_main_window_close)
-if not os.environ.get("DVGUI_NO_RESTORE"):
+_started_in_cfg_folder = False
+try:
+    _started_in_cfg_folder = os.path.isfile(os.path.join(os.getcwd(), "dvgui_run.cfg")) or os.path.isfile(os.path.join(os.getcwd(), "dvgui.cfg"))
+except Exception:
+    pass
+if not os.environ.get("DVGUI_NO_RESTORE") and not _started_in_cfg_folder:
     restore_session_state()
+if _started_in_cfg_folder:
+    w.after(600, load_cfg_from_cwd)
 auto_iconize(w)
 install_path_tail_view(w)
 update_top_nav_tab_styles(mode_var.get())
