@@ -653,35 +653,14 @@ def get_icon(name, fg="#FFFFFF"):
     return img
 
 # Button text -> (icon, icon_only)
+# Icons only where they carry meaning; plain text labels elsewhere.
 _BUTTON_ICON_RULES = [
-    (lambda t: t == "T" or t.startswith("Terminal"), "terminal", None),
+    (lambda t: t == "T", "terminal", True),
     (lambda t: t == "K", "folder", True),
-    (lambda t: t == "...", "folder", True),
-    (lambda t: t in ("View", "LOG", "CFG") or t.startswith("LOG"), "eye", False),
-    (lambda t: t == "DB", "db", False),
-    (lambda t: t == "^", "up", True),
-    (lambda t: t == "Run" or t.startswith("RUN ") or t.startswith("RUN dvgui") or t == "Execute" or t.startswith("mkdir &") or t.startswith("Run Command"), "play", False),
-    (lambda t: t in ("Smart", "Compare / Refresh") or t.startswith("Searching"), "search", False),
-    (lambda t: t.startswith("Copy") or t == "cp", "copy", False),
-    (lambda t: t == "ln -s", "link", False),
-    (lambda t: t in ("pdf", "README") or t.startswith("Open Selected") or t.startswith("Browse"), "file", False),
-    (lambda t: t == "ls", "list", False),
-    (lambda t: t in ("O", "scan", "scan.", "Update", "Undo") or t.startswith("Recalculate") or t.startswith("Scanning"), "refresh", None),
-    (lambda t: t == "Del Dirs" or t.startswith("Remove"), "trash", False),
-    (lambda t: t == "in" or t.startswith("Load") or t.startswith("Import"), "import", False),
-    (lambda t: t == "Clean" or t == "✖" or t == "✕", "eraser", None),
-    (lambda t: t.startswith("Power Check") or t.startswith("Pwr:"), "bolt", False),
-    (lambda t: t.startswith("Get Cell"), "chip", False),
-    (lambda t: t.startswith("Save"), "save", False),
-    (lambda t: t.startswith("Toggle Waive") or t.startswith("Auto Waive"), "shield", False),
-    (lambda t: t.startswith("Create") or t.startswith("Folders Complete") or t.startswith("Choose") or t == "Confirm", "check", False),
-    (lambda t: t.startswith("Mode: Time"), "clock", False),
-    (lambda t: t.startswith("Mode: MD5"), "shield", False),
-    (lambda t: t.startswith("Cancel") or t.startswith("Close"), "cross", False),
-    (lambda t: t.startswith("Equalize"), "list", False),
-    (lambda t: t in ("Top", "Bottom"), "up", False),
-    (lambda t: t.startswith("手動") or t.startswith("Compute"), "shield", False),
-    (lambda t: t.startswith("icfb") or t.startswith("laker3"), "play", False),
+    (lambda t: t == "Run" or t.startswith("RUN ") or t.startswith("mkdir &") or t.startswith("Re-run"), "play", False),
+    (lambda t: t in ("O", "scan", "scan.", "sleep"), "refresh", None),
+    (lambda t: t.startswith("Delete Dirs"), "trash", False),
+    (lambda t: t == "Smart" or t.startswith("Searching"), "search", False),
 ]
 
 def _pick_icon_for_text(text):
@@ -742,6 +721,9 @@ def recolor_button_icon(btn):
     except Exception:
         pass
 
+_AUTO_TIPS = {"T": u"開啟終端機 (Terminal) 於此路徑", "K": u"用檔案管理員 (Konqueror) 開啟此路徑",
+              "...": u"瀏覽選擇檔案或資料夾"}
+
 def auto_iconize(root_widget):
     """Walk a widget tree and decorate known buttons with bitmap icons."""
     stack = [root_widget]
@@ -753,7 +735,10 @@ def auto_iconize(root_widget):
             continue
         try:
             if wdg.winfo_class() == "Button":
+                txt = safe_unicode(wdg.cget("text")).strip()
                 decorate_button(wdg)
+                if txt in _AUTO_TIPS and getattr(wdg, '_tip', None) is None:
+                    ToolTip(wdg, _AUTO_TIPS[txt])
         except Exception:
             pass
 
@@ -1132,7 +1117,8 @@ _main_task_queue = _queue_mod.Queue()
 _ctx_local = threading.local()
 _SNAPSHOT_VARS = ("project_var", "block_var", "de_var", "rd_name_var", "dir_mode_var",
                   "var_src_path", "var_layout_path", "var_pwr_tcl", "var_pwr_tcl_drc",
-                  "vm_time_correction_var", "show_vm_md5_var", "mode_var")
+                  "vm_time_correction_var", "show_vm_md5_var", "mode_var",
+                  "var_f", "var_p", "var_t", "var_c", "var_m")
 
 def ui_val(name):
     """Value of a Tk variable by global name. Worker threads read the snapshot
@@ -2073,7 +2059,7 @@ def find_newest_tf_file(directory_path):
 def select_newest_tf_action():
     curr = var_laker_tf.get().strip()
     if not curr:
-        curr = "/eda/clib/CommandFile/TF/LAKER_V3/" + var_f.get() + "/" + var_p.get() + "_" + var_c.get() + "/"
+        curr = os.path.join(TF_ROOT, var_f.get(), var_p.get() + "_" + var_c.get()) + "/"
     resolved = resolve_path(curr)
     target_dir = resolved if os.path.isdir(resolved) else os.path.dirname(resolved)
     newest = find_newest_tf_file(target_dir)
@@ -2775,7 +2761,7 @@ def open_power_check_window():
         top_name = get_top_subckt(resolve_path(var_src_path.get()), prefer_name=block_var.get().strip())
         if top_name:
             chk_cell_var.set(top_name)
-    btn_chk_top = tk.Button(f_top_ctrl, text="^", command=set_top, width=2)
+    btn_chk_top = tk.Button(f_top_ctrl, text="Auto", command=set_top)
     btn_chk_top.pack(side='left', padx=2)
     ToolTip(btn_chk_top, "使用最上層 (或與 Block 同名) 的單元名稱")
     tk.Label(f_top_ctrl, text="Filter Nets:", font=("Helvetica", 10, "bold"), image=get_icon("search", "#2C3E50") or "", compound='left').pack(side='left', padx=(12, 4))
@@ -3187,7 +3173,7 @@ def restore_state():
 def on_update_undo_click():
     if btn_update_undo.cget("text") == "Undo":
         restore_state()
-        btn_update_undo.config(text="Update", fg="#000000")
+        btn_update_undo.config(text="Re-detect", fg="#000000")
         log("> Undo: Restored to previous manual state.")
     else:
         snapshot_state()
@@ -3778,6 +3764,213 @@ def check_tf_file_status(tf_path, label_widget):
 
 _in_laker_update = False
 
+DR_ROOT = os.environ.get("DVGUI_DR_ROOT", "/eda/lib4/NEW_PROCESS_EVAL")
+CLIB_ROOT = os.path.dirname(BASE_CMD_DIR.rstrip('/'))
+TF_ROOT = os.path.join(BASE_CMD_DIR, "TF", "LAKER_V3")
+_laker_cands = {"dr": [], "tf": [], "pdk": [], "udd": []}
+_laker_last_inputs = [None]
+
+def _name_tokens(name):
+    return [t for t in re.split(r'[^a-z0-9]+', safe_unicode(name).lower()) if t]
+
+def _digits(text):
+    d = re.sub(r'[^0-9]', '', safe_unicode(text))
+    return d.lstrip('0') or ('0' if d else '')
+
+def _metal_count(m_val):
+    m = re.search(r'(\d+)\s*m$', safe_unicode(m_val).lower())
+    return m.group(1) if m else ""
+
+def score_tech_name(name, want):
+    """Score a directory/file name against foundry conditions.
+    want: [(role, value, weight)]; roles: f, p, t, c, m. Exact token > numeric
+    process match > substring. Leftover unknown tokens cost a little so the
+    closest name wins; a different metal count is penalised."""
+    toks = _name_tokens(name)
+    low = safe_unicode(name).lower()
+    used = set()
+    score = 0.0
+    for role, val, weight in want:
+        v = safe_unicode(val).strip().lower()
+        if not v:
+            continue
+        if role == 'm':
+            mc = _metal_count(v)
+            hit = [t for t in toks if t == v or (mc and re.match(r'^(\d+p)?' + mc + r'l?m$', t))]
+            other = [t for t in toks if re.match(r'^(\d+p)?\d+l?m$', t) and t not in hit]
+            if hit:
+                score += weight
+                used.update(hit)
+            elif other:
+                score -= weight
+            continue
+        if v in toks:
+            score += weight
+            used.add(v)
+            continue
+        if role == 'p':
+            vd = _digits(v)
+            num_hits = [t for t in toks if vd and re.search(r'\d', t) and _digits(t) == vd]
+            if num_hits:
+                score += weight * 0.8
+                used.update(num_hits)
+                continue
+        vt = _name_tokens(v)
+        if len(vt) > 1 and all([x in toks for x in vt]):
+            score += weight
+            used.update(vt)
+        elif len(v) >= 2 and v in low:
+            score += weight * 0.5
+    score -= 0.5 * len([t for t in toks if t not in used])
+    return score
+
+def _ci_child(parent, name):
+    """Case-insensitive child lookup; returns full path or ''."""
+    if not parent or not name or not os.path.isdir(parent):
+        return ""
+    exact = os.path.join(parent, name)
+    if os.path.exists(exact):
+        return exact
+    nl = name.lower()
+    for c in list_dir_safe(parent):
+        if c.lower() == nl:
+            return os.path.join(parent, c)
+    return ""
+
+def _subdirs_upto(base, depth):
+    out = []
+    level = [base]
+    for _d in range(depth):
+        nxt = []
+        for d in level:
+            for c in list_dir_safe(d):
+                full = os.path.join(d, c)
+                if not c.startswith('.') and c.lower() not in GARBAGE_DIRS and os.path.isdir(full):
+                    nxt.append(full)
+        out.extend(nxt)
+        level = nxt
+    return out
+
+def _laker_want():
+    f, p, t, c, m = [ui_val(n).strip() for n in ("var_f", "var_p", "var_t", "var_c", "var_m")]
+    return f, [('p', p, 40), ('t', t, 20), ('c', c, 20), ('m', m, 10)]
+
+def _rank(cands):
+    cands.sort(key=lambda x: (-x[0], -x[2]))
+    return cands
+
+def find_laker_dr():
+    f, want = _laker_want()
+    base = _ci_child(DR_ROOT, f) or DR_ROOT
+    cands = []
+    for d in _subdirs_upto(base, 2):
+        if os.path.basename(d).lower() == 'dr':
+            continue
+        rel = os.path.relpath(d, base)
+        sc = score_tech_name(rel, want)
+        dr = _ci_child(d, "DR")
+        if dr and os.path.isdir(dr):
+            sc += 15
+        else:
+            continue
+        cands.append((sc, dr.rstrip('/') + '/', os.path.getmtime(d)))
+    return _rank(cands)
+
+def find_laker_tf():
+    f, want = _laker_want()
+    base = _ci_child(TF_ROOT, f) or TF_ROOT
+    file_want = [('m', want[3][1], 30), ('t', want[1][1], 8), ('c', want[2][1], 8)]
+    cands = []
+    for d in [base] + _subdirs_upto(base, 2):
+        tfs = [x for x in list_dir_safe(d) if x.lower().endswith('.tf') and not x.startswith('.')]
+        if not tfs:
+            continue
+        dsc = score_tech_name(os.path.relpath(d, base), want) if d != base else -5
+        for x in tfs:
+            full = os.path.join(d, x)
+            try:
+                mt = os.path.getmtime(full)
+            except Exception:
+                continue
+            fsc = score_tech_name(os.path.splitext(x)[0], file_want) * 0.5 + score_tech_name(os.path.splitext(x)[0], [file_want[0]])
+            cands.append((dsc + fsc, full, mt))
+    return _rank(cands)
+
+def find_laker_pdk():
+    f, want = _laker_want()
+    base = _ci_child(CLIB_ROOT, f) or ""
+    if not base:
+        return []
+    cands = []
+    for d in _subdirs_upto(base, 4):
+        if os.path.basename(d).lower() != 'pdk':
+            continue
+        rel = os.path.dirname(os.path.relpath(d, base))
+        sc = score_tech_name(rel or "-", want)
+        target = d.rstrip('/') + '/'
+        hits = collect_files([d], lambda n: n == "cds.lib", max_depth=3, limit=1)
+        if hits:
+            sc += 10
+            target = hits[0]
+        cands.append((sc, target, os.path.getmtime(d)))
+    return _rank(cands)
+
+def find_laker_udd():
+    f, want = _laker_want()
+    base = os.path.join(CLIB_ROOT, "UDD")
+    want_f = [('f', f, 30)] + want
+    cands = []
+    for d in _subdirs_upto(base, 1):
+        cands.append((score_tech_name(os.path.basename(d), want_f), d.rstrip('/') + '/', os.path.getmtime(d)))
+    return _rank(cands)
+
+def compute_laker_paths():
+    res = {}
+    for key, fn in (("dr", find_laker_dr), ("tf", find_laker_tf), ("pdk", find_laker_pdk), ("udd", find_laker_udd)):
+        try:
+            res[key] = fn()
+        except Exception as e:
+            log("> Laker %s search error: %s" % (key.upper(), safe_unicode(e)))
+            res[key] = []
+    return res
+
+def _laker_template_paths():
+    f_val, p_val, t_val, c_val = var_f.get(), var_p.get(), var_t.get(), var_c.get()
+    return {
+        "dr": os.path.join(DR_ROOT, f_val, p_val + "_" + (t_val.upper() + "_" if t_val else "") + c_val.upper(), "DR") + "/",
+        "tf": os.path.join(TF_ROOT, f_val, p_val + "_" + c_val) + "/",
+        "pdk": os.path.join(CLIB_ROOT, f_val, p_val, t_val, c_val, "PDK") + "/",
+        "udd": os.path.join(CLIB_ROOT, "UDD") + "/",
+    }
+
+def _laker_auto_set(var, key, value, force):
+    """Like auto_set for Laker fields: keep a value the user typed unless the
+    foundry conditions changed (force)."""
+    cur = var.get().strip()
+    last = _auto_values.get(key)
+    user_owned = bool(cur) and cur != last and os.path.exists(resolve_path(cur))
+    if user_owned and not force:
+        return False
+    if cur != value:
+        var.set(value)
+    _auto_values[key] = value
+    return True
+
+def apply_laker_paths(res, force):
+    tmpl = _laker_template_paths()
+    for key, var, label in (("dr", var_laker_dr, "DR"), ("tf", var_laker_tf, "TF"), ("pdk", var_laker_pdk, "PDK"), ("udd", var_laker_udd, "UDD")):
+        ranked = res.get(key) or []
+        _laker_cands[key] = ranked
+        good = [c for c in ranked if c[0] > 0]
+        value = good[0][1] if good else tmpl[key]
+        if _laker_auto_set(var, "laker_" + key, value, force) and good:
+            extra = ("  (next: %s, score %.0f)" % (good[1][1], good[1][0])) if len(good) > 1 else ""
+            log("> Laker %s: %s  [score %.0f]%s" % (label, value, good[0][0], extra))
+    check_laker_all_statuses()
+
+_laker_scan_token = [0]
+_laker_force_pending = [False]
+
 def update_laker_paths(proj_changed=False):
     global _in_laker_update
     if mode_var.get() != "laker" or _in_laker_update:
@@ -3787,65 +3980,11 @@ def update_laker_paths(proj_changed=False):
         return
     _in_laker_update = True
     try:
-        f_val, p_val, t_val, c_val = var_f.get(), var_p.get(), var_t.get(), var_c.get()
         p_name = project_var.get().strip()
         u_name = get_current_username()
         rd_val = rd_name_var.get().strip()
-        dr_path = "/eda/lib4/NEW_PROCESS_EVAL/" + f_val + "/" + p_val + "_" + (t_val.upper() + "_" if t_val else "") + c_val.upper() + "/DR/"
-        lib_path = home_path(u_name, p_name, "lib") + "/" if p_name else ""
-        tf_dir = "/eda/clib/CommandFile/TF/LAKER_V3/" + f_val + "/" + p_val + "_" + c_val + "/"
-        udd_base = "/eda/clib/UDD"
-        udd_path = udd_base
-        if os.path.isdir(udd_base):
-            f_clean = f_val.lower()
-            p_nums = re.sub(r'[^0-9]', '', p_val)
-            c_clean = c_val.lower()
-            best_match = ""
-            best_score = -1
-            for d in list_dir_safe(udd_base):
-                full_d = os.path.join(udd_base, d)
-                if d.startswith('.') or not os.path.isdir(full_d):
-                    continue
-                d_lower = d.lower()
-                score = 0
-                if f_clean and f_clean in d_lower:
-                    score += 10
-                if p_nums and p_nums in d_lower:
-                    score += 10
-                if c_clean and c_clean in d_lower:
-                    score += 10
-                for c_part in c_clean.split('_'):
-                    if c_part and c_part in d_lower:
-                        score += 2
-                if score > best_score and score >= 10:
-                    best_score = score
-                    best_match = full_d
-            if best_match:
-                udd_path = best_match.rstrip('/') + '/'
-            else:
-                p_formatted = ("00" + p_nums)[-4:] if len(p_nums) <= 2 else p_nums
-                udd_path = os.path.join(udd_base, f_clean + p_formatted + "_" + c_clean) + "/"
-        pdk_candidates = []
-        if t_val:
-            pdk_candidates.append("/eda/clib/" + f_val + "/" + p_val + "/" + t_val + "/" + c_val + "/PDK/")
-            pdk_candidates.append("/eda/clib/" + f_val + "/" + p_val + "/" + t_val + "_" + c_val + "/PDK/")
-        pdk_candidates.append("/eda/clib/" + f_val + "/" + p_val + "/" + c_val + "/PDK/")
-        pdk_dir = pdk_candidates[0]
-        for candidate_dir in pdk_candidates:
-            if os.path.isdir(candidate_dir):
-                pdk_dir = candidate_dir
-                break
-        found_cdslib = ""
-        if os.path.isdir(pdk_dir):
-            hits = collect_files([pdk_dir], lambda f: f == "cds.lib", max_depth=4, limit=1)
-            found_cdslib = hits[0] if hits else ""
-        var_laker_dr.set(dr_path)
-        var_laker_lib.set(lib_path)
-        newest_tf = find_newest_tf_file(tf_dir)
-        var_laker_tf.set(newest_tf if newest_tf else tf_dir)
-        var_laker_udd.set(udd_path)
-        var_laker_pdk.set(found_cdslib if found_cdslib else pdk_dir)
         if p_name:
+            _laker_auto_set(var_laker_lib, "laker_lib", home_path(u_name, p_name, "lib") + "/", proj_changed)
             if proj_changed or not var_laker_work_dir.get().strip():
                 var_laker_work_dir.set(home_path(u_name, p_name) + "/")
             if proj_changed or not var_laker_copy_dst.get().strip():
@@ -3855,9 +3994,34 @@ def update_laker_paths(proj_changed=False):
                     var_laker_copy_src.set(home_path(p_name, "FROM_DESIGN", rd_val) + "/")
                 else:
                     var_laker_copy_src.set(home_path(p_name, "FROM_DESIGN") + "/")
-        check_laker_all_statuses()
     finally:
         _in_laker_update = False
+    inputs = (var_f.get(), var_p.get(), var_t.get(), var_c.get(), var_m.get())
+    # A condition change stays "forced" even if a newer refresh supersedes it.
+    force = inputs != _laker_last_inputs[0] or _laker_force_pending[0]
+    _laker_force_pending[0] = force
+    _laker_last_inputs[0] = inputs
+    _laker_scan_token[0] += 1
+    tok = _laker_scan_token[0]
+    def done(res):
+        if tok == _laker_scan_token[0] and res is not None:
+            _laker_force_pending[0] = False
+            apply_laker_paths(res, force)
+    run_in_background(capture_ui_snapshot(), compute_laker_paths, done)
+    check_laker_all_statuses()
+
+def pick_laker_candidate(key, var, title):
+    ranked = _laker_cands.get(key) or []
+    if not ranked:
+        log("> No %s candidates found (check F/P/T/C/M settings)." % key.upper())
+        return
+    items = ["%5.0f   %s" % (c[0], c[1]) for c in ranked[:60]]
+    def on_pick(item):
+        val = item.split(None, 1)[1].strip() if item else ""
+        if val:
+            var.set(val)
+            _auto_values.pop("laker_" + key, None)
+    open_list_picker(title + "  (score: higher = better match)", items, on_pick, geometry="760x420")
 
 def check_laker_all_statuses():
     check_path_status(var_laker_dr.get(), lbl_dr_status)
@@ -5930,6 +6094,11 @@ def _build_verify_mgmt_cards():
     def path_row(parent, title, path, md5, ok):
         r = tk.Frame(parent, bg="#FFFFFF")
         r.pack(fill='x', pady=2)
+        row_dir = os.path.dirname(path) if (path and os.path.isfile(path)) else ""
+        b_term = tk.Button(r, text="T", command=lambda d=row_dir: open_terminal_at(d), state=("normal" if row_dir else "disabled"),
+                           bg="#34495E", fg="#FFFFFF", padx=2, pady=0)
+        b_term.pack(side='right', padx=(2, 0))
+        ToolTip(b_term, u"開啟終端機於：" + (row_dir or u"(檔案不存在)"))
         tk.Label(r, text=title, width=10, anchor='w', bg="#FFFFFF", font=("Helvetica", 9, "bold"), fg="#2C3E50",
                  image=get_icon("check" if ok else "cross", "#1E8449" if ok else "#C0392B") or "", compound='left').pack(side='left')
         _readonly_entry(r, path or "-", font=("Courier", 8), bg="#FFFFFF").pack(side='left', fill='x', expand=True)
@@ -5961,9 +6130,6 @@ def _build_verify_mgmt_cards():
     btn_cfg_to_project.pack(side='right', padx=2)
     decorate_button(btn_cfg_to_project, "copy", False)
     ToolTip(btn_cfg_to_project, "檢視並複製 CFG GDS (含同名 .mcell/.pcell) 到計畫 gds 資料夾")
-    p_dir = os.path.dirname(proj_gds) if p_exists else (os.path.dirname(cfg_gds) if c_exists else "")
-    if p_dir and os.path.isdir(p_dir):
-        tk.Button(r_gds_bot, text="Terminal (T)", command=lambda d=p_dir: open_terminal_at(d), bg="#34495E", fg="#FFFFFF", font=("Helvetica", 8), padx=5, pady=0).pack(side='right', padx=2)
     f_cdl_box = tk.LabelFrame(f_refs, text=" 2. Source CDL & LVS ", font=("Helvetica", 9, "bold"), bg="#FFFFFF", padx=8, pady=4)
     f_cdl_box.pack(side='left', fill='both', expand=True, padx=2)
     cdl_path = b.get("cdl_path") or ""
@@ -5981,8 +6147,6 @@ def _build_verify_mgmt_cards():
     r_cdl_bot = tk.Frame(f_cdl_box, bg="#FFFFFF")
     r_cdl_bot.pack(fill='x', pady=(4, 1))
     tk.Label(r_cdl_bot, text="Primary: " + (b.get("cdl_pri") or "-") + " | Owner: " + (b.get("rd_owner") or "-"), anchor='w', bg="#FFFFFF", font=("Helvetica", 8), fg="#555555").pack(side='left')
-    if cdl_exists:
-        tk.Button(r_cdl_bot, text="Terminal (T)", command=lambda d=os.path.dirname(cdl_path): open_terminal_at(d), bg="#34495E", fg="#FFFFFF", font=("Helvetica", 8), padx=5, pady=0).pack(side='right', padx=2)
     f_tbl_box = tk.LabelFrame(scrollable_frame_vm, text=" 3. Verification List ", font=("Helvetica", 10, "bold"), padx=4, pady=4)
     f_tbl_box.pack(fill='x', padx=3, pady=3)
     is_md5_mode = bool(show_vm_md5_var.get() == 1)
@@ -6779,13 +6943,15 @@ def switch_to_app_mode(target_mode):
         frame_exec.pack(fill='x', pady=2, before=frame_term)
         cb_skip_overwrite.pack(side='left', padx=2)
         cb_smart.pack(side='left')
+        if not btn_clean.winfo_ismapped():
+            btn_clean.pack(side='right')
         btn_load_cfg.pack(side='right', padx=2)
         btn_update_undo.pack(side='right', padx=2)
         lbl_vf.pack(side='left')
         om_v.pack(side='left')
         update_in_button_visibility()
     else:
-        for wdg in (frame_exec, cb_skip_overwrite, cb_smart, btn_load_cfg, btn_in, btn_update_undo, lbl_vf, om_v):
+        for wdg in (frame_exec, cb_skip_overwrite, cb_smart, btn_load_cfg, btn_in, btn_update_undo, lbl_vf, om_v, btn_clean):
             wdg.pack_forget()
     on_smart_toggle()
     if target_mode == "text":
@@ -6797,7 +6963,7 @@ def switch_to_app_mode(target_mode):
         refresh_verify_mgmt_ui()
     if target_mode == "verify":
         if not lbl_auto_time_correction.winfo_ismapped():
-            lbl_auto_time_correction.pack(side='left', padx=(1, 4), after=btn_mode)
+            lbl_auto_time_correction.pack(side='left', padx=(4, 4))
     else:
         lbl_auto_time_correction.pack_forget()
     update_smart_buttons_visibility_and_state()
@@ -7248,7 +7414,7 @@ attach_entry_history(fe, None, "folders", lambda: (update_dynamic_folder_ui(), u
 f3 = tk.Frame(w)
 f3.pack(fill='x', anchor='w')
 btn_mode = tk.Button(f3, text="Mode: CFG Auto", command=toggle_mode)
-btn_mode.pack(side='left')
+# The tab bar already switches modes; the old cycling button is kept hidden.
 lbl_auto_time_correction = tk.Label(f3, text="  Time fix: auto", fg="#8A8A8A", font=("Helvetica", 8))
 # Time fix 僅在 Verify Dashboard 顯示，由 switch_to_app_mode() 控制 pack/forget。
 ToolTip(lbl_auto_time_correction, "自動依目前 Block 最新更新的 dvgui_run.cfg 校正本機與驗證主機時間差")
@@ -7256,7 +7422,7 @@ ToolTip(btn_mode, "切換自動設定、文字編輯、Laker檔案管理或驗�
 cb_skip_overwrite = tk.Checkbutton(f3, text="Skip Overwrite", variable=skip_overwrite_var, command=on_skip_overwrite_toggle)
 cb_skip_overwrite.pack(side='left', padx=2)
 smart_var = tk.IntVar(value=1)
-btn_clean_subdirs = tk.Button(f3, text="Del Dirs", command=clean_subdirs_files, bg="#C0392B", fg="#FFFFFF", activebackground="#C0392B", activeforeground="#FFFFFF")
+btn_clean_subdirs = tk.Button(f3, text="Delete Dirs", command=clean_subdirs_files, bg="#C0392B", fg="#FFFFFF", activebackground="#C0392B", activeforeground="#FFFFFF")
 ToolTip(btn_clean_subdirs, "刪除 Dir 目錄下所有子資料夾（gds 除外，且持有人為本人）的檔案與目錄")
 cb_smart = tk.Checkbutton(f3, text="Auto Smart", variable=smart_var, command=on_smart_toggle)
 cb_smart.pack(side='left')
@@ -7267,7 +7433,7 @@ no_cfg_var = tk.IntVar(value=0)
 cb_no_cfg = tk.Checkbutton(f3, text="Skip CFG", variable=no_cfg_var)
 run_var = tk.IntVar(value=1)
 cb_run = tk.Checkbutton(f3, text="Run dvgui", variable=run_var)
-btn_update_undo = tk.Button(f3, text="Update", command=on_update_undo_click)
+btn_update_undo = tk.Button(f3, text="Re-detect", command=on_update_undo_click)
 btn_update_undo.pack(side='right', padx=2)
 ToolTip(btn_update_undo, "更新或還原先前的設定")
 btn_top_smart = tk.Button(f3, text="Smart", command=on_smart_button_trigger)
@@ -7275,9 +7441,9 @@ ToolTip(btn_top_smart, "自動搜尋並填入對應的設計檔案")
 btn_load_cfg = tk.Button(f3, text="Load .cfg", command=load_cfg_file)
 btn_load_cfg.pack(side='right', padx=2)
 ToolTip(btn_load_cfg, "從外部檔案載入設定檔")
-btn_in = tk.Button(f3, text="in", command=load_in_cfg, bg="#8E44AD", fg="#FFFFFF", activebackground="#8E44AD", activeforeground="#FFFFFF")
+btn_in = tk.Button(f3, text="Import CFG", command=load_in_cfg, bg="#8E44AD", fg="#FFFFFF", activebackground="#8E44AD", activeforeground="#FFFFFF")
 ToolTip(btn_in, "載入現有資料夾內的設定檔")
-btn_clean = tk.Button(f3, text="Clean", command=set_def_cfg)
+btn_clean = tk.Button(f3, text="Reset", command=set_def_cfg)
 btn_clean.pack(side='right')
 ToolTip(btn_clean, "清除並重設所有設定值")
 frame_cfg_content = tk.Frame(w)
@@ -7344,7 +7510,7 @@ tk.Label(r8, text="power_trace.tcl:", width=18, anchor='w').pack(side='left')
 lbl_pwr_tcl_status = tk.Label(r8, text="", font=("Helvetica", 10, "bold"), width=5)
 lbl_pwr_tcl_status.pack(side='right', padx=2)
 tk.Button(r8, text="...", command=lambda: brw_file(var_pwr_tcl)).pack(side='right')
-btn_select_pwr_tcl = tk.Button(r8, text="^", command=lambda: popup_select_candidate_tcl(var_pwr_tcl, "Select power_trace.tcl"), font=("Helvetica", 8), width=2)
+btn_select_pwr_tcl = tk.Button(r8, text="List", command=lambda: popup_select_candidate_tcl(var_pwr_tcl, "Select power_trace.tcl"), font=("Helvetica", 8), width=2)
 btn_select_pwr_tcl.pack(side='right', padx=2)
 ToolTip(btn_select_pwr_tcl, "從專案與 RD 目錄中選擇 power_trace.tcl；若未找到可再瀏覽其他 .tcl 檔案")
 btn_view_pwr_tcl = tk.Button(r8, text="View", command=lambda: view_file_content(var_pwr_tcl.get(), "View power_trace.tcl"))
@@ -7359,7 +7525,7 @@ tk.Label(r9, text="power.tcl(drc aercuse):", width=18, anchor='w').pack(side='le
 lbl_pwr_tcl_drc_status = tk.Label(r9, text="", font=("Helvetica", 10, "bold"), width=5)
 lbl_pwr_tcl_drc_status.pack(side='right', padx=2)
 tk.Button(r9, text="...", command=lambda: brw_file(var_pwr_tcl_drc)).pack(side='right')
-btn_select_pwr_tcl_drc = tk.Button(r9, text="^", command=lambda: popup_select_candidate_tcl(var_pwr_tcl_drc, "Select power.tcl"), font=("Helvetica", 8), width=2)
+btn_select_pwr_tcl_drc = tk.Button(r9, text="List", command=lambda: popup_select_candidate_tcl(var_pwr_tcl_drc, "Select power.tcl"), font=("Helvetica", 8), width=2)
 btn_select_pwr_tcl_drc.pack(side='right', padx=2)
 ToolTip(btn_select_pwr_tcl_drc, "從專案與 RD 目錄中選擇 power.tcl；若未找到可再瀏覽其他 .tcl 檔案")
 btn_view_pwr_tcl_drc = tk.Button(r9, text="View", command=lambda: view_file_content(var_pwr_tcl_drc.get(), "View power.tcl"))
@@ -7413,7 +7579,7 @@ r5.pack(fill='x', pady=1)
 lbl_lpri_title = tk.Label(r5, text="LAYOUT PRIMARY:", width=18, anchor='w')
 lbl_lpri_title.pack(side='left')
 ToolTip(lbl_lpri_title, "實體佈局 GDS 之頂層單元名稱")
-btn_sync_pri = tk.Button(r5, text="^", command=toggle_sync_pri, width=2)
+btn_sync_pri = tk.Button(r5, text="Sync", command=toggle_sync_pri)
 btn_sync_pri.pack(side='right', padx=2)
 ToolTip(btn_sync_pri, "同步網表與佈局的頂層單元名稱")
 tk.Entry(r5, textvariable=var_layout_pri).pack(side='left', fill='x', expand=True)
@@ -7428,7 +7594,7 @@ tk.Button(r6, text="...", command=brw_src_path).pack(side='right')
 btn_view_src = tk.Button(r6, text="View", command=lambda: view_file_content(var_src_path.get(), "View Source"))
 btn_view_src.pack(side='right', padx=2)
 ToolTip(btn_view_src, "預覽網表內容")
-btn_fetch_src = tk.Button(r6, text="^", command=auto_fetch_newest_sp, width=2)
+btn_fetch_src = tk.Button(r6, text="Auto", command=auto_fetch_newest_sp)
 btn_fetch_src.pack(side='right', padx=2)
 ToolTip(btn_fetch_src, "自動選取最新的網表檔案")
 entry_src_path = tk.Entry(r6, textvariable=var_src_path)
@@ -7445,7 +7611,7 @@ lbl_src_pri_status.pack(side='right', padx=2)
 btn_get_cell = tk.Button(r7, text="Get Cell", command=open_cell_picker)
 btn_get_cell.pack(side='right')
 ToolTip(btn_get_cell, "從網表分析並選擇電路單元")
-btn_fill_top = tk.Button(r7, text="^", command=lambda: fill_top_cell(force=True), width=2)
+btn_fill_top = tk.Button(r7, text="Auto", command=lambda: fill_top_cell(force=True))
 btn_fill_top.pack(side='right', padx=2)
 ToolTip(btn_fill_top, "自動分析並填入最上層單元名稱")
 tk.Entry(r7, textvariable=var_src_pri).pack(side='left', fill='x', expand=True)
@@ -7496,6 +7662,9 @@ btn_t_dr.pack(side='right', padx=(0, 2))
 ToolTip(btn_t_dr, "開啟終端機並前往設計規則路徑")
 btn_brw_dr = tk.Button(r_laker_dr, text="...", command=lambda: brw_dir(var_laker_dr))
 btn_brw_dr.pack(side='right', padx=(0, 2))
+btn_list_dr = tk.Button(r_laker_dr, text="List", command=lambda: pick_laker_candidate("dr", var_laker_dr, "Select DR folder"))
+btn_list_dr.pack(side='right', padx=(0, 2))
+ToolTip(btn_list_dr, u"列出符合 F/P/T/C/M 條件的 DR 資料夾 (依符合度排序)")
 btn_pdf_dr = tk.Button(r_laker_dr, text="pdf", command=lambda: open_pdf_picker(var_laker_dr), bg="#D35400", fg="#FFFFFF", font=("Helvetica", 8, "bold"), padx=3, pady=0)
 btn_pdf_dr.pack(side='right', padx=(0, 2))
 ToolTip(btn_pdf_dr, "選擇並開啟設計規則目錄下的 PDF 文件")
@@ -7520,9 +7689,9 @@ btn_t_tf.pack(side='right', padx=(0, 2))
 ToolTip(btn_t_tf, "開啟終端機並前往技術檔案路徑")
 btn_brw_tf = tk.Button(r_laker_tf, text="...", command=lambda: brw_file(var_laker_tf))
 btn_brw_tf.pack(side='right', padx=(0, 2))
-btn_newest_tf = tk.Button(r_laker_tf, text="^", command=select_newest_tf_action, width=2)
+btn_newest_tf = tk.Button(r_laker_tf, text="List", command=lambda: pick_laker_candidate("tf", var_laker_tf, "Select TF file"))
 btn_newest_tf.pack(side='right', padx=(0, 2))
-ToolTip(btn_newest_tf, "選擇最新的技術檔案")
+ToolTip(btn_newest_tf, u"列出符合 F/P/T/C/M 條件的 TF 檔 (依符合度排序)")
 btn_cp_tf = tk.Button(r_laker_tf, text="cp", command=lambda: execute_laker_action(var_laker_tf, "cp", "tf"), bg="#E67E22", fg="#FFFFFF", font=("Helvetica", 8, "bold"), padx=3, pady=0)
 btn_cp_tf.pack(side='right', padx=(0, 2))
 ToolTip(btn_cp_tf, "強制複製檔案或捷徑至技術檔案資料夾")
@@ -7569,6 +7738,9 @@ btn_icfb_pdk.pack(side='right', padx=(0, 2))
 ToolTip(btn_icfb_pdk, "在個人專案的 PDK 資料夾執行 icfb &；執行前可修改指令或只開 Terminal")
 btn_brw_pdk = tk.Button(r_laker_pdk, text="...", command=lambda: brw_file(var_laker_pdk))
 btn_brw_pdk.pack(side='right', padx=(0, 2))
+btn_list_pdk = tk.Button(r_laker_pdk, text="List", command=lambda: pick_laker_candidate("pdk", var_laker_pdk, "Select PDK"))
+btn_list_pdk.pack(side='right', padx=(0, 2))
+ToolTip(btn_list_pdk, u"列出符合 F/P/T/C/M 條件的 PDK (依符合度排序)")
 btn_cp_pdk = tk.Button(r_laker_pdk, text="cp", command=lambda: execute_laker_action(var_laker_pdk, "cp", "pdk"), bg="#E67E22", fg="#FFFFFF", font=("Helvetica", 8, "bold"), padx=3, pady=0)
 btn_cp_pdk.pack(side='right', padx=(0, 2))
 ToolTip(btn_cp_pdk, "強制複製檔案或捷徑至 PDK 資料夾")
@@ -7864,6 +8036,7 @@ trigger_block_health_refresh()
 # ---------------------------------------------------------------------------
 for _btn, _ic in ((btn_nav_auto, "gear"), (btn_nav_text, "text"), (btn_nav_laker, "chip"), (btn_nav_verify, "shield")):
     decorate_button(_btn, _ic, False)
+btn_clear.config(text="Clear")
 decorate_button(btn_help, None, False)
 try:
     btn_help.config(text="", bitmap="question", width=20)
@@ -7871,7 +8044,7 @@ except Exception:
     pass
 decorate_button(btn_bh_refresh, "refresh", False)
 decorate_button(btn_vm_refresh, "refresh", True)
-decorate_button(btn_clear, "eraser", True)
+
 
 def restore_session_state():
     """Restore project/block/folders and still-valid file paths from the last run."""

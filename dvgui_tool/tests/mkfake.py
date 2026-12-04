@@ -89,3 +89,27 @@ for f in ("NEXCHIP", "POWERCHIP", "HLMC", "UMC"):
         w(os.path.join(cmd, f, "P018", "BCD", "TT", fn), "x")
     w(os.path.join(cmd, "ALL", "FOCAL_CHECK", f, "FC_P018", "focal.dvgui"), "x")
 print(blk)
+# ---- Laker reference trees (DR / TF / PDK / UDD) with decoys ----
+eda = os.path.join(root, "eda")
+def mk(path, files=()):
+    if not os.path.isdir(path): os.makedirs(path)
+    for f in files: w(os.path.join(path, f), "x", age=files.index(f) * 100)
+for f in ("NEXCHIP", "POWERCHIP"):
+    for fn in ("drc_1p5m.dvgui", "drc_1p6m.dvgui"):
+        w(os.path.join(cmd, f, "P018", "BCD", "TT", fn), "x")
+drr = os.path.join(eda, "lib4", "NEW_PROCESS_EVAL", "NEXCHIP")
+mk(os.path.join(drr, "P018_BCD_FF", "DR"))
+mk(os.path.join(drr, "p018-bcd-tt", "DR"))          # right one, odd naming
+mk(os.path.join(drr, "P013_BCD_TT", "DR"))
+mk(os.path.join(drr, "P018_BCD_TT_OLD"))              # no DR inside
+tfr = os.path.join(cmd, "TF", "LAKER_V3", "NEXCHIP")
+mk(os.path.join(tfr, "P018_TT_V2"), ["nx018_1p6m.tf", "nx018_1p5m.tf"])   # 1p6m is newest
+mk(os.path.join(tfr, "P018_FF"), ["nx018_ff_1p5m.tf"])
+mk(os.path.join(tfr, "P013_TT"), ["nx013_1p5m.tf"])
+clib = os.path.join(eda, "CommandFile", "..")
+mk(os.path.join(eda, "NEXCHIP", "P018", "BCD", "FF", "PDK"), ["cds.lib"])
+mk(os.path.join(eda, "NEXCHIP", "P018", "BCD_TT", "PDK", "lib"), ["cds.lib"])
+mk(os.path.join(eda, "NEXCHIP", "P013", "BCD", "TT", "PDK"), ["cds.lib"])
+mk(os.path.join(eda, "UDD", "nexchip0018_tt"))
+mk(os.path.join(eda, "UDD", "nexchip0018_ff"))
+mk(os.path.join(eda, "UDD", "umc0018_tt"))

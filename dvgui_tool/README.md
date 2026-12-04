@@ -16,4 +16,5 @@ python3 tests/py26check.py dvgui_tool.py                       # Python 2.6 語�
 |---|---|
 | `DVGUI_HOME_ROOT` | 取代 `/home` 作為專案根目錄 |
 | `DVGUI_CMD_DIR` | 取代 `/eda/clib/CommandFile` |
+| `DVGUI_DR_ROOT` | 取代 `/eda/lib4/NEW_PROCESS_EVAL` (Laker DR 搜尋根目錄) |
 | `DVGUI_NO_RESTORE` | 設為 1 時啟動不還原上次工作階段 |
