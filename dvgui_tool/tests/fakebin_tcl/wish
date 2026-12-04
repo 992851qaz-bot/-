@@ -1,0 +1,8 @@
+#!/usr/bin/env python3
+# fake "wish": runs a Tcl/Tk script with Python's Tk (test only)
+import sys, tkinter
+r = tkinter.Tk()
+r.tk.eval("set argv0 {%s}" % sys.argv[1])
+r.tk.eval("source {%s}" % sys.argv[1])
+r.after(15000, r.destroy)
+r.mainloop()

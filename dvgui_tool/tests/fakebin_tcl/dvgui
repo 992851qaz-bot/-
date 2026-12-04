@@ -1,0 +1,12 @@
+#!/bin/sh
+# the next line restarts using wish \
+exec wish "$0" "$@"
+wm title . "Focaltech' physical design verification GUI v1.0"
+labelframe .act -text Actions
+pack .act
+button .act.save -text Save
+button .act.load -text Load -command {
+    set f [tk_getOpenFile -initialdir [pwd]]
+    set fh [open loaded.txt w]; puts -nonewline $fh $f; close $fh
+}
+pack .act.save .act.load -side left
