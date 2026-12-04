@@ -7277,7 +7277,9 @@ sub _log {
     my $m = shift;
     my $cwd = eval { require Cwd; Cwd::getcwd() } || '?';
     if (open(my $o, '>>', "$DIR/autoload.log")) {
-        print $o scalar(localtime()) . " pid=$$ cwd=$cwd : $m\n";
+        my $t = eval { require Time::HiRes; Time::HiRes::time() } || time();
+        my $ms = sprintf("%%03d", int(($t - int($t)) * 1000));
+        print $o scalar(localtime(int($t))) . " pid=$$ cwd=$cwd : [" . ($ms) . "ms] $m\n";
         close $o;
     }
 }
@@ -7349,6 +7351,8 @@ sub _autoload {
     no warnings;
     local *Tk::Widget::getOpenFile = $ret;
     local *Tk::getOpenFile = $ret;
+    local *Tk::tk_getOpenFile = $ret;
+    local *Tk::FBox::Show = $ret if defined &Tk::FBox::Show;
     local *Tk::FileSelect::Show = $ret if defined &Tk::FileSelect::Show;
     local *Tk::FileDialog::Show = $ret if defined &Tk::FileDialog::Show;
     if (eval { $b->invoke; 1 }) {
@@ -7592,8 +7596,14 @@ def _xq_step(st):
         if st["step"] == "perlwait":
             if "hook_loaded" not in st:
                 st["hook_loaded"] = bool(_perl_log_lines(st["dir"], st["t0"]))
-            if st["hook_loaded"] and now - st["t3"] < 4:
+            if not st["hook_loaded"] and now - st["t3"] < 0.5:
+                st.pop("hook_loaded")  # the log line may still be on its way
                 return w.after(150, lambda: _xq_step(st))
+            if st["hook_loaded"]:
+                if now - st["t3"] < 60:
+                    return w.after(150, lambda: _xq_step(st))
+                _perl_log_report(st["dir"], st["t0"])
+                return _xq_done(st, "Perl hook did not finish Load in 60 s - press Load yourself")
             _perl_log_report(st["dir"], st["t0"])
             st["step"], st["t1"] = "button", now
             return w.after(10, lambda: _xq_step(st))
