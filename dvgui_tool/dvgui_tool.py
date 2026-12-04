@@ -1129,6 +1129,43 @@ def log(m):
 
 _main_task_queue = _queue_mod.Queue()
 
+_ctx_local = threading.local()
+_SNAPSHOT_VARS = ("project_var", "block_var", "de_var", "rd_name_var", "dir_mode_var",
+                  "var_src_path", "var_layout_path", "var_pwr_tcl", "var_pwr_tcl_drc",
+                  "vm_time_correction_var", "show_vm_md5_var", "mode_var")
+
+def ui_val(name):
+    """Value of a Tk variable by global name. Worker threads read the snapshot
+    taken on the UI thread (Tk must never be touched from a worker)."""
+    snap = getattr(_ctx_local, 'snap', None)
+    if snap is None and not _is_main_thread():
+        snap = _ui_snapshot_global  # refreshed by the UI thread every 80 ms
+    if snap is not None:
+        return snap.get(name, "")
+    var = globals().get(name)
+    try:
+        return safe_unicode(var.get()) if var is not None else ""
+    except Exception:
+        return ""
+
+_ui_snapshot_global = {}
+
+def capture_ui_snapshot():
+    return dict([(n, ui_val(n)) for n in _SNAPSHOT_VARS])
+
+def run_in_background(snapshot, work, done=None):
+    """Run work() in a thread with snapshot as its UI view; done(result) on UI thread."""
+    def runner():
+        _ctx_local.snap = snapshot
+        try:
+            res = work()
+        except Exception as e:
+            log("> Background task error: " + safe_unicode(e))
+            res = None
+        if done is not None:
+            run_on_main(done, res)
+    start_daemon_thread(runner)
+
 def run_on_main(func, *args):
     """Schedule func(*args) on the Tk main thread (safe from any thread)."""
     if _is_main_thread():
@@ -1140,6 +1177,11 @@ def run_on_main(func, *args):
         _main_task_queue.put((func, args))
 
 def _drain_queues():
+    global _ui_snapshot_global
+    try:
+        _ui_snapshot_global = capture_ui_snapshot()
+    except Exception:
+        pass
     try:
         for _i in range(200):
             _append_log_text(_log_queue.get_nowait())
@@ -1492,7 +1534,10 @@ def read_cdl_lines_flattened(resolved_path):
     if hit and hit[0] == sig:
         return hit[1]
     flattened = []
+    n_line = 0
     for line in read_text(resolved_path, use_cache=False).splitlines():
+        n_line += 1
+        _yield_gil(n_line)
         line_s = line.strip()
         if line_s.startswith('+'):
             if flattened:
@@ -1524,7 +1569,10 @@ def _netlist_index(resolved):
     subckts = []
     seen = set()
     instantiated = set()
+    n_line = 0
     for raw in read_cdl_lines_flattened(resolved):
+        n_line += 1
+        _yield_gil(n_line)
         ls = _strip_inline_comment(raw)
         if not ls or ls.startswith('*'):
             continue
@@ -1546,6 +1594,41 @@ def _netlist_index(resolved):
 def parse_cdl_subckts(file_path):
     subckts, _inst = _netlist_index(resolve_path(file_path))
     return sorted(subckts, key=lambda s: s.lower())
+
+def _yield_gil(counter, every=20000):
+    """Let the UI thread run during long loops in worker threads."""
+    if counter % every == 0 and not _is_main_thread():
+        time.sleep(0.001)
+
+def quick_has_subckt(file_path, cell_name, chunk=4 * 1024 * 1024):
+    """Fast streaming check for '.SUBCKT <cell>' without parsing the netlist."""
+    if not cell_name or not file_path or not os.path.isfile(file_path):
+        return False
+    try:
+        cell_b = cell_name.strip().encode('utf-8')
+    except Exception:
+        return False
+    pat = re.compile(br'(?im)^[ \t]*\.subckt[ \t]+' + re.escape(cell_b) + br'(?=[\s(]|$)')
+    tail = b''
+    f = None
+    try:
+        f = open(file_path, 'rb')
+        while True:
+            data = f.read(chunk)
+            if not data:
+                return False
+            buf = tail + data
+            if pat.search(buf):
+                return True
+            nl = buf.rfind(b'\n')
+            tail = buf[nl + 1:] if nl >= 0 else buf[-4096:]
+            if not _is_main_thread():
+                time.sleep(0.001)
+    except Exception:
+        return False
+    finally:
+        if f:
+            f.close()
 
 def cdl_has_subckt(file_path, cell_name):
     if not cell_name:
@@ -1933,7 +2016,7 @@ def rank_netlists(paths, block, verify_subckt=True, verify_top=8, max_verify_byt
                     continue
             except Exception:
                 continue
-            if cdl_has_subckt(p, block):
+            if quick_has_subckt(p, block):
                 item[0] += 300
             else:
                 item[0] -= 40
@@ -1952,7 +2035,7 @@ def find_newest_sp_file(base_path, block=None):
     if not os.path.isdir(base_dir):
         return ""
     if block is None:
-        block = block_var.get().strip() if 'block_var' in globals() else ""
+        block = ui_val("block_var").strip()
     roots = [base_dir]
     depth = 1 if _shared_root(base_dir) else 3
     files = collect_files([base_dir], _is_netlist_name, max_depth=depth)
@@ -2035,17 +2118,17 @@ def get_extended_search_dirs(base_path=None):
             p2 = os.path.dirname(p1)
             if p2 and os.path.isdir(p2) and p2 != p1 and p2.rstrip('/') != home_norm and p2 != '/' and not _shared_root(p2):
                 add_dir(p2, max_sub_depth=1)
-    p = project_var.get().strip() if 'project_var' in globals() else ""
-    b = block_var.get().strip() if 'block_var' in globals() else ""
+    p = ui_val("project_var").strip()
+    b = ui_val("block_var").strip()
     if p:
-        rd = rd_name_var.get().strip() if 'rd_name_var' in globals() else ""
+        rd = ui_val("rd_name_var").strip()
         if rd and rd.upper() != "ALL":
             add_dir(home_path(p, "FROM_DESIGN", rd), max_sub_depth=2)
         else:
             add_dir(home_path(p, "FROM_DESIGN"), max_sub_depth=2)
         if b:
             add_dir(home_path(p, "HARD_MACROS", b), max_sub_depth=1)
-    de = resolve_path(de_var.get()) if 'de_var' in globals() else ""
+    de = resolve_path(ui_val("de_var"))
     if de and os.path.isdir(de):
         add_dir(de, max_sub_depth=1)
     return search_dirs
@@ -2075,7 +2158,7 @@ def _tcl_kind_match(fname, kind, blk_l):
 def find_tcl_near(ref_path, kind):
     """kind: 'trace' -> power_trace.tcl, 'power' -> power.tcl.
     Closer directories win; within a directory the exact name wins."""
-    blk_l = block_var.get().strip().lower() if 'block_var' in globals() else ""
+    blk_l = ui_val("block_var").strip().lower()
     best = ("", -1)
     for order, s_dir in enumerate(get_extended_search_dirs(ref_path)):
         for f in list_dir_safe(s_dir):
@@ -3002,14 +3085,14 @@ def get_custom_gds_dir(d_str):
 # ---------------------------------------------------------------------------
 def get_gds_search_dirs():
     dirs = []
-    p = project_var.get().strip()
-    b = block_var.get().strip()
+    p = ui_val("project_var").strip()
+    b = ui_val("block_var").strip()
     if p:
         dirs.append(home_path(get_current_username(), p, "gds"))
         if b:
             dirs.append(home_path(get_current_username(), p, "gds", b))
             dirs.append(home_path(p, "HARD_MACROS", b, "gds"))
-    d_str = de_var.get().strip()
+    d_str = ui_val("de_var").strip()
     if d_str:
         dirs.append(get_custom_gds_dir(d_str))
         dirs.append(os.path.join(d_str, "gds"))
@@ -3021,7 +3104,7 @@ def get_gds_search_dirs():
     return out
 
 def find_gds_candidates():
-    blk_l = block_var.get().strip().lower()
+    blk_l = ui_val("block_var").strip().lower()
     found = []
     seen = set()
     for d in get_gds_search_dirs():
@@ -3051,8 +3134,14 @@ def find_gds_candidates():
     found.sort(key=lambda x: (-x[0], -x[1]))
     return [x[2] for x in found]
 
-def update_layout_gds_candidates(force=False):
+def compute_gds_candidates():
     gds_files = find_gds_candidates()
+    dirs = [d for d in get_gds_search_dirs() if os.path.isdir(d)]
+    fallback = dirs[0] if dirs else (get_gds_search_dirs() or [""])[0]
+    return gds_files, fallback
+
+def update_layout_gds_candidates(force=False, precomputed=None):
+    gds_files, fallback = precomputed if precomputed is not None else compute_gds_candidates()
     if gds_files:
         cur = resolve_path(var_layout_path.get())
         default_val = cur if (cur in gds_files and not force) else gds_files[0]
@@ -3061,8 +3150,6 @@ def update_layout_gds_candidates(force=False):
         toggle_gds_menu()
         auto_set(var_layout_path, default_val, "layout_path", force=force)
     else:
-        dirs = [d for d in get_gds_search_dirs() if os.path.isdir(d)]
-        fallback = dirs[0] if dirs else (get_gds_search_dirs() or [""])[0]
         use_gds_var.set(0)
         toggle_gds_menu()
         cur = resolve_path(var_layout_path.get())
@@ -3108,58 +3195,78 @@ def on_update_undo_click():
         btn_update_undo.config(text="Undo", fg="#C0392B")
     recolor_button_icon(btn_update_undo)
 
-def auto_update_paths_from_proj(force=False):
-    """Fill GDS / CDL / TCL for the current Project+Block. Without force,
-    only empty, invalid or previously auto-filled fields are touched."""
-    p = project_var.get().strip()
-    if not p:
-        return
-    update_layout_gds_candidates(force=force)
-    b = block_var.get().strip()
-    rd = rd_name_var.get().strip()
-    if rd and rd.upper() != "ALL" and os.path.isdir(home_path(p, "FROM_DESIGN", rd)):
-        target_from_design = home_path(p, "FROM_DESIGN", rd)
-    else:
-        target_from_design = home_path(p, "FROM_DESIGN")
-    if not os.path.isdir(target_from_design):
-        return
-    curr_sp = resolve_path(var_src_path.get())
-    if b and (force or not curr_sp or not os.path.isfile(curr_sp) or _auto_values.get("src_path") == var_src_path.get().strip()):
-        depth = 4 if target_from_design.endswith("FROM_DESIGN") else 5
-        cands = collect_files([target_from_design], _is_netlist_name, max_depth=depth, limit=4000)
-        # Do not open many big netlists on the UI thread here; Smart does deep checks.
-        ranked = rank_netlists(cands, b, verify_subckt=bool(b), verify_top=3)
+def _compute_smart_scan(force, cur_src_auto):
+    """Worker thread: all directory walking / CDL reading. Returns a plan."""
+    plan = {"gds": compute_gds_candidates(), "cdl": "", "cdl_log": "", "pt": "", "pd": "", "top": ""}
+    p = ui_val("project_var").strip()
+    b = ui_val("block_var").strip()
+    d_str = ui_val("de_var").strip()
+    curr_sp = resolve_path(ui_val("var_src_path"))
+    sp_missing = not curr_sp or not os.path.isfile(curr_sp)
+    if p:
+        rd = ui_val("rd_name_var").strip()
+        if rd and rd.upper() != "ALL" and os.path.isdir(home_path(p, "FROM_DESIGN", rd)):
+            fd_dir = home_path(p, "FROM_DESIGN", rd)
+        else:
+            fd_dir = home_path(p, "FROM_DESIGN")
+        if not os.path.isdir(fd_dir):
+            return plan
         # Without a block name any pick is a guess (it used to grab other blocks' CDL).
-        if b and ranked and ranked[0][0] > 150:
-            if auto_set(var_src_path, ranked[0][2], "src_path", force=force):
-                log("> Auto CDL for %s: %s" % (b or p, ranked[0][2]))
-                fill_top_cell(force=False)
-    sp_now = resolve_path(var_src_path.get())
-    ref = sp_now if (sp_now and os.path.isfile(sp_now)) else target_from_design
-    auto_find_tcl_from_cdl(ref, force=force)
+        if b and (force or sp_missing or cur_src_auto):
+            depth = 4 if fd_dir.endswith("FROM_DESIGN") else 5
+            cands = collect_files([fd_dir], _is_netlist_name, max_depth=depth, limit=4000)
+            ranked = rank_netlists(cands, b, verify_subckt=True, verify_top=3)
+            if ranked and ranked[0][0] > 150:
+                plan["cdl"] = ranked[0][2]
+                plan["cdl_log"] = "> Auto CDL for %s: %s" % (b, ranked[0][2])
+        ref = plan["cdl"] or (curr_sp if not sp_missing else "") or fd_dir
+    else:
+        fd_dir = os.path.join(get_2_levels_up(d_str), "FROM_DESIGN") if d_str else ""
+        if not fd_dir or not os.path.isdir(fd_dir):
+            return plan
+        if force or sp_missing:
+            plan["cdl"] = find_newest_sp_file(fd_dir) or ""
+        ref = plan["cdl"] or (curr_sp if not sp_missing else "") or fd_dir
+    plan["pt"] = find_tcl_near(ref, "trace") or ""
+    plan["pd"] = find_tcl_near(ref, "power") or ""
+    if plan["cdl"]:
+        # Warm the parse cache so fill_top_cell on the UI thread is instant.
+        plan["top"] = get_top_subckt(plan["cdl"], prefer_name=b) or ""
+    return plan
+
+def _apply_smart_scan(plan, force):
+    if not plan:
+        return
+    update_layout_gds_candidates(force=force, precomputed=plan["gds"])
+    if plan["cdl"] and auto_set(var_src_path, plan["cdl"], "src_path", force=force):
+        if plan["cdl_log"]:
+            log(plan["cdl_log"])
+        fill_top_cell(force=False)
+    for var, key, val, name in ((var_pwr_tcl, "pwr_tcl", plan["pt"], "power_trace.tcl"),
+                                (var_pwr_tcl_drc, "pwr_tcl_drc", plan["pd"], "power.tcl")):
+        cur = resolve_path(var.get())
+        if val and (force or not cur or not os.path.isfile(cur)) and auto_set(var, val, key, force=force):
+            log("> Auto found %s: %s" % (name, val))
+    check_embed_statuses()
+
+_smart_scan_token = [0]
 
 def smart_scan_from_dir(force=False):
-    d_str = de_var.get().strip()
-    if not d_str:
+    """Auto-fill GDS/CDL/TCL in the background; only the newest request applies."""
+    if not de_var.get().strip() and not project_var.get().strip():
         return
     if skip_overwrite_var.get() == 1 and not force:
         return
-    if project_var.get().strip():
-        auto_update_paths_from_proj(force=force)
-        return
-    from_design_dir = os.path.join(get_2_levels_up(d_str), "FROM_DESIGN")
-    if os.path.isdir(from_design_dir):
-        curr_sp = resolve_path(var_src_path.get())
-        if force or not curr_sp or not os.path.isfile(curr_sp):
-            best_file = find_newest_sp_file(from_design_dir)
-            if best_file:
-                auto_set(var_src_path, best_file, "src_path", force=force)
-        for var, fname, key in ((var_pwr_tcl, "power_trace.tcl", "pwr_tcl"), (var_pwr_tcl_drc, "power.tcl", "pwr_tcl_drc")):
-            cur = resolve_path(var.get())
-            cand = os.path.join(from_design_dir, fname)
-            if (force or not cur or not os.path.isfile(cur)) and os.path.isfile(cand):
-                auto_set(var, cand, key, force=force)
-    update_layout_gds_candidates(force=force)
+    _smart_scan_token[0] += 1
+    tok = _smart_scan_token[0]
+    cur_src_auto = _auto_values.get("src_path") == var_src_path.get().strip()
+    def done(plan):
+        if tok == _smart_scan_token[0]:
+            _apply_smart_scan(plan, force)
+    run_in_background(capture_ui_snapshot(), lambda: _compute_smart_scan(force, cur_src_auto), done)
+
+def auto_update_paths_from_proj(force=False):
+    smart_scan_from_dir(force=force)
 
 def brw_layout_path():
     curr = resolve_path(var_layout_path.get())
@@ -4104,7 +4211,7 @@ def parse_time_correction(value=None):
         return int(round(globals().get("_auto_time_correction_seconds", 0)))
     if value is None:
         try:
-            value = vm_time_correction_var.get()
+            value = ui_val("vm_time_correction_var") or "+00:00:00"
         except Exception:
             value = "+00:00:00"
     match = re.match(r'^([+-]?)(\d+):(\d{1,2}):(\d{1,2})$', safe_unicode(value or "").strip())
@@ -5292,10 +5399,10 @@ def scan_single_block_health(target_dir, blk_name="", proj_name="", layout_path_
     return results
 
 def get_current_active_block_context():
-    is_rule = (dir_mode_var.get() == "rule") if 'dir_mode_var' in globals() else True
-    p = project_var.get().strip() if 'project_var' in globals() else ""
-    b = block_var.get().strip() if 'block_var' in globals() else ""
-    d = de_var.get().strip() if 'de_var' in globals() else ""
+    is_rule = (ui_val("dir_mode_var") or "rule") == "rule"
+    p = ui_val("project_var").strip()
+    b = ui_val("block_var").strip()
+    d = ui_val("de_var").strip()
     if is_rule and p and b:
         target = home_path(p, "HARD_MACROS", b)
         if os.path.isdir(target):
@@ -5490,27 +5597,44 @@ def _cheap_block_snapshot(target_dir):
         snap.append((sub, newest))
     return tuple(snap)
 
+_health_tick_busy = [False]
+
 def _health_monitor_tick():
-    global _health_monitor_timer_id, _last_health_snapshot
+    """Every 3 s: stat-only change check in a worker thread; full scan only on change."""
+    global _health_monitor_timer_id
     _health_monitor_timer_id = None
     if not _health_monitor_active:
         return
-    target_dir, blk_name, proj_name = get_current_active_block_context()
-    if not target_dir or not os.path.isdir(target_dir):
-        stop_block_health_monitor()
+    def reschedule():
+        global _health_monitor_timer_id
+        if _health_monitor_active and _health_monitor_timer_id is None:
+            try:
+                _health_monitor_timer_id = w.after(3000, _health_monitor_tick)
+            except Exception:
+                _health_monitor_timer_id = None
+    if _health_tick_busy[0]:
+        reschedule()
         return
-    current = (target_dir, _cheap_block_snapshot(target_dir))
-    update_auto_time_correction_from_cfg()
-    now = time.time()
-    running_refresh_due = _last_health_has_running[0] and (now - _last_health_full_scan[0] > 15)
-    if current != _last_health_snapshot or running_refresh_due:
-        _last_health_snapshot = current
-        trigger_block_health_refresh()
-    if _health_monitor_active:
-        try:
-            _health_monitor_timer_id = w.after(3000, _health_monitor_tick)
-        except Exception:
-            _health_monitor_timer_id = None
+    _health_tick_busy[0] = True
+    def work():
+        target_dir, blk_name, proj_name = get_current_active_block_context()
+        if not target_dir or not os.path.isdir(target_dir):
+            return None
+        return ((target_dir, _cheap_block_snapshot(target_dir)), _compute_auto_time_inputs())
+    def done(res):
+        global _last_health_snapshot
+        _health_tick_busy[0] = False
+        if res is None:
+            stop_block_health_monitor()
+            return
+        current, time_inputs = res
+        update_auto_time_correction_from_cfg(precomputed=time_inputs)
+        running_refresh_due = _last_health_has_running[0] and (time.time() - _last_health_full_scan[0] > 15)
+        if current != _last_health_snapshot or running_refresh_due:
+            _last_health_snapshot = current
+            trigger_block_health_refresh()
+        reschedule()
+    run_in_background(capture_ui_snapshot(), work, done)
 
 def open_block_verify_detail(blk=None):
     if blk and isinstance(blk, dict) and blk.get("block"):
@@ -5547,9 +5671,8 @@ def refresh_verify_mgmt_ui(event=None, force=False):
     if not p_val or not b_val:
         render_verify_mgmt_cards()
         return
-    if force:
-        cache_drop_block((p_val, b_val))
-    if cache_get_block((p_val, b_val)) is not None:
+    have_cache = cache_get_block((p_val, b_val)) is not None
+    if have_cache and not force:
         render_verify_mgmt_cards()
         return
     if _verify_scan_busy[0]:
@@ -5557,11 +5680,11 @@ def refresh_verify_mgmt_ui(event=None, force=False):
         return
     _verify_scan_busy[0] = True
     try:
-        btn_vm_refresh.config(text="Scanning...", state="disabled")
-        recolor_button_icon(btn_vm_refresh)
+        btn_vm_refresh.config(state="disabled")
     except Exception:
         pass
-    render_verify_mgmt_cards()
+    if not have_cache:
+        render_verify_mgmt_cards()  # first time only: "Scanning..." placeholder
     def worker():
         try:
             data = scan_single_block_detail_data(p_val, b_val)
@@ -5572,8 +5695,7 @@ def refresh_verify_mgmt_ui(event=None, force=False):
     def done():
         _verify_scan_busy[0] = False
         try:
-            btn_vm_refresh.config(text="O", state="normal")
-            recolor_button_icon(btn_vm_refresh)
+            btn_vm_refresh.config(state="normal")
         except Exception:
             pass
         if _verify_scan_pending[0]:
@@ -5592,17 +5714,57 @@ def select_vm_cfg_gds_baseline(path_value):
     render_verify_mgmt_cards(force_rebuild=True)
     return "break"
 
+def show_path_tail(entry):
+    """Scroll a path field so the file name (end) is visible, unless the user is editing it."""
+    def _do():
+        try:
+            if entry.winfo_exists() and entry.focus_get() is not entry and '/' in entry.get():
+                entry.xview_moveto(1.0)
+        except Exception:
+            pass
+    try:
+        entry.after_idle(_do)
+    except Exception:
+        pass
+
+def _make_tail_callback(entry):
+    def cb(*args):
+        show_path_tail(entry)
+    return cb
+
+def install_path_tail_view(root_widget):
+    """Every Entry showing a path keeps its file name visible after (auto) changes."""
+    stack = [root_widget]
+    while stack:
+        wdg = stack.pop()
+        try:
+            stack.extend(wdg.winfo_children())
+            if wdg.winfo_class() != 'Entry' or getattr(wdg, '_tail_installed', False):
+                continue
+            wdg._tail_installed = True
+            var_name = str(wdg.cget('textvariable') or '')
+            if var_name:
+                cb = wdg.register(_make_tail_callback(wdg))
+                wdg.tk.call('trace', 'variable', var_name, 'w', cb)
+            wdg.bind("<FocusOut>", lambda ev: show_path_tail(ev.widget), add="+")
+            wdg.bind("<Configure>", lambda ev: show_path_tail(ev.widget), add="+")
+            show_path_tail(wdg)
+        except Exception:
+            pass
+
 def _readonly_entry(parent, value, font=("Courier", 8), bg="#F7F9F9", fg="#17202A"):
     """Selectable, copyable, read-only single-line text field."""
     value_var = tk.StringVar(value=safe_unicode(value or "-"))
     entry = tk.Entry(parent, textvariable=value_var, font=font, readonlybackground=bg, fg=fg, relief='flat')
     entry.config(state='readonly')
     entry._readonly_value_var = value_var
+    show_path_tail(entry)
     return entry
 
 def _set_readonly_entry(entry, value):
     try:
         entry._readonly_value_var.set(safe_unicode(value))
+        show_path_tail(entry)
     except Exception:
         pass
 
@@ -5728,7 +5890,7 @@ def _build_verify_mgmt_cards():
         tk.Label(f_wait, text="Scanning %s / %s ..." % (p_curr, b_curr), font=("Helvetica", 11, "bold"), fg="#2980B9", bitmap="hourglass", compound='left').pack(pady=10)
         return
     update_verify_readme_button_state(b)
-    lbl_vm_cell_title.config(text="Cell: " + b_curr + " (" + p_curr + ")")
+    lbl_vm_cell_title.config(text=b_curr + " (" + p_curr + ")")
     folder_list = b.get("folder_statuses", [])
     c_clean = c_fail = c_run = c_err = 0
     for fs in folder_list:
@@ -5742,7 +5904,7 @@ def _build_verify_mgmt_cards():
             c_fail += 1
         elif v.get("status") in ("PASS", "WAIVED"):
             c_clean += 1
-    lbl_vm_summary_pills.config(text="%d Clean | %d Violations | %d Running | %d Error" % (c_clean, c_fail, c_run, c_err))
+    lbl_vm_summary_pills.config(text="PASS %d | DIFF %d | RUN %d | ERR %d" % (c_clean, c_fail, c_run, c_err))
     if c_err > 0:
         lbl_vm_overall_badge.config(text="ERROR", bg="#C0392B", fg="#FFFFFF", image=get_icon("cross", "#FFFFFF") or "", compound='left')
     elif c_fail > 0:
@@ -6122,22 +6284,24 @@ def measure_server_clock_offset(probe_dir):
             pass
         return None
 
-def update_auto_time_correction_from_cfg(force=False):
+def _compute_auto_time_inputs():
+    target_dir, blk_name, proj_name = get_current_active_block_context()
+    cfg_path, cfg_mtime = find_latest_block_run_cfg()
+    return target_dir, blk_name, proj_name, cfg_path, cfg_mtime
+
+def update_auto_time_correction_from_cfg(force=False, precomputed=None):
+    if precomputed is None:
+        run_in_background(capture_ui_snapshot(), _compute_auto_time_inputs,
+                          lambda res: res and update_auto_time_correction_from_cfg(force, res))
+        return False
     global _auto_time_block_key, _auto_time_cfg_path, _auto_time_cfg_mtime
     global _auto_time_correction_seconds, _auto_time_correction_text, _auto_time_initialized
-    target_dir, blk_name, proj_name = get_current_active_block_context()
+    target_dir, blk_name, proj_name, cfg_path, cfg_mtime = precomputed
     block_key = safe_unicode(proj_name) + "/" + safe_unicode(blk_name)
-    cfg_path, cfg_mtime = find_latest_block_run_cfg()
     if block_key != _auto_time_block_key:
         _auto_time_block_key = block_key
         _auto_time_cfg_path = cfg_path or ""
         _auto_time_cfg_mtime = cfg_mtime if cfg_mtime >= 0 else 0
-        if not _auto_time_initialized:
-            offset = measure_server_clock_offset(target_dir)
-            if offset is not None:
-                _auto_time_correction_seconds = offset
-                _auto_time_correction_text = format_time_correction(offset)
-                _auto_time_initialized = True
         update_auto_time_label()
         return False
     if not cfg_path or cfg_mtime < 0:
@@ -6883,7 +7047,7 @@ def show_help_dialog():
 
 w = tk.Tk()
 w.title("GUI OPEN TOOL")
-w.geometry("920x880")
+w.geometry("1000x880")
 w.minsize(680, 520)
 dir_mode_var = tk.StringVar(value="rule")
 project_var = tk.StringVar()
@@ -7760,7 +7924,7 @@ def _on_toplevel_map(event):
         if getattr(top, "_iconized", False):
             return
         top._iconized = True
-        top.after(30, lambda: auto_iconize(top))
+        top.after(30, lambda: (auto_iconize(top), install_path_tail_view(top)))
     except Exception:
         pass
 
@@ -7780,6 +7944,7 @@ w.protocol("WM_DELETE_WINDOW", on_main_window_close)
 if not os.environ.get("DVGUI_NO_RESTORE"):
     restore_session_state()
 auto_iconize(w)
+install_path_tail_view(w)
 update_top_nav_tab_styles(mode_var.get())
 w.after(80, _drain_queues)
 w.after(400, lambda: (on_rule_change() if dir_mode_var.get() == "rule" else check_dir_status()))
