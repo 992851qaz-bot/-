@@ -6831,7 +6831,79 @@ def _dvgui_watch_begin():
         _dvgui_watch["running"] = True
         w.after(700, _dvgui_watch_tick)
 
+# ---- Tool settings (~/.dvgui_tool/settings.json) ----------------------------
+TOOL_SETTINGS_DEFAULT = {
+    "open_mode": "parallel",      # parallel | seq (open -> Load -> (Run) -> next)
+    "prefer_newer_cfg": False,    # use dvgui.cfg when it is newer than dvgui_run.cfg
+    "load_delay_ms": 200,         # wait after dvgui's main window before pressing Load
+    "trigger_ms": 1000,           # how often dvgui checks the play button
+    "dvgui_cmd": "dvgui",         # command that starts dvgui
+    "x_fallback": True,           # simulate mouse/keyboard when the Perl hook is not available
+    "auto_load": 1,
+    "auto_run": 0,
+}
+TOOL_SETTINGS = dict(TOOL_SETTINGS_DEFAULT)
+
+def _settings_file():
+    return os.path.join(os.path.expanduser("~"), ".dvgui_tool", "settings.json")
+
+def load_tool_settings():
+    try:
+        if json is not None and os.path.isfile(_settings_file()):
+            fh = open(_settings_file(), "r")
+            try:
+                data = json.load(fh)
+            finally:
+                fh.close()
+            for k, v in data.items():
+                if k in TOOL_SETTINGS_DEFAULT:
+                    TOOL_SETTINGS[k] = v
+    except Exception:
+        pass
+
+def save_tool_settings():
+    try:
+        d = os.path.dirname(_settings_file())
+        if not os.path.isdir(d):
+            os.makedirs(d)
+        fh = open(_settings_file(), "w")
+        try:
+            json.dump(TOOL_SETTINGS, fh, indent=1, sort_keys=True)
+        finally:
+            fh.close()
+        return True
+    except Exception as e:
+        log("> Save settings error: " + safe_unicode(e))
+        return False
+
+def setting(key):
+    return TOOL_SETTINGS.get(key, TOOL_SETTINGS_DEFAULT.get(key))
+
+def _setting_int(key, lo, hi):
+    try:
+        return max(lo, min(hi, int(setting(key))))
+    except Exception:
+        return TOOL_SETTINGS_DEFAULT[key]
+
+def dvgui_cmd():
+    import shlex
+    try:
+        parts = shlex.split(str(setting("dvgui_cmd") or "dvgui"))
+    except Exception:
+        parts = []
+    return parts or ["dvgui"]
+
+load_tool_settings()
+
 def _dvgui_pick_cfg(d):
+    if setting("prefer_newer_cfg"):
+        run_cfg, std_cfg = os.path.join(d, "dvgui_run.cfg"), os.path.join(d, "dvgui.cfg")
+        try:
+            if (os.path.isfile(run_cfg) and os.path.getsize(run_cfg) > 0 and os.path.isfile(std_cfg)
+                    and os.path.getsize(std_cfg) > 0 and os.path.getmtime(std_cfg) > os.path.getmtime(run_cfg)):
+                return std_cfg
+        except Exception:
+            pass
     for name in ("dvgui_run.cfg", "dvgui.cfg"):
         f = os.path.join(d, name)
         try:
@@ -6938,7 +7010,8 @@ def _which(name):
 
 def dvgui_script_info():
     """Find what 'dvgui' is. Returns (script_path, tcl_interpreter or '', description)."""
-    exe = _which("dvgui")
+    first = dvgui_cmd()[0]
+    exe = first if os.path.isabs(first) else _which(first)
     if not exe:
         return "", "", "dvgui not found in PATH"
     exe = os.path.realpath(exe)
@@ -7272,6 +7345,12 @@ my $LOAD = delete $ENV{DVGUI_TOOL_LOAD};
 $LOAD = 1 unless defined $LOAD;
 my $AUTORUN = delete $ENV{DVGUI_TOOL_AUTORUN} || 0;
 my $BATCH = delete $ENV{DVGUI_TOOL_BATCH} || '';
+my $CFG = delete $ENV{DVGUI_TOOL_CFG} || '';
+my $DELAY = delete $ENV{DVGUI_TOOL_LOAD_DELAY};
+$DELAY = 400 unless defined $DELAY && $DELAY =~ /^\d+$/;
+my $TRIG = delete $ENV{DVGUI_TOOL_TRIG_MS};
+$TRIG = 1000 unless defined $TRIG && $TRIG =~ /^\d+$/;
+$TRIG = 200 if $TRIG < 200;
 my $trig_seen = '';
 sub _log {
     my $m = shift;
@@ -7285,6 +7364,7 @@ sub _log {
 }
 _log("module loaded by $0");
 sub _cfg {
+    return $CFG if $CFG && -f $CFG && -s $CFG;
     require Cwd;
     my $d = Cwd::getcwd();
     foreach my $n ('dvgui_run.cfg', 'dvgui.cfg') {
@@ -7372,10 +7452,10 @@ eval {
         my $mw = $orig->(@_);
         if (!$done++) {
             _log("main window created" . ($BATCH ? " (batch $BATCH)" : ""));
-            if ($LOAD) { eval { $mw->after(400, sub { eval { _autoload($mw, 0) } }) }; }
+            if ($LOAD) { eval { $mw->after($DELAY, sub { eval { _autoload($mw, 0) } }) }; }
             if ($BATCH) {
                 $trig_seen = _read_trig();
-                eval { $mw->repeat(1000, sub { eval { _check_trigger($mw) } }) };
+                eval { $mw->repeat($TRIG, sub { eval { _check_trigger($mw) } }) };
             }
         }
         return $mw;
@@ -7508,6 +7588,9 @@ def dvgui_perl_env(work_dir, batch=""):
     env["DVGUI_TOOL_LOAD"] = "1" if want_load else "0"
     env["DVGUI_TOOL_AUTORUN"] = "1" if (want_load and ui_val("auto_run_var") not in ("", "0")) else "0"
     env["DVGUI_TOOL_BATCH"] = batch or ""
+    env["DVGUI_TOOL_CFG"] = _dvgui_pick_cfg(work_dir) if want_load else ""
+    env["DVGUI_TOOL_LOAD_DELAY"] = str(_setting_int("load_delay_ms", 0, 5000))
+    env["DVGUI_TOOL_TRIG_MS"] = str(_setting_int("trigger_ms", 200, 10000))
     return env
 
 _tk_send_ok = [None]
@@ -7529,7 +7612,7 @@ _DVGUI_TITLE_RE = re.compile(r"physical design verification|dvgui", re.I)
 def _xq_launch_next():
     if _xq["busy"] or not _xq["queue"]:
         return
-    if _perl_hook_ok():
+    if _perl_hook_ok() and setting("open_mode") != "seq":
         # the hook just proved itself: start the rest in parallel
         rest, _xq["queue"] = _xq["queue"], []
         for d, b in rest:
@@ -7549,7 +7632,7 @@ def _xq_launch_next():
     if xa is None:
         try:
             _dvgui_watch_begin()
-            sp.Popen(["dvgui"], **popen_kwargs)
+            sp.Popen(dvgui_cmd(), **popen_kwargs)
             log("> dvgui in " + work_dir + ("  (auto Load " + os.path.basename(_dvgui_pick_cfg(work_dir)) + " if dvgui is Perl/Tk)" if perl_env else ""))
         except Exception as e:
             log("> Launch dvgui error: " + safe_unicode(e))
@@ -7559,7 +7642,7 @@ def _xq_launch_next():
           "before": set(xa.titled_windows().keys()), "win": None, "btn": None, "tries": 0, "t3": 0, "batch": batch}
     _xq["busy"] = True
     try:
-        sp.Popen(["dvgui"], **popen_kwargs)
+        sp.Popen(dvgui_cmd(), **popen_kwargs)
         devnull.close()
         log("> dvgui in " + work_dir + "  (auto Load " + os.path.basename(st["cfg"]) + ")")
     except Exception as e:
@@ -7583,8 +7666,14 @@ def _xq_step(st):
         if st["step"] in ("window", "perlwait") and os.path.exists(_perl_marker(st["dir"])):
             # the Perl module inside dvgui pressed Load: no X work needed
             _perl_hook_ok(True)
+            if (setting("open_mode") == "seq" and ui_val("auto_run_var") not in ("", "0")
+                    and not any("Run" in l for l in _perl_log_lines(st["dir"], st["t0"]))):
+                st.setdefault("t_run", now)
+                if now - st["t_run"] < 8:
+                    return w.after(150, lambda: _xq_step(st))  # one-by-one: wait for Run too
             return _xq_done(st, "loaded " + st["cfg"] + "  (inside dvgui)")
-        if st["step"] in ("window", "perlwait") and _xq["queue"] and _perl_log_lines(st["dir"], st["t0"]):
+        if (st["step"] in ("window", "perlwait") and _xq["queue"] and setting("open_mode") != "seq"
+                and _perl_log_lines(st["dir"], st["t0"])):
             # Perl started inside this dvgui -> the hook works: open all the others now
             _perl_hook_ok(True)
             rest, _xq["queue"] = _xq["queue"], []
@@ -7612,6 +7701,8 @@ def _xq_step(st):
                 _perl_log_report(st["dir"], st["t0"])
                 return _xq_done(st, "Perl hook did not finish Load in 60 s - press Load yourself")
             _perl_log_report(st["dir"], st["t0"])
+            if not setting("x_fallback"):
+                return _xq_done(st, "Perl hook not available and X click is off in Settings - press Load yourself")
             st["step"], st["t1"] = "button", now
             return w.after(10, lambda: _xq_step(st))
         if st["step"] == "button":
@@ -7649,6 +7740,9 @@ def _xq_step(st):
             if ui_val("auto_run_var") not in ("", "0"):
                 win = st["win"]
                 w.after(1500, lambda: _x_press_run(win, st["dir"], "auto run"))
+                if setting("open_mode") == "seq":
+                    msg = "loaded " + st["cfg"]
+                    return w.after(2200, lambda: _xq_done(st, msg))
             return _xq_done(st, "loaded " + st["cfg"])
     except Exception as e:
         return _xq_done(st, "error " + safe_unicode(e))
@@ -7668,6 +7762,150 @@ def _x_press_run(win, work_dir, why):
     except Exception as e:
         log("> Run (%s) error: %s" % (os.path.basename(work_dir), safe_unicode(e)))
         return False
+
+def detect_dvgui_real_cmd():
+    """Command line of a running dvgui behind the site wrapper (from /proc), or ''."""
+    best = ""
+    try:
+        for pid in os.listdir("/proc"):
+            if not pid.isdigit() or int(pid) == os.getpid():
+                continue
+            try:
+                fh = open("/proc/%s/cmdline" % pid, "rb")
+                try:
+                    parts = [x.decode("utf-8", "replace") for x in fh.read().split(b"\0") if x]
+                finally:
+                    fh.close()
+            except Exception:
+                continue
+            if len(parts) >= 2 and re.search(r"perl|wish|tclsh", os.path.basename(parts[0])) \
+                    and any(re.search(r"dvgui", os.path.basename(x), re.I) and "dvgui_tool" not in os.path.basename(x)
+                            for x in parts[1:]):
+                best = " ".join([("'%s'" % x) if " " in x else x for x in parts])
+                break
+    except Exception:
+        pass
+    return best
+
+def show_text_window(title, text):
+    top = tk.Toplevel(w)
+    top.title(title)
+    top.geometry("900x420")
+    t = tk.Text(top, wrap='none', font=("Courier", 9))
+    t.pack(fill='both', expand=True)
+    t.insert('end', text)
+    t.see('end')
+    tk.Button(top, text="Close", command=top.destroy).pack(pady=4)
+
+def open_settings_dialog():
+    top = tk.Toplevel(w)
+    top.title("Settings")
+    top.transient(w)
+    top.resizable(False, False)
+    body = tk.Frame(top, padx=14, pady=10)
+    body.pack(fill='both', expand=True)
+    v_mode = tk.StringVar(value=setting("open_mode"))
+    v_newer = tk.IntVar(value=1 if setting("prefer_newer_cfg") else 0)
+    v_delay = tk.StringVar(value=str(_setting_int("load_delay_ms", 0, 5000)))
+    v_trig = tk.StringVar(value=str(_setting_int("trigger_ms", 200, 10000)))
+    v_cmd = tk.StringVar(value=setting("dvgui_cmd") or "dvgui")
+    v_x = tk.IntVar(value=1 if setting("x_fallback") else 0)
+    def section(row, icon, text):
+        tk.Label(body, text=" " + text, image=get_icon(icon, "#2C3E50") or "", compound='left',
+                 font=("Helvetica", 10, "bold"), anchor='w').grid(row=row, column=0, columnspan=3, sticky='w', pady=(10, 2))
+    r = 0
+    section(r, "play", u"dvgui 開啟後"); r += 1
+    tk.Checkbutton(body, text=u"自動 Load cfg (Auto Load)", variable=auto_load_cfg_var).grid(row=r, column=0, columnspan=3, sticky='w', padx=16); r += 1
+    tk.Checkbutton(body, text=u"Load 完自動按 Run (Auto Run)", variable=auto_run_var).grid(row=r, column=0, columnspan=3, sticky='w', padx=16); r += 1
+    section(r, "list", u"RUN ALL 開啟方式"); r += 1
+    tk.Radiobutton(body, text=u"同時開（最快）", variable=v_mode, value="parallel").grid(row=r, column=0, columnspan=3, sticky='w', padx=16); r += 1
+    tk.Radiobutton(body, text=u"一個一個開：開啟 → Load →（Run）→ 才開下一個", variable=v_mode, value="seq").grid(row=r, column=0, columnspan=3, sticky='w', padx=16); r += 1
+    section(r, "file", u"要載入哪個 cfg"); r += 1
+    tk.Radiobutton(body, text=u"優先 dvgui_run.cfg，沒有才用 dvgui.cfg", variable=v_newer, value=0).grid(row=r, column=0, columnspan=3, sticky='w', padx=16); r += 1
+    tk.Radiobutton(body, text=u"dvgui.cfg 比 dvgui_run.cfg 新時用 dvgui.cfg（剛用 mkdir & RUN 重新產生過）", variable=v_newer, value=1).grid(row=r, column=0, columnspan=3, sticky='w', padx=16); r += 1
+    section(r, "clock", u"速度"); r += 1
+    tk.Label(body, text=u"dvgui 視窗好了之後，等幾毫秒再按 Load：").grid(row=r, column=0, sticky='w', padx=16)
+    tk.Spinbox(body, from_=0, to=5000, increment=100, width=6, textvariable=v_delay).grid(row=r, column=1, sticky='w')
+    tk.Label(body, text=u"(預設 200；Load 後欄位被 dvgui 蓋掉時調大)", fg="#7F8C8D").grid(row=r, column=2, sticky='w'); r += 1
+    tk.Label(body, text=u"▶ 按鈕反應間隔（毫秒）：").grid(row=r, column=0, sticky='w', padx=16)
+    tk.Spinbox(body, from_=200, to=10000, increment=100, width=6, textvariable=v_trig).grid(row=r, column=1, sticky='w')
+    tk.Label(body, text=u"(預設 1000；越小越快)", fg="#7F8C8D").grid(row=r, column=2, sticky='w'); r += 1
+    section(r, "terminal", u"啟動 dvgui 的指令"); r += 1
+    e_cmd = tk.Entry(body, textvariable=v_cmd, width=70)
+    e_cmd.grid(row=r, column=0, columnspan=2, sticky='we', padx=16)
+    def do_detect():
+        c = detect_dvgui_real_cmd()
+        if c:
+            v_cmd.set(c)
+        else:
+            mb.showinfo("Detect", u"找不到正在執行的 dvgui。\n請先手動開一個 dvgui（不要關），再按一次偵測。", parent=top)
+    b_det = tk.Button(body, text=" Detect", command=do_detect, image=get_icon("search", "#000000") or "", compound='left')
+    b_det._icon_done = True
+    b_det.grid(row=r, column=2, sticky='w'); r += 1
+    tk.Label(body, text=u"預設 dvgui（經過公司 wrapper）。按 Detect 可抓出 wrapper 背後真正的指令，直接執行可省下 wrapper 的啟動時間。",
+             fg="#7F8C8D", wraplength=620, justify='left').grid(row=r, column=0, columnspan=3, sticky='w', padx=16); r += 1
+    section(r, "gear", u"其他"); r += 1
+    tk.Checkbutton(body, text=u"dvgui 內部方式不能用時，改用模擬滑鼠鍵盤點 Load（一個一個開）", variable=v_x).grid(row=r, column=0, columnspan=3, sticky='w', padx=16); r += 1
+    f_tools = tk.Frame(body)
+    f_tools.grid(row=r, column=0, columnspan=3, sticky='w', padx=16, pady=(4, 0)); r += 1
+    def do_log():
+        f = os.path.join(_perl_hook_dir(), "autoload.log")
+        txt = ""
+        try:
+            fh = open(f, "rb")
+            try:
+                txt = fh.read().decode("utf-8", "replace")
+            finally:
+                fh.close()
+        except Exception:
+            txt = "(no log yet: " + f + ")"
+        show_text_window("Auto Load log", "\n".join(txt.splitlines()[-300:]))
+    def do_reset():
+        _perl_hook_ok(False)
+        mb.showinfo("Reset", u"已重設：下次 RUN 會重新偵測 dvgui 內部方式能不能用。", parent=top)
+    for text, icon, cmd_ in ((" Log", "text", do_log), (" Reset detection", "refresh", do_reset)):
+        b = tk.Button(f_tools, text=text, image=get_icon(icon, "#000000") or "", compound='left', command=cmd_)
+        b._icon_done = True
+        b.pack(side='left', padx=(0, 6))
+    bar = tk.Frame(top, padx=12, pady=10)
+    bar.pack(fill='x')
+    def do_save():
+        TOOL_SETTINGS["open_mode"] = v_mode.get()
+        TOOL_SETTINGS["prefer_newer_cfg"] = bool(v_newer.get())
+        for key, var, lo, hi in (("load_delay_ms", v_delay, 0, 5000), ("trigger_ms", v_trig, 200, 10000)):
+            try:
+                TOOL_SETTINGS[key] = max(lo, min(hi, int(var.get())))
+            except Exception:
+                pass
+        TOOL_SETTINGS["dvgui_cmd"] = v_cmd.get().strip() or "dvgui"
+        TOOL_SETTINGS["x_fallback"] = bool(v_x.get())
+        TOOL_SETTINGS["auto_load"] = auto_load_cfg_var.get()
+        TOOL_SETTINGS["auto_run"] = auto_run_var.get()
+        _dvgui_kind_cache.clear()
+        if save_tool_settings():
+            log("> Settings saved: " + _settings_file())
+        top.destroy()
+    def do_default():
+        v_mode.set(TOOL_SETTINGS_DEFAULT["open_mode"])
+        v_newer.set(0)
+        v_delay.set(str(TOOL_SETTINGS_DEFAULT["load_delay_ms"]))
+        v_trig.set(str(TOOL_SETTINGS_DEFAULT["trigger_ms"]))
+        v_cmd.set(TOOL_SETTINGS_DEFAULT["dvgui_cmd"])
+        v_x.set(1)
+    for text, icon, bg, cmd_ in ((" Cancel", "cross", "#7F8C8D", top.destroy), (" Save", "save", "#27AE60", do_save)):
+        b = tk.Button(bar, text=text, image=get_icon(icon, "#FFFFFF") or "", compound='left', bg=bg, fg="#FFFFFF",
+                      font=("Helvetica", 9, "bold"), padx=10, command=cmd_)
+        b._icon_done = True
+        b.pack(side='right', padx=4)
+    b = tk.Button(bar, text=" Default", image=get_icon("eraser", "#000000") or "", compound='left', command=do_default)
+    b._icon_done = True
+    b.pack(side='left', padx=4)
+    top.bind("<Escape>", lambda e: top.destroy())
+    try:
+        top.update_idletasks()
+        top.geometry("+%d+%d" % (w.winfo_rootx() + 80, w.winfo_rooty() + 60))
+    except Exception:
+        pass
 
 def run_last_batch():
     """Play button: press Run only in the dvgui windows of the last one-click launch."""
@@ -7729,11 +7967,12 @@ def launch_dvgui_process(work_dir, batch=None):
             _dvgui_batch["dirs"].append(work_dir)
         cmd = _dvgui_wrapper_cmd(work_dir)
         auto_on = ui_val("auto_load_cfg_var") not in ("", "0")
-        perl_env = dvgui_perl_env(work_dir, batch) if (not cmd and auto_on and _perl_hook_ok()) else None
+        seq = setting("open_mode") == "seq"
+        perl_env = dvgui_perl_env(work_dir, batch) if (not cmd and auto_on and not seq and _perl_hook_ok()) else None
         if perl_env:
             # fast mode: the Perl hook worked before -> open all dvgui windows at once
             kwargs['env'] = perl_env
-            sp.Popen(["dvgui"], **kwargs)
+            sp.Popen(dvgui_cmd(), **kwargs)
             cfg_now = _dvgui_pick_cfg(work_dir)
             log("> dvgui in " + work_dir + "  (auto Load " + os.path.basename(cfg_now) + ")")
             t0 = time.time()
@@ -7749,7 +7988,7 @@ def launch_dvgui_process(work_dir, batch=None):
             benv = dvgui_perl_env(work_dir, batch) if (batch and not cmd) else None
             if benv:
                 kwargs['env'] = benv
-            sp.Popen(["dvgui"], **kwargs)
+            sp.Popen(dvgui_cmd(), **kwargs)
             why = "Auto Load is off" if ui_val("auto_load_cfg_var") in ("", "0") else "no dvgui_run.cfg / dvgui.cfg in this folder"
             log("> dvgui in " + work_dir + "  (no auto Load: " + why + ")")
     except Exception as e:
@@ -8722,6 +8961,10 @@ lbl_nav_loading = tk.Label(f_top_bar, text="", font=("Helvetica", 9, "bold"), fg
 lbl_nav_loading.pack(side='left', padx=6)
 btn_help = tk.Button(f_top_bar, text="?", command=show_help_dialog, bg="#E67E22", fg="#FFFFFF", font=("Helvetica", 9, "bold"), width=3, pady=2)
 btn_help.pack(side='right', padx=2)
+btn_settings = tk.Button(f_top_bar, text="", command=open_settings_dialog, bg="#34495E", fg="#FFFFFF", pady=2)
+decorate_button(btn_settings, "gear", True)
+btn_settings.pack(side='right', padx=2)
+ToolTip(btn_settings, u"設定：Auto Load/Run、開啟方式、cfg 選擇、速度、dvgui 指令")
 ToolTip(btn_help, "工具使用說明與狀態定義手冊")
 lbl_top_rd = tk.Label(f_top_bar, text="", fg="#BDC3C7", bg="#2C3E50", font=("Helvetica", 9, "bold"))
 # lbl_top_rd.pack(side='right', padx=5)  # RD display removed
@@ -8793,11 +9036,16 @@ btn_clean_subdirs = tk.Button(f3, text="Delete Dirs", command=clean_subdirs_file
 ToolTip(btn_clean_subdirs, "刪除 Dir 目錄下所有子資料夾（gds 除外，且持有人為本人）的檔案與目錄")
 cb_smart = tk.Checkbutton(f3, text="Auto Smart", variable=smart_var, command=on_smart_toggle)
 cb_smart.pack(side='left')
-auto_load_cfg_var = tk.IntVar(value=1)
+auto_load_cfg_var = tk.IntVar(value=1 if setting("auto_load") else 0)
 cb_auto_load = tk.Checkbutton(f3, text="Auto Load", variable=auto_load_cfg_var)
 cb_auto_load.pack(side='left')
-auto_run_var = tk.IntVar(value=0)
-cb_auto_run = tk.Checkbutton(f3, text="Auto Run", variable=auto_run_var)
+auto_run_var = tk.IntVar(value=1 if setting("auto_run") else 0)
+def _remember_auto_flags():
+    TOOL_SETTINGS["auto_load"] = auto_load_cfg_var.get()
+    TOOL_SETTINGS["auto_run"] = auto_run_var.get()
+    save_tool_settings()
+cb_auto_load.config(command=_remember_auto_flags)
+cb_auto_run = tk.Checkbutton(f3, text="Auto Run", variable=auto_run_var, command=_remember_auto_flags)
 cb_auto_run.pack(side='left')
 ToolTip(cb_auto_run, u"dvgui 自動 Load 完成後，接著自動按 Run")
 ToolTip(cb_auto_load, u"dvgui 視窗開啟後自動按 Load 載入 dvgui_run.cfg (沒有則 dvgui.cfg)；切換 Block 時本工具也自動匯入")
