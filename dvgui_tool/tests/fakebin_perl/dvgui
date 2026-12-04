@@ -1,0 +1,5 @@
+#!/bin/sh
+# fake site wrapper: starts the Perl/Tk dvgui in the background and exits
+D=`dirname "$0"`
+perl "$D/dvgui_sge.pl" &
+exit 0
