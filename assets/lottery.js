@@ -222,16 +222,42 @@
   }
 
   /* ---------- 9. 燈箱 ---------- */
-  /* ---------- 懶人包自動輪播：複製一份接在後面做無縫循環 ---------- */
+  /* ---------- 懶人包輪播：一排橫向，JS 慢慢自動捲（可滑、可按箭頭），複製一份做無縫循環 ---------- */
   function kit() {
-    var track = $('kitTrack'), box = $('kitList'); if (!track) return;
-    qa('button', track).forEach(function (b) {
+    var box = $('kitList'), track = $('kitTrack'); if (!track) return;
+    var originals = qa('button', track);
+    originals.forEach(function (b) {
       var c = b.cloneNode(true); c.setAttribute('data-clone', ''); c.setAttribute('aria-hidden', 'true'); c.tabIndex = -1; track.appendChild(c);
     });
-    track.style.setProperty('--kit-dur', (qa('button', track).length / 2 * 6.5) + 's');
-    // 手機：按住暫停
-    box.addEventListener('pointerdown', function () { box.classList.add('hold'); });
-    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) { box.addEventListener(ev, function () { box.classList.remove('hold'); }); });
+    var firstClone = track.querySelector('[data-clone]');
+    var pos = 0, paused = false, resumeT = 0, visible = true, speed = REDUCED ? 0.25 : 0.5;
+    function period() { return firstClone.offsetLeft - originals[0].offsetLeft; }
+    function wrap() { var p = period(); if (p <= 0) return; if (box.scrollLeft >= p) box.scrollLeft -= p; else if (box.scrollLeft <= 0) box.scrollLeft += p; pos = box.scrollLeft; }
+    function pause(ms) { paused = true; clearTimeout(resumeT); if (ms) resumeT = setTimeout(function () { paused = false; pos = box.scrollLeft; }, ms); }
+    (function loop() {
+      if (!paused && visible && !document.hidden) {
+        if (Math.abs(box.scrollLeft - pos) > 3) pos = box.scrollLeft; // 使用者剛滑過，從目前位置接著捲
+        pos += speed; box.scrollLeft = pos;
+        if (pos >= period()) { pos -= period(); box.scrollLeft = pos; }
+      }
+      requestAnimationFrame(loop);
+    })();
+    box.addEventListener('scroll', function () { if (paused) wrap(); }, { passive: true });
+    box.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') pause(); });
+    box.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') pause(600); });
+    box.addEventListener('touchstart', function () { pause(); }, { passive: true });
+    box.addEventListener('touchend', function () { pause(2500); }, { passive: true });
+    box.addEventListener('focusin', function () { pause(); });
+    box.addEventListener('focusout', function () { pause(1500); });
+    function step(dir) {
+      pause(3000);
+      var w = originals[0].offsetWidth + 16;
+      if (dir < 0 && box.scrollLeft < w) box.scrollLeft += period();
+      box.scrollBy({ left: dir * w, behavior: REDUCED ? 'auto' : 'smooth' });
+    }
+    $('kitPrev').addEventListener('click', function () { step(-1); });
+    $('kitNext').addEventListener('click', function () { step(1); });
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { visible = es[0].isIntersecting; }).observe(box);
   }
 
   function lightbox() {

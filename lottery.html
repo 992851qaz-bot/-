@@ -305,8 +305,11 @@
     <!-- ========== KIT ========== -->
     <section class="sec alt" id="kit">
       <div class="wrap">
-        <div class="sh reveal"><span class="kicker">SHARE KIT</span><h2>懶人包，<em>幫忙轉發</em></h2><p>會自動輪播，滑鼠移上去或按住就暫停。點圖可以放大和下載，社群分享那一項也能直接用。</p></div>
-        <div class="kit reveal" id="kitList" aria-label="懶人包圖片，滑鼠移上去會暫停">
+        <div class="sh reveal"><span class="kicker">SHARE KIT</span><h2>懶人包，<em>幫忙轉發</em></h2><p>會自動輪播，也可以左右滑。點圖可以放大和下載，社群分享那一項也能直接用。</p></div>
+        <div class="kit-wrap reveal">
+        <button type="button" class="kit-arrow prev" id="kitPrev" aria-label="上一張">‹</button>
+        <button type="button" class="kit-arrow next" id="kitNext" aria-label="下一張">›</button>
+        <div class="kit" id="kitList" aria-label="懶人包圖片，會自動輪播，可左右滑動">
           <div class="kit-track" id="kitTrack">
             <button type="button" data-src="img/lottery/poster.webp" data-name="主視覺"><img src="img/lottery/poster.webp" alt="主視覺" loading="lazy" width="1080" height="1350"></button>
             <button type="button" data-src="img/lottery/prizes.webp" data-name="獎品一覽"><img src="img/lottery/prizes.webp" alt="獎品一覽" loading="lazy" width="1080" height="1350"></button>
@@ -316,6 +319,7 @@
             <button type="button" data-src="img/lottery/rules.webp" data-name="注意事項"><img src="img/lottery/rules.webp" alt="注意事項" loading="lazy" width="1080" height="1350"></button>
             <button type="button" data-src="img/lottery/story.webp" data-name="限時動態版"><img src="img/lottery/story.webp" alt="限時動態版" loading="lazy" width="1080" height="1920"></button>
           </div>
+        </div>
         </div>
       </div>
     </section>
