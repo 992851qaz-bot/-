@@ -218,17 +218,14 @@
 
     footer { border-top: 1px solid var(--line); padding: 32px 0 calc(32px + var(--safe-b)); color: var(--dim); font-size: 13px; }
 
-    /* 活動橫幅：鳴潮 4.0 開服慶抽獎（活動結束後刪掉這段和 #eventBanner 即可） */
-    .ev { position: relative; z-index: 1; padding: 18px 0 0; }
-    .ev a { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 18px; align-items: center; padding: 14px 18px; border: 1px solid rgba(245,196,81,.55);
-      background: linear-gradient(100deg, rgba(245,196,81,.16), rgba(245,196,81,.04) 60%), var(--panel); transition: border-color .2s, transform .2s; }
-    .ev a:hover { border-color: #f5c451; transform: translateY(-1px); }
-    .ev img { width: 64px; height: 80px; object-fit: cover; border: 1px solid var(--line-2); }
-    .ev .ev-tag { display: inline-block; font-size: 11.5px; font-weight: 800; letter-spacing: .06em; padding: 1px 8px; background: #f5c451; color: #1b1f2b; margin-right: 8px; vertical-align: 1px; }
-    .ev b { font-size: 16.5px; }
-    .ev p { color: var(--muted); font-size: 13.5px; margin-top: 2px; }
-    .ev .ev-go { font-size: 14px; font-weight: 700; color: #f5c451; white-space: nowrap; }
-    @media (max-width: 600px) { .ev a { grid-template-columns: auto minmax(0,1fr); } .ev .ev-go { grid-column: 2; } .ev img { width: 52px; height: 65px; } }
+    /* 活動入口：hero 裡的小膠囊（活動結束後自動隱藏；要拿掉就刪這段和 #evPill） */
+    .ev-pill { display: inline-flex; align-items: center; gap: 10px; margin: 18px auto 0; padding: 7px 8px 7px 14px; border: 1px solid var(--line-2);
+      background: rgba(19,26,46,.72); backdrop-filter: blur(6px); font-size: 13.5px; color: var(--muted); transition: border-color .2s, color .2s; }
+    .ev-pill:hover { border-color: var(--gold); color: var(--text); }
+    .ev-pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--mark); box-shadow: 0 0 0 0 rgba(255,210,63,.6); animation: evp 2s infinite; flex: none; }
+    .ev-pill b { padding: 3px 10px; background: rgba(227,205,154,.12); color: var(--gold); font-weight: 600; }
+    @keyframes evp { 70% { box-shadow: 0 0 0 8px rgba(255,210,63,0); } 100% { box-shadow: 0 0 0 0 rgba(255,210,63,0); } }
+    @media (max-width: 480px) { .ev-pill { font-size: 12.5px; } .ev-pill span { display: none; } }
 
     /* sheets & form */
     .backdrop { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.65); display: flex; align-items: flex-end; justify-content: center; }
@@ -418,7 +415,7 @@
         <a data-en="PC HUD" href="#hud">電腦版 HUD</a>
         <a data-en="More tools" href="#tools">其他工具</a>
         <a data-en="Report" href="#report">回報問題</a>
-        <a data-only="zh" href="lottery.html" style="color:#f5c451">4.0 抽獎</a>
+        <a data-only="zh" href="lottery.html">4.0 抽獎</a>
       </nav>
       <a class="btn gold hd-dl" id="dlBtn" data-dl data-tool="hud" href="https://github.com/992851qaz-bot/-/releases/latest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><span data-only="zh">下載懸浮程式</span><span data-only="en" data-cheer-label data-cheer-short>Cheer</span></a>
       <button type="button" class="lang-toggle" data-lang-toggle>EN</button>
@@ -426,19 +423,12 @@
   </header>
 
   <main>
-    <div class="wrap ev" id="eventBanner" data-only="zh">
-      <a href="lottery.html">
-        <img src="img/lottery/poster.webp" alt="" width="64" height="80">
-        <span><b><span class="ev-tag">抽獎進行中</span>鳴潮 4.0 開服慶：截一張圖，抽愛彌絲限定鍵帽！</b>
-          <p>鍵帽 ×1・鎖暝徽章 ×2・MyCard 150 點 ×1，滿 1000 人加碼小月卡。12/19 第一波截止、12/31 全部截止，網站也能回報。</p></span>
-        <span class="ev-go">看活動、去回報 →</span>
-      </a>
-    </div>
-    <script>/* 第二波開獎後自動隱藏 */ if (Date.now() > Date.parse('2027-01-03T00:00:00+08:00')) document.getElementById('eventBanner').remove();</script>
     <section class="hero" id="home">
       <div class="wrap hero-in">
         <img class="hero-logo" src="icons/logo.png" alt="GAMEZH" width="96" height="96">
         <div data-en="Wuthering Waves toolbox · FAN-MADE" class="eyebrow center">鳴潮玩家工具箱 · FAN-MADE</div>
+        <a class="ev-pill" id="evPill" data-only="zh" href="lottery.html"><i></i><span>4.0 開服慶・截圖抽愛彌絲限定鍵帽</span><b>活動詳情 →</b></a>
+        <script>if (Date.now() > Date.parse('2027-01-03T00:00:00+08:00')) document.getElementById('evPill').remove();</script>
         <h1 data-en="Build Echoes&lt;span&gt;without the guesswork.&lt;/span&gt;">養聲骸，<span>少走冤枉路。</span></h1>
         <p data-en="GAMEZH is a fan-made toolkit for Wuthering Waves with two ways to use it: &lt;b&gt;a full character check-up on the web&lt;/b&gt;, or &lt;b&gt;live Echo scoring on PC while you play&lt;/b&gt;. All free." class="lead">GAMEZH 是玩家自製的鳴潮工具，分成兩種用法：<b>網頁上幫整隻角色做健檢</b>，或是<b>電腦上邊玩邊幫聲骸打分</b>。全部免費。</p>
         <div data-en="You&#x27;re offline. The home page works, but the tools need a connection." class="offline" role="status">目前離線中。首頁可以開，但工具需要網路才能使用。</div>
