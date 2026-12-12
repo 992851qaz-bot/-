@@ -78,6 +78,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === '/api/beta') return handleBeta(request, env, ctx);
     if (url.pathname === '/api/cheer') return handleCheer(request, env, ctx);
+    if (url.pathname === '/api/lottery') return handleLottery(request, env, ctx);
     if (url.pathname === '/download' || url.pathname.startsWith('/download/')) {
       return handleDownload(url, env, ctx);
     }
@@ -212,4 +213,210 @@ async function handleCheer(request, env, ctx) {
   const res = await fetch(webhook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
   if (!res.ok) return betaJson(502, { error: 'upstream' }, origin);
   return betaJson(200, { ok: true }, origin);
+}
+
+// ---------- 鳴潮 4.0 開服慶抽獎回報：/api/lottery ----------
+// Discord Webhook 只放在 Cloudflare 加密變數 LOTTERY_WEBHOOK_URL，不寫在程式或網頁裡，瀏覽器永遠拿不到。
+// 防護（由外到內）：
+//   1. 只在活動期間收件（12/12 00:00 ～ 12/31 23:59，台灣時間），過了自動關閉
+//   2. 只收自己網站的 Origin、multipart 表單、整包大小上限
+//   3. Cloudflare Turnstile 人機驗證（設定 TURNSTILE_SECRET 後強制；每個 token 只能用一次，伺服器端驗證）
+//   4. 隱藏欄位＋填寫時間擋簡單機器人（假裝成功但不轉送）
+//   5. 同 IP 冷卻／每日上限、同 UID 每日上限（有 LOTTERY_RL 限速綁定時用它，否則用快取盡量擋）
+//   6. 欄位白名單與格式檢查；圖片只收 JPG／PNG／WebP（檢查檔頭），檔名由伺服器重新命名
+//   7. 送到 Discord 的文字去掉 @、反引號、Markdown 連結，allowed_mentions 關閉，不會 @everyone
+// GET /api/lottery 回傳 { open, sitekey }，讓網頁知道活動是否開放、要不要顯示人機驗證。
+const LOTTERY_OPEN_AT = Date.parse('2026-12-12T00:00:00+08:00');
+const LOTTERY_CLOSE_AT = Date.parse('2027-01-01T00:00:00+08:00'); // 12/31 23:59:59 後關閉
+const LOTTERY_TYPES = {
+  basic: { label: '① 基本參加', color: 0xf5c451, needShot: true },
+  share: { label: '② 社群分享', color: 0x5cc8ff, needShot: true },
+  survey: { label: '③ 填寫問卷', color: 0x3fd28c, needShot: true },
+  other: { label: '⑤ 其他／補件', color: 0xa3a6b6, needShot: false }
+};
+const LOTTERY_PLATFORMS = ['Facebook', 'Threads', 'Instagram', 'X / Twitter', '巴哈姆特', 'Dcard', 'PTT', 'YouTube', 'TikTok', '其他'];
+const LOTTERY_MAX_FILES = 2;
+const LOTTERY_MAX_FILE = 4 * 1024 * 1024;   // 單張 4 MB（網頁會先壓縮，正常 < 1 MB）
+const LOTTERY_MAX_BODY = 9 * 1024 * 1024;   // 整包 9 MB
+const LOTTERY_COOLDOWN = 30;                // 同 IP 兩次送出間隔（秒）
+const LOTTERY_IP_DAILY = 12;                // 同 IP 每天最多
+const LOTTERY_UID_DAILY = 6;                // 同 UID 每天最多
+
+function lotteryCors(origin) {
+  const h = { 'Vary': 'Origin' };
+  if (BETA_ALLOWED_ORIGINS.includes(origin)) {
+    h['Access-Control-Allow-Origin'] = origin;
+    h['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS';
+    h['Access-Control-Max-Age'] = '86400';
+  }
+  return h;
+}
+function lotteryJson(status, body, origin) {
+  return new Response(JSON.stringify(body), { status, headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, lotteryCors(origin)) });
+}
+
+// 計數器：有 Cloudflare 限速綁定（env.LOTTERY_RL）就用它；沒有就用邊緣快取（同一個機房內有效，盡量擋）
+async function lotteryHit(env, ctx, key, limit, seconds) {
+  if (env && env.LOTTERY_RL && typeof env.LOTTERY_RL.limit === 'function' && seconds <= 60) {
+    const r = await env.LOTTERY_RL.limit({ key });
+    return !r.success;
+  }
+  if (typeof caches === 'undefined') return false;
+  const cache = caches.default;
+  const req = new Request('https://rate-limit.gamezh/lottery/' + encodeURIComponent(key));
+  const hit = await cache.match(req);
+  const n = hit ? (parseInt(await hit.text(), 10) || 0) : 0;
+  if (n >= limit) return true;
+  ctx.waitUntil(cache.put(req, new Response(String(n + 1), { headers: { 'Cache-Control': 'max-age=' + seconds } })));
+  return false;
+}
+
+function lotteryImageType(bytes) {
+  if (bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'jpg';
+  if (bytes.length > 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return 'png';
+  if (bytes.length > 12 && String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) === 'RIFF' &&
+      String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]) === 'WEBP') return 'webp';
+  return null;
+}
+
+// 去掉 @、反引號、Markdown 連結與標題語法，網址拆開避免被當成可點連結
+function lotteryClean(s, n) {
+  return String(s == null ? '' : s)
+    .replace(/[\u0000-\u0008\u000b-\u001f\u007f​-‏‪-‮⁠-⁤]/g, '')
+    .replace(/[`@]/g, '').replace(/\]\(/g, '] (').replace(/^#+\s*/gm, '').replace(/[*_~|>]/g, (c) => '\\' + c)
+    .replace(/https?:\/\//gi, (m) => m.replace('//', '/​/'))
+    .trim().slice(0, n);
+}
+
+async function lotteryTag(ip, secret) {
+  const data = new TextEncoder().encode(String(secret || '') + '|' + ip);
+  const buf = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(buf).slice(0, 4)).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function handleLottery(request, env, ctx) {
+  const origin = request.headers.get('Origin') || '';
+  const now = Date.now();
+  const open = now >= LOTTERY_OPEN_AT && now < LOTTERY_CLOSE_AT;
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: lotteryCors(origin) });
+  if (request.method === 'GET') {
+    return lotteryJson(200, { open, opensAt: LOTTERY_OPEN_AT, closesAt: LOTTERY_CLOSE_AT, sitekey: (env && env.TURNSTILE_SITEKEY) || '' }, origin);
+  }
+  if (request.method !== 'POST') return lotteryJson(405, { error: 'method' }, origin);
+  if (!BETA_ALLOWED_ORIGINS.includes(origin)) return lotteryJson(403, { error: 'origin' }, origin);
+  if (!open) return lotteryJson(403, { error: 'closed' }, origin);
+  if (!(request.headers.get('Content-Type') || '').startsWith('multipart/form-data')) return lotteryJson(415, { error: 'type' }, origin);
+  const len = parseInt(request.headers.get('Content-Length') || '0', 10);
+  if (!len || len > LOTTERY_MAX_BODY) return lotteryJson(413, { error: 'too large' }, origin);
+  const webhook = env && env.LOTTERY_WEBHOOK_URL;
+  if (!webhook || !/^https:\/\/(discord|discordapp)\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(webhook)) return lotteryJson(503, { error: 'not configured' }, origin);
+
+  let form;
+  try { form = await request.formData(); } catch (e) { return lotteryJson(400, { error: 'form' }, origin); }
+  const get = (k) => { const v = form.get(k); return typeof v === 'string' ? v.trim() : ''; };
+
+  // 機器人：隱藏欄位有填、或打開不到 5 秒就送出 → 假裝成功但不轉送
+  const elapsed = parseInt(get('elapsed'), 10);
+  if (get('website') || !(elapsed >= 5000)) return lotteryJson(200, { ok: true }, origin);
+
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+
+  // 人機驗證（設定了 TURNSTILE_SECRET 就必須通過）
+  if (env.TURNSTILE_SECRET) {
+    const token = get('cf-turnstile-response');
+    if (!token || token.length > 2048) return lotteryJson(400, { error: 'captcha' }, origin);
+    const body = new FormData();
+    body.append('secret', env.TURNSTILE_SECRET);
+    body.append('response', token);
+    body.append('remoteip', ip);
+    let ok = false;
+    try {
+      const vr = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body });
+      const v = await vr.json();
+      ok = !!(v && v.success && (!v.action || v.action === 'lottery'));
+    } catch (e) { ok = false; }
+    if (!ok) return lotteryJson(400, { error: 'captcha' }, origin);
+  }
+
+  // 欄位檢查
+  const type = get('type');
+  const meta = Object.prototype.hasOwnProperty.call(LOTTERY_TYPES, type) ? LOTTERY_TYPES[type] : null;
+  if (!meta) return lotteryJson(400, { error: 'field', field: 'type' }, origin);
+  const nickname = get('nickname');
+  if (nickname.length < 1 || nickname.length > 32) return lotteryJson(400, { error: 'field', field: 'nickname' }, origin);
+  const discord = get('discord');
+  if (discord.length < 2 || discord.length > 40) return lotteryJson(400, { error: 'field', field: 'discord' }, origin);
+  const uid = get('uid');
+  if (!/^\d{8,10}$/.test(uid)) return lotteryJson(400, { error: 'field', field: 'uid' }, origin);
+  const inviter = get('inviter');
+  if (inviter.length > 32) return lotteryJson(400, { error: 'field', field: 'inviter' }, origin);
+  const platform = type === 'share' ? get('platform') : '';
+  if (type === 'share' && !LOTTERY_PLATFORMS.includes(platform)) return lotteryJson(400, { error: 'field', field: 'platform' }, origin);
+  let postUrl = type === 'share' ? get('post_url') : '';
+  if (postUrl) {
+    let u = null;
+    try { u = new URL(postUrl); } catch (e) { u = null; }
+    if (!u || !/^https?:$/.test(u.protocol) || postUrl.length > 300) return lotteryJson(400, { error: 'field', field: 'post_url' }, origin);
+    postUrl = u.toString();
+  }
+  const note = get('note');
+  if (note.length > 300) return lotteryJson(400, { error: 'field', field: 'note' }, origin);
+
+  // 圖片
+  const files = form.getAll('shot').filter((f) => f && typeof f === 'object' && typeof f.arrayBuffer === 'function');
+  if (files.length > LOTTERY_MAX_FILES) return lotteryJson(400, { error: 'files' }, origin);
+  if (meta.needShot && files.length < 1) return lotteryJson(400, { error: 'field', field: 'shot' }, origin);
+  const shots = [];
+  for (const f of files) {
+    if (f.size > LOTTERY_MAX_FILE || f.size < 100) return lotteryJson(413, { error: 'file size' }, origin);
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    const ext = lotteryImageType(bytes);
+    if (!ext) return lotteryJson(415, { error: 'image' }, origin);
+    shots.push({ bytes, ext, mime: ext === 'jpg' ? 'image/jpeg' : 'image/' + ext });
+  }
+
+  // 限速（驗證都通過才計數，避免打錯字就被鎖）
+  const day = new Date(now + 8 * 3600e3).toISOString().slice(0, 10);
+  if (await lotteryHit(env, ctx, 'cd:' + ip, 1, LOTTERY_COOLDOWN)) return lotteryJson(429, { error: 'rate', retry: LOTTERY_COOLDOWN }, origin);
+  if (await lotteryHit(env, ctx, 'ip:' + day + ':' + ip, LOTTERY_IP_DAILY, 86400)) return lotteryJson(429, { error: 'daily' }, origin);
+  if (await lotteryHit(env, ctx, 'uid:' + day + ':' + uid, LOTTERY_UID_DAILY, 86400)) return lotteryJson(429, { error: 'daily' }, origin);
+
+  // 來源代碼：IP 加密雜湊的前 8 碼，只用來看同一來源有沒有大量不同 UID（查分身），不會傳出 IP
+  const tag = await lotteryTag(ip, webhook);
+  const fields = [
+    { name: '群組暱稱', value: lotteryClean(nickname, 64) || '—', inline: true },
+    { name: 'Discord', value: lotteryClean(discord, 64) || '—', inline: true },
+    { name: 'UID', value: '`' + uid + '`', inline: true }
+  ];
+  if (type === 'basic') fields.push({ name: '邀請人', value: lotteryClean(inviter, 64) || '（無）', inline: true });
+  if (type === 'share') {
+    fields.push({ name: '平台', value: platform, inline: true });
+    fields.push({ name: '貼文連結', value: postUrl ? '<' + postUrl.replace(/[<>\s]/g, '') + '>' : '（未附）' });
+  }
+  if (note) fields.push({ name: '備註', value: lotteryClean(note, 600) });
+  fields.push({ name: '國家', value: lotteryClean(request.cf && request.cf.country, 8) || '—', inline: true });
+  fields.push({ name: '來源代碼', value: '`' + tag + '`', inline: true });
+
+  const embed = {
+    title: meta.label + '｜' + lotteryClean(nickname, 40),
+    color: meta.color,
+    fields,
+    footer: { text: '鳴潮 4.0 開服慶抽獎・網站回報' },
+    timestamp: new Date(now).toISOString()
+  };
+  if (shots.length) embed.image = { url: 'attachment://shot1.' + shots[0].ext };
+  const payload = {
+    username: 'GAMEZH 抽獎回報',
+    allowed_mentions: { parse: [] },
+    embeds: [embed],
+    attachments: shots.map((s, i) => ({ id: i, filename: 'shot' + (i + 1) + '.' + s.ext }))
+  };
+  const out = new FormData();
+  out.append('payload_json', JSON.stringify(payload));
+  shots.forEach((s, i) => out.append('files[' + i + ']', new Blob([s.bytes], { type: s.mime }), 'shot' + (i + 1) + '.' + s.ext));
+
+  let res;
+  try { res = await fetch(webhook + '?wait=true', { method: 'POST', body: out }); } catch (e) { res = null; }
+  if (!res || !res.ok) return lotteryJson(502, { error: 'upstream' }, origin);
+  return lotteryJson(200, { ok: true }, origin);
 }

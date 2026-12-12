@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>鳴潮 4.0 開服慶抽獎｜截一張圖抽愛彌絲限定鍵帽 — GAMEZH</title>
+  <meta name="description" content="用 GameZH HUD 截一張聲骸評分圖就能免費抽愛彌絲 2 週年官方限量鍵帽、鎖暝徽章、MyCard 150 點，滿 1000 人加碼小月卡。12/12 開跑，每人最多 5 次抽獎機會。">
+  <meta name="theme-color" content="#0b0e17">
+  <link rel="canonical" href="https://992851qaz-bot.github.io/-/lottery.html">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="鳴潮 4.0 開服慶｜截一張圖，抽限定鍵帽！">
+  <meta property="og:description" content="愛彌絲 2 週年官方限量鍵帽、鎖暝徽章、MyCard 150 點。12/12 開跑，免費參加，每人最多 5 次機會。">
+  <meta property="og:image" content="https://992851qaz-bot.github.io/-/img/lottery/poster.webp">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" sizes="48x48" href="icons/favicon-48.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0b0e17; --panel: #131a2e; --panel-2: #182039;
+      --line: rgba(232,214,170,.16); --line-2: rgba(232,214,170,.32);
+      --gold: #e3cd9a; --gold-2: #c9ad6f; --y: #f5c451;
+      --text: #f1eee6; --muted: #a3a6b6; --dim: #6f7386;
+      --cyan: #5cc8ff; --green: #3fd28c; --red: #ff6b6b;
+      --serif: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      --gl: max(20px, env(safe-area-inset-left)); --gr: max(20px, env(safe-area-inset-right));
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 76px; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.7 var(--sans); overflow-x: hidden; }
+    img { display: block; max-width: 100%; height: auto; }
+    a { color: inherit; text-decoration: none; }
+    h1, h2, h3, p { margin: 0; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 var(--gr) 0 var(--gl); }
+    .serif, h1, h2 { font-family: var(--serif); font-weight: 900; letter-spacing: .02em; }
+    .y { color: var(--y); }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+    /* header */
+    .hd { position: sticky; top: 0; z-index: 20; background: rgba(11,14,23,.88); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top); }
+    .hd .wrap { display: flex; align-items: center; gap: 22px; height: 62px; }
+    .logo { display: flex; align-items: center; gap: 10px; }
+    .logo img { width: 32px; height: 32px; border-radius: 8px; }
+    .logo b { font-size: 15px; letter-spacing: .14em; }
+    .nav { display: flex; gap: 22px; margin-left: auto; font-size: 14px; color: var(--muted); }
+    .nav a:hover { color: var(--text); }
+    @media (max-width: 820px) { .nav { display: none; } .hd .btn { margin-left: auto; } }
+
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 20px; border: 1px solid var(--line-2);
+      font: 700 15px/1 var(--sans); color: var(--text); background: transparent; cursor: pointer; white-space: nowrap; transition: background .2s, border-color .2s; }
+    .btn:hover { border-color: var(--gold); }
+    .btn.gold { background: var(--y); border-color: var(--y); color: #1a1508; clip-path: polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%); }
+    .btn.gold:hover { background: #ffd978; }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    .btn:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+    .hd .btn { min-height: 38px; padding: 0 14px; font-size: 14px; }
+
+    /* hero */
+    .hero { position: relative; padding: 56px 0 72px; overflow: hidden;
+      background: radial-gradient(60% 80% at 80% 30%, rgba(245,196,81,.12), transparent 70%), radial-gradient(50% 60% at 0% 100%, rgba(92,200,255,.08), transparent 70%); }
+    .hero .wrap { display: grid; grid-template-columns: minmax(0,1.05fr) minmax(0,.95fr); gap: 48px; align-items: center; }
+    @media (max-width: 860px) { .hero .wrap { grid-template-columns: 1fr; } }
+    .tag { display: inline-block; background: var(--y); color: #1b1f2b; font-weight: 900; font-size: 15px; padding: 6px 14px; border-radius: 8px; }
+    .hero h1 { font-size: clamp(38px, 6vw, 66px); line-height: 1.15; margin: 18px 0 16px; }
+    .hero h1 span { display: block; color: var(--y); }
+    .lead { color: var(--muted); font-size: 17px; max-width: 32em; }
+    .lead b { color: var(--text); }
+    .status { display: inline-flex; align-items: center; gap: 10px; margin: 22px 0 26px; padding: 8px 14px; border: 1px solid var(--line-2); background: var(--panel); font-size: 14.5px; }
+    .status::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px var(--green); }
+    .status.off::before { background: var(--dim); box-shadow: none; }
+    .cta { display: flex; flex-wrap: wrap; gap: 12px; }
+    .poster { position: relative; justify-self: center; max-width: 440px; width: 100%; transform: rotate(1.5deg); border: 1px solid var(--line-2); box-shadow: 0 30px 80px rgba(0,0,0,.6); }
+
+    /* sections */
+    .sec { padding: 72px 0; border-top: 1px solid var(--line); }
+    .head { display: grid; gap: 10px; margin-bottom: 30px; max-width: 720px; }
+    .head .num { font-size: 13px; letter-spacing: .2em; color: var(--dim); font-weight: 600; }
+    .head h2 { font-size: clamp(26px, 4vw, 40px); line-height: 1.3; }
+    .head p { color: var(--muted); }
+
+    /* prizes */
+    .prizes { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 16px; }
+    @media (max-width: 860px) { .prizes { grid-template-columns: 1fr; } }
+    .pz { border: 1px solid var(--line); background: var(--panel); padding: 22px; display: grid; gap: 6px; align-content: start; position: relative; }
+    .pz.main { grid-row: span 2; border-color: rgba(245,196,81,.5); background: linear-gradient(160deg, rgba(245,196,81,.12), transparent 60%), var(--panel); }
+    .pz .pic { aspect-ratio: 4 / 3.3; overflow: hidden; margin-bottom: 10px; border: 1px solid var(--line); }
+    .pz .pic img { width: 100%; height: 100%; object-fit: cover; }
+    .pz .wave { font-size: 12.5px; letter-spacing: .08em; color: var(--gold-2); }
+    .pz h3 { font: 900 22px/1.35 var(--serif); }
+    .pz .qty { position: absolute; right: 20px; top: 16px; font: 900 30px/1 var(--sans); color: var(--y); }
+    .pz.main .qty { top: auto; bottom: 18px; font-size: 40px; }
+    .pz p { color: var(--muted); font-size: 14.5px; }
+    .pz.lock { border-style: dashed; border-color: rgba(245,196,81,.55); grid-column: span 2; }
+    @media (max-width: 860px) { .pz.lock, .pz.main { grid-column: auto; grid-row: auto; } }
+    .note-line { margin-top: 18px; color: var(--muted); font-size: 14.5px; }
+    .note-line b { color: var(--y); }
+
+    /* timeline */
+    .tl { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+    .tl li { display: grid; grid-template-columns: 110px 1fr auto; gap: 18px; align-items: center; padding: 14px 18px; border: 1px solid var(--line); background: var(--panel); }
+    .tl .d { font: 900 22px/1.1 var(--sans); color: var(--y); }
+    .tl .d small { display: block; font-size: 12.5px; color: var(--dim); font-weight: 600; margin-top: 3px; }
+    .tl b { font-size: 16.5px; }
+    .tl span.s { font-size: 13.5px; color: var(--muted); display: block; }
+    .tl .t { font-size: 14px; color: var(--muted); font-weight: 700; }
+    .tl li.draw { border-color: rgba(245,196,81,.45); }
+    .tl li.done { opacity: .5; }
+    .tl li.now { border-color: var(--green); box-shadow: inset 3px 0 0 var(--green); }
+    .tl li.now .t::after { content: "← 現在"; margin-left: 8px; color: var(--green); }
+    @media (max-width: 560px) { .tl li { grid-template-columns: 76px 1fr; } .tl .t { grid-column: 2; } .tl .d { font-size: 19px; } }
+
+    /* tickets */
+    .tk { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+    .tk > div { border: 1px solid var(--line); background: var(--panel); padding: 20px; position: relative; display: grid; gap: 6px; align-content: start; }
+    .tk .n { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--y); color: #1a1508; font-weight: 900; }
+    .tk h3 { font-size: 18px; }
+    .tk .plus { position: absolute; right: 18px; top: 16px; font: 900 26px/1 var(--sans); color: var(--y); }
+    .tk p { color: var(--muted); font-size: 14px; }
+    .tk .must { font-size: 11.5px; padding: 1px 7px; background: var(--red); color: #fff; margin-left: 6px; vertical-align: 2px; }
+    .cap { margin-top: 16px; padding: 14px 18px; border-left: 3px solid var(--y); background: rgba(245,196,81,.07); color: var(--muted); font-size: 14.5px; }
+    .cap b { color: var(--text); }
+
+    /* how to report */
+    .ways { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 760px) { .ways { grid-template-columns: 1fr; } }
+    .way { border: 1px solid var(--line); background: var(--panel); padding: 24px; }
+    .way .lab { font-size: 12.5px; letter-spacing: .12em; color: var(--gold-2); }
+    .way h3 { font: 900 22px/1.35 var(--serif); margin: 4px 0 10px; }
+    .way ol { margin: 0 0 16px; padding-left: 20px; color: var(--muted); font-size: 15px; display: grid; gap: 4px; }
+    .way ol b { color: var(--text); }
+    .map { width: 100%; border-collapse: collapse; margin-top: 18px; font-size: 14.5px; }
+    .map th, .map td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    .map th { color: var(--dim); font-weight: 600; font-size: 13px; letter-spacing: .06em; }
+    .map td:first-child { white-space: nowrap; font-weight: 700; }
+    .map td { color: var(--muted); }
+    @media (max-width: 560px) { .map td:first-child { white-space: normal; } }
+
+    /* form */
+    .formbox { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+    @media (max-width: 860px) { .formbox { grid-template-columns: 1fr; } }
+    form.lf { border: 1px solid var(--line-2); background: var(--panel-2); padding: 24px; }
+    .types { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    @media (max-width: 520px) { .types { grid-template-columns: repeat(2, 1fr); } }
+    .types label { display: grid; place-items: center; text-align: center; min-height: 58px; padding: 6px; border: 1px solid var(--line-2); cursor: pointer; font-size: 14px; font-weight: 700; line-height: 1.3; }
+    .types label small { display: block; font-weight: 500; color: var(--dim); font-size: 12px; }
+    .types input { position: absolute; opacity: 0; pointer-events: none; }
+    .types label:has(input:checked) { border-color: var(--y); background: rgba(245,196,81,.12); color: var(--y); }
+    .types label:has(input:focus-visible) { outline: 2px solid var(--gold); outline-offset: 2px; }
+    .f { display: block; margin: 18px 0 6px; font-size: 14px; font-weight: 700; }
+    .f em { font-style: normal; font-weight: 400; color: var(--dim); margin-left: 6px; font-size: 12.5px; }
+    .f .req { color: var(--red); margin-left: 2px; }
+    .inp, select.inp, textarea.inp { width: 100%; padding: 11px 13px; border: 1px solid var(--line-2); background: #0b0e17; color: var(--text); font: inherit; font-size: 16px; border-radius: 0; }
+    textarea.inp { min-height: 80px; resize: vertical; }
+    .inp:focus { outline: none; border-color: var(--gold); }
+    .inp.bad { border-color: var(--red); }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+    @media (max-width: 520px) { .row2 { grid-template-columns: 1fr; } }
+    .hint { font-size: 12.5px; color: var(--dim); margin-top: 4px; }
+    .drop { display: grid; place-items: center; gap: 4px; min-height: 120px; padding: 16px; border: 1px dashed var(--line-2); background: #0b0e17; text-align: center; cursor: pointer; color: var(--muted); font-size: 14px; }
+    .drop.over, .drop:hover { border-color: var(--y); }
+    .drop b { color: var(--text); }
+    .thumbs { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+    .thumbs div { position: relative; width: 120px; height: 84px; border: 1px solid var(--line-2); }
+    .thumbs img { width: 100%; height: 100%; object-fit: cover; }
+    .thumbs button { position: absolute; right: -8px; top: -8px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: var(--red); color: #fff; font-weight: 900; cursor: pointer; }
+    .hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+    .privacy { margin-top: 18px; padding: 12px 14px; border-left: 2px solid var(--gold-2); background: rgba(227,205,154,.06); font-size: 12.5px; color: var(--muted); }
+    .privacy b { color: var(--text); }
+    .privacy ul { margin: 6px 0 0; padding-left: 18px; }
+    .agree { display: flex; gap: 8px; align-items: flex-start; margin-top: 12px; font-size: 14px; cursor: pointer; }
+    .agree input { margin-top: 5px; accent-color: var(--y); }
+    #ts { margin-top: 14px; min-height: 0; }
+    .submit { width: 100%; margin-top: 14px; min-height: 52px; font-size: 16px; }
+    .msg { min-height: 22px; margin-top: 10px; font-size: 14px; }
+    .msg.err { color: #ff8a8a; } .msg.ok { color: var(--green); }
+    .closed { padding: 18px; border: 1px solid var(--line-2); background: var(--panel); color: var(--muted); }
+    .side { display: grid; gap: 14px; }
+    .side .box { border: 1px solid var(--line); background: var(--panel); padding: 20px; font-size: 14.5px; color: var(--muted); }
+    .side .box h3 { color: var(--text); font-size: 16px; margin-bottom: 8px; }
+    .side ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+    .sent { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+    .sent li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 10px; background: #0b0e17; border: 1px solid var(--line); font-size: 13.5px; }
+    .sent li span { color: var(--dim); }
+    .example { border: 1px solid var(--line); }
+
+    /* rules */
+    .rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; list-style: none; padding: 0; margin: 0; counter-reset: r; }
+    .rules li { counter-increment: r; padding: 18px 18px 18px 56px; position: relative; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-size: 14.5px; }
+    .rules li::before { content: counter(r); position: absolute; left: 16px; top: 16px; width: 28px; height: 28px; display: grid; place-items: center; background: #1b1f2b; border: 1px solid var(--line-2); color: var(--y); font-weight: 900; font-size: 14px; }
+    .rules li b { color: var(--text); display: block; margin-bottom: 2px; }
+    .rules li.warn { border-color: rgba(255,107,107,.5); }
+
+    /* kit */
+    .kit { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+    .kit a { display: block; border: 1px solid var(--line); background: var(--panel); transition: border-color .2s, transform .2s; }
+    .kit a:hover { border-color: var(--line-2); transform: translateY(-2px); }
+    .kit img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; object-position: top; }
+    .kit span { display: block; padding: 8px 10px; font-size: 13.5px; color: var(--muted); }
+
+    footer { border-top: 1px solid var(--line); padding: 30px 0 calc(30px + env(safe-area-inset-bottom)); color: var(--dim); font-size: 13px; }
+    footer a { color: var(--cyan); }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+  </style>
+</head>
+<body>
+  <header class="hd">
+    <div class="wrap">
+      <a class="logo" href="./" aria-label="回 GAMEZH 首頁"><img src="icons/logo.png" alt="" width="32" height="32"><b>GAMEZH</b></a>
+      <nav class="nav" aria-label="活動頁導覽">
+        <a href="#prizes">獎品</a><a href="#schedule">時程</a><a href="#tickets">抽獎次數</a><a href="#how">回報方式</a><a href="#rules">注意事項</a>
+      </nav>
+      <a class="btn gold" href="#report">網站回報</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <div>
+          <span class="tag">鳴潮 4.0 開服慶・免費抽</span>
+          <h1>截一張圖，<span>抽限定鍵帽！</span></h1>
+          <p class="lead">用 GameZH HUD 在遊戲裡點聲骸，截一張評分圖就能參加。<b>愛彌絲 2 週年官方限量鍵帽</b>、鎖暝徽章、MyCard 150 點，滿 1000 人再加碼小月卡。每人最多 5 次抽獎機會，完全免費。</p>
+          <div class="status" id="status">活動資訊載入中…</div>
+          <div class="cta">
+            <a class="btn gold" href="#report">網站回報抽獎次數 →</a>
+            <a class="btn" href="https://discord.gg/WWewHKwMwa" target="_blank" rel="noopener">加入 Discord 群組</a>
+          </div>
+        </div>
+        <img class="poster" src="img/lottery/poster.webp" width="1080" height="1350" alt="活動主視覺：截一張圖抽限定鍵帽！愛彌絲鍵帽 ×1、鎖暝徽章 ×2、MyCard 150 點 ×1，滿 1000 人加碼小月卡，12/12 開跑、12/20 首抽" fetchpriority="high">
+      </div>
+    </section>
+
+    <section class="sec" id="prizes">
+      <div class="wrap">
+        <div class="head"><span class="num">01 / 獎品</span><h2>獎品一覽</h2><p>分兩波開獎。第一波趕在 4.0 上線前先抽 MyCard，第二波抽實體周邊。</p></div>
+        <div class="prizes">
+          <div class="pz main">
+            <div class="pic"><img src="img/lottery/keycap.webp" width="304" height="417" alt="愛彌絲 2 週年官方限量鍵帽實拍" loading="lazy"></div>
+            <span class="wave">第二波・1/2 21:00 開獎</span>
+            <h3>愛彌絲 2 週年官方限量鍵帽</h3>
+            <p>本次大獎，主辦灰灰自掏腰包提供。</p>
+            <span class="qty">×1</span>
+          </div>
+          <div class="pz"><span class="wave">第一波・12/20 21:00 開獎</span><h3>MyCard 150 點</h3><p>感謝群友熱情贊助，趕在 4.0 前到手！</p><span class="qty">×1</span></div>
+          <div class="pz"><span class="wave">第二波・1/2 21:00 開獎</span><h3>海底撈鎖暝徽章</h3><p>每位得主 1 入，主辦自掏腰包提供。</p><span class="qty">×2</span></div>
+          <div class="pz lock"><span class="wave">人數解鎖加碼・第二波開獎一起抽</span><h3>有效參加滿 1000 人：小月卡</h3><p>加碼獎不看抽獎次數，所有有效參加者都只有 1 次機會。</p><span class="qty">×1</span></div>
+        </div>
+        <p class="note-line">每項獎品<b>分開抽</b>，同一人<b>最多中 1 項</b>。第一波的抽獎次數會<b>自動保留</b>到第二波，沒抽中 MyCard 的人第二波還能繼續抽。</p>
+      </div>
+    </section>
+
+    <section class="sec" id="schedule">
+      <div class="wrap">
+        <div class="head"><span class="num">02 / 時程</span><h2>活動時程</h2></div>
+        <ol class="tl" id="tl">
+          <li data-at="2026-12-08T00:00:00+08:00"><div class="d">12/8<small>週二</small></div><div><b>活動預告</b></div><div class="t"></div></li>
+          <li data-at="2026-12-12T00:00:00+08:00"><div class="d">12/12<small>週六</small></div><div><b>開始參加</b><span class="s">截圖留言或網站回報都可以</span></div><div class="t">00:00</div></li>
+          <li data-at="2026-12-19T23:59:59+08:00"><div class="d">12/19<small>週六</small></div><div><b>第一波截止</b></div><div class="t">23:59</div></li>
+          <li class="draw" data-at="2026-12-20T21:00:00+08:00"><div class="d">12/20<small>週日</small></div><div><b>第一波開獎：MyCard 150 點</b><span class="s">趕在 4.0 前到手</span></div><div class="t">21:00</div></li>
+          <li data-at="2026-12-22T00:00:00+08:00"><div class="d">12/22<small>週二</small></div><div><b>鳴潮 4.0 上線</b><span class="s">活動照常進行，繼續累積次數</span></div><div class="t"></div></li>
+          <li data-at="2026-12-31T23:59:59+08:00"><div class="d">12/31<small>週四</small></div><div><b>第二波截止</b><span class="s">網站回報也在這時關閉</span></div><div class="t">23:59</div></li>
+          <li class="draw" data-at="2027-01-02T21:00:00+08:00"><div class="d">1/2<small>週六</small></div><div><b>第二波開獎：鍵帽・徽章・加碼</b><span class="s">群內直播或錄影，公開抽獎工具</span></div><div class="t">21:00</div></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="sec" id="tickets">
+      <div class="wrap">
+        <div class="head"><span class="num">03 / 抽獎次數</span><h2>抽獎次數，每人最多 <span class="y">5 次</span></h2><p>次數越多，中獎機會越高。</p></div>
+        <div class="tk">
+          <div><span class="n">1</span><h3>基本參加<span class="must">必做</span></h3><p>群內取得授權碼並開通工具，回報一張聲骸評分截圖（看得到工具介面和遊戲 UID），並註明群組暱稱。</p><span class="plus">+1</span></div>
+          <div><span class="n">2</span><h3>社群分享</h3><p>在任一社群平台發文，放評分截圖或任何相關分享圖都可以。貼文累積 20 個讚後截圖回報。</p><span class="plus">+1</span></div>
+          <div><span class="n">3</span><h3>填寫問卷</h3><p>問卷連結之後公布，填完後回報完成畫面。</p><span class="plus">+1</span></div>
+          <div><span class="n">4</span><h3>邀請好友</h3><p>好友入群、開通工具並完成基本參加，回報時寫上「邀請人：你的暱稱」，就算你邀請成功。最多 +3 次。</p><span class="plus">+1/人</span></div>
+          <div><span class="n">5</span><h3>其他加碼</h3><p>後續公布，請留意群組公告。</p><span class="plus">?</span></div>
+        </div>
+        <p class="cap"><b>人數解鎖的加碼獎不看抽獎次數</b>，所有有效參加者都只有 1 次機會。</p>
+      </div>
+    </section>
+
+    <section class="sec" id="how">
+      <div class="wrap">
+        <div class="head"><span class="num">04 / 回報方式</span><h2>兩種回報方式，選一種就好</h2><p>Discord 留言和網站表單的效果一樣，主辦都會收到。同一項回報一次就好。</p></div>
+        <div class="ways">
+          <div class="way">
+            <span class="lab">方式 A</span>
+            <h3>Discord 活動貼文留言</h3>
+            <ol>
+              <li>加入 GAMEZH Discord 群組</li>
+              <li>找到<b>活動貼文</b>，在底下留言</li>
+              <li>附上截圖，寫上<b>群組暱稱</b>；被邀請的再加一行「邀請人：OOO」</li>
+            </ol>
+            <a class="btn" href="https://discord.gg/WWewHKwMwa" target="_blank" rel="noopener">前往 Discord</a>
+          </div>
+          <div class="way">
+            <span class="lab">方式 B</span>
+            <h3>網站表單（本頁）</h3>
+            <ol>
+              <li>選擇要回報的項目</li>
+              <li>填<b>群組暱稱、Discord 帳號、遊戲 UID</b></li>
+              <li>上傳截圖後送出，主辦會在 Discord 收到</li>
+            </ol>
+            <a class="btn gold" href="#report">填寫網站回報 →</a>
+          </div>
+        </div>
+        <table class="map">
+          <thead><tr><th>項目</th><th>怎麼回報</th></tr></thead>
+          <tbody>
+            <tr><td>① 基本參加</td><td>Discord 活動貼文留言，或網站選「基本參加」。截圖要看得到工具介面和遊戲 UID。</td></tr>
+            <tr><td>② 社群分享</td><td>貼文滿 20 讚後截圖（要看得到讚數），網站選「社群分享」並附上貼文連結，或在 Discord 留言回報。</td></tr>
+            <tr><td>③ 填寫問卷</td><td>問卷公布後，填完截下完成畫面，網站選「填寫問卷」回報。</td></tr>
+            <tr><td>④ 邀請好友</td><td>你不用回報。請好友在回報基本參加時，「邀請人」填你的群組暱稱。</td></tr>
+            <tr><td>⑤ 其他加碼</td><td>依群組公告；需要補件時，網站選「其他／補件」。</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="sec" id="report">
+      <div class="wrap">
+        <div class="head"><span class="num">05 / 網站回報</span><h2>網站回報表單</h2><p>送出後會直接傳到主辦的 Discord 頻道。開放到 12/31 23:59。</p></div>
+        <div class="formbox">
+          <div id="formSlot">
+            <form class="lf" id="lf" novalidate>
+              <fieldset style="border:0;padding:0;margin:0">
+                <legend class="f" style="margin-top:0">回報項目<span class="req">*</span></legend>
+                <div class="types">
+                  <label><input type="radio" name="type" value="basic" checked>① 基本參加<small>必做</small></label>
+                  <label><input type="radio" name="type" value="share">② 社群分享<small>滿 20 讚</small></label>
+                  <label><input type="radio" name="type" value="survey">③ 填寫問卷<small>完成畫面</small></label>
+                  <label><input type="radio" name="type" value="other">⑤ 其他／補件<small>依公告</small></label>
+                </div>
+              </fieldset>
+
+              <div class="row2">
+                <div><label class="f" for="nickname">群組暱稱<span class="req">*</span></label><input class="inp" id="nickname" name="nickname" maxlength="32" autocomplete="nickname" required></div>
+                <div><label class="f" for="discord">Discord 帳號<span class="req">*</span></label><input class="inp" id="discord" name="discord" maxlength="40" autocomplete="username" placeholder="例：wanderer_01" required></div>
+              </div>
+              <label class="f" for="uid">遊戲 UID<span class="req">*</span></label>
+              <input class="inp" id="uid" name="uid" inputmode="numeric" pattern="[0-9]{8,10}" maxlength="10" autocomplete="off" placeholder="遊戲內的 UID 數字" required>
+
+              <div data-for="basic">
+                <label class="f" for="inviter">邀請人<em>被朋友邀請來的才填，填對方的群組暱稱</em></label>
+                <input class="inp" id="inviter" name="inviter" maxlength="32" autocomplete="off">
+              </div>
+              <div data-for="share" hidden>
+                <div class="row2">
+                  <div><label class="f" for="platform">發文平台<span class="req">*</span></label>
+                    <select class="inp" id="platform" name="platform">
+                      <option value="">請選擇</option><option>Facebook</option><option>Threads</option><option>Instagram</option><option>X / Twitter</option>
+                      <option>巴哈姆特</option><option>Dcard</option><option>PTT</option><option>YouTube</option><option>TikTok</option><option>其他</option>
+                    </select></div>
+                  <div><label class="f" for="post_url">貼文連結<em>建議附上</em></label><input class="inp" id="post_url" name="post_url" type="url" maxlength="300" placeholder="https://"></div>
+                </div>
+              </div>
+
+              <span class="f" id="shotLabel">截圖<span class="req" id="shotReq">*</span><em id="shotHint">聲骸評分截圖，要看得到工具介面和遊戲 UID</em></span>
+              <label class="drop" id="drop" for="shot">
+                <span><b>點這裡選圖片</b>，或把圖片拖進來</span>
+                <span class="hint">最多 2 張，JPG／PNG／WebP。上傳前會自動壓縮，並移除照片裡的拍攝資訊</span>
+              </label>
+              <input class="sr-only" type="file" id="shot" accept="image/jpeg,image/png,image/webp" multiple aria-labelledby="shotLabel">
+              <div class="thumbs" id="thumbs"></div>
+
+              <label class="f" for="note">備註<em>選填</em></label>
+              <textarea class="inp" id="note" name="note" maxlength="300" placeholder="有需要補充的再寫"></textarea>
+
+              <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+              <div class="privacy"><b>資料使用聲明</b><ul>
+                <li>你填的內容與截圖只會傳到主辦的私人 Discord 頻道，用來核對抽獎資格與開獎後聯絡，不會公開或給第三方。</li>
+                <li>另外會附上國家/地區，以及由連線產生的一組「來源代碼」（無法還原成 IP），只用來檢查分身帳號。</li>
+                <li>暱稱、Discord 帳號和 UID 會存在這台裝置的瀏覽器，下次回報不用重打。</li>
+                <li>活動結束後想刪除資料，到 Discord 私訊主辦即可。</li>
+              </ul></div>
+              <label class="agree"><input type="checkbox" id="agree"><span>我已閱讀活動規則與資料使用聲明</span></label>
+              <div id="ts"></div>
+              <button class="btn gold submit" type="submit" id="submit" disabled>送出回報</button>
+              <p class="msg" id="msg" role="status" aria-live="polite"></p>
+            </form>
+          </div>
+          <aside class="side">
+            <div class="box">
+              <h3>截圖範例</h3>
+              <img class="example" src="img/lottery/howto.webp" width="1080" height="1350" alt="參加教學：三步驟參加與留言範例" loading="lazy">
+            </div>
+            <div class="box">
+              <h3>這台裝置已送出</h3>
+              <ul class="sent" id="sent"><li><span>還沒有回報紀錄</span></li></ul>
+            </div>
+            <div class="box">
+              <h3>送不出去？</h3>
+              <ul>
+                <li>改到 Discord 活動貼文留言，一樣算數</li>
+                <li>同一個網路 30 秒內只能送一次</li>
+                <li>問題直接在群裡問主辦灰灰</li>
+              </ul>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec" id="rules">
+      <div class="wrap">
+        <div class="head"><span class="num">06 / 注意事項</span><h2>參加前必看</h2></div>
+        <ol class="rules">
+          <li><b>開獎時要還在群裡</b>開獎時須仍在群組內，且有工具開通紀錄，否則資格取消並重抽。</li>
+          <li class="warn"><b>一人只能參加一次</b>每個遊戲 UID 及 Discord 帳號只能參加一次。分身帳號、灌人頭邀請，一經查證取消全部資格。</li>
+          <li><b>公開開獎</b>開獎會在群內直播或錄影，使用公開抽獎工具。</li>
+          <li><b>3 天內領獎</b>得獎者請在公布後 3 天內私訊領獎，逾期重抽。</li>
+          <li><b>實體獎品寄送</b>只寄台灣地區，以 7-11 交貨便寄送，運費由得獎者自付。</li>
+          <li><b>個人舉辦</b>本活動為個人舉辦，與庫洛遊戲官方無關。主辦保留修改活動內容的權利，如有異動會在群內公告。</li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="sec" id="kit">
+      <div class="wrap">
+        <div class="head"><span class="num">07 / 懶人包</span><h2>活動懶人包</h2><p>幫忙分享活動的話，可以直接下載這些圖。社群分享那一項也能用。</p></div>
+        <div class="kit">
+          <a href="img/lottery/poster.webp" download="鳴潮4.0抽獎_主視覺.webp"><img src="img/lottery/poster.webp" alt="主視覺" loading="lazy" width="1080" height="1350"><span>主視覺</span></a>
+          <a href="img/lottery/prizes.webp" download="鳴潮4.0抽獎_獎品一覽.webp"><img src="img/lottery/prizes.webp" alt="獎品一覽" loading="lazy" width="1080" height="1350"><span>獎品一覽</span></a>
+          <a href="img/lottery/tickets.webp" download="鳴潮4.0抽獎_抽獎次數.webp"><img src="img/lottery/tickets.webp" alt="抽獎次數" loading="lazy" width="1080" height="1350"><span>抽獎次數</span></a>
+          <a href="img/lottery/howto.webp" download="鳴潮4.0抽獎_參加教學.webp"><img src="img/lottery/howto.webp" alt="參加教學" loading="lazy" width="1080" height="1350"><span>參加教學</span></a>
+          <a href="img/lottery/timeline.webp" download="鳴潮4.0抽獎_活動時程.webp"><img src="img/lottery/timeline.webp" alt="活動時程" loading="lazy" width="1080" height="1350"><span>活動時程</span></a>
+          <a href="img/lottery/rules.webp" download="鳴潮4.0抽獎_注意事項.webp"><img src="img/lottery/rules.webp" alt="注意事項" loading="lazy" width="1080" height="1350"><span>注意事項</span></a>
+          <a href="img/lottery/story.webp" download="鳴潮4.0抽獎_限時動態.webp"><img src="img/lottery/story.webp" alt="限時動態版" loading="lazy" width="1080" height="1920"><span>限時動態版</span></a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p>GAMEZH · 本活動為個人舉辦，GameZH HUD 是玩家自製的第三方工具，與庫洛遊戲（Kuro Games）無關。<a href="./">回首頁</a></p>
+    </div>
+  </footer>
+
+  <script src="assets/lottery.js?v=20261212a" defer></script>
+</body>
+</html>

@@ -87,3 +87,39 @@ Cloudflare 版多了「直接下載安裝檔」：`/download/windows`、`/downlo
   - `CHEER_WEBHOOK_URL`：英文版應援（已設定）
   - `BETA_WEBHOOK_URL`：手機版測試申請（尚未設定，設定前申請會回「目前無法送出」）
 - 換 Webhook 時只要改這個變數，網站不用動。
+
+## 抽獎回報 API（/api/lottery，鳴潮 4.0 開服慶）
+活動頁 `lottery.html` 的回報表單會送到這裡，由 Worker 檢查後轉到 Discord。
+
+### 第一次設定（約 5 分鐘）
+1. **更新 Worker 程式**：Cloudflare → Workers & Pages → `www` → Edit code，把 `worker/cloudflare-paste.js` 全部貼上 → Deploy。
+2. **存 Webhook**：`www` → Settings → Variables and Secrets → Add
+   - Type 選 **Secret**，名稱 `LOTTERY_WEBHOOK_URL`，值貼 Discord Webhook 網址 → Deploy
+3. **人機驗證（強烈建議）**：Cloudflare 左側 **Turnstile** → Add widget
+   - Hostname 加 `992851qaz-bot.github.io` 和 `www.992851qaz.workers.dev`，Widget mode 選 **Managed**
+   - 建好後回到 `www` → Variables and Secrets：
+     - `TURNSTILE_SITEKEY`（Type: Text）：Site Key
+     - `TURNSTILE_SECRET`（Type: Secret）：Secret Key
+   - 設好後網頁會自動出現驗證框，伺服器也會強制檢查；沒設定時只靠下面其他防護
+4. 打開 https://www.992851qaz.workers.dev/api/lottery ，看到 `"open":true` 和你的 sitekey 就完成了。
+
+### 防護內容
+- Webhook 只存在 Cloudflare 加密變數，網頁和程式碼都看不到
+- 只在 12/12 00:00 ～ 12/31 23:59（台灣時間）收件，之後自動關閉
+- 只收自己網站的 Origin；整包 9 MB、單張 4 MB、最多 2 張；圖片檢查檔頭（JPG／PNG／WebP），檔名由伺服器重取
+- Turnstile 人機驗證（token 只能用一次）＋隱藏欄位＋填寫時間 < 5 秒的直接丟掉
+- 同 IP 30 秒一次、每天 12 次；同 UID 每天 6 次
+- 文字去掉 @、反引號、Markdown 連結，`allowed_mentions` 關閉，不會被拿來 @everyone
+- 每筆附「來源代碼」（IP 加密雜湊前 8 碼，不能還原成 IP），同一代碼出現很多不同 UID 時可以查分身
+
+### 進階：更準的限速（選用）
+預設的限速用 Cloudflare 邊緣快取，只在同一個機房內有效。要更準可以在 `wrangler.jsonc` 加上限速綁定（每個 key 60 秒 1 次）：
+```jsonc
+"ratelimits": [{ "name": "LOTTERY_RL", "namespace_id": "1001", "simple": { "limit": 1, "period": 60 } }]
+```
+Worker 偵測到 `LOTTERY_RL` 就會改用它來做冷卻。
+
+### 活動結束後
+- Worker 會在 12/31 23:59 後自動拒收，不用改程式
+- 首頁橫幅 1/3 起自動隱藏；要整個拿掉就刪 `index.html` 裡的 `#eventBanner` 和 `.ev` 樣式
+- 可以到 Discord 頻道設定把這個 Webhook 刪掉
