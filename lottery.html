@@ -10,14 +10,19 @@
   <meta property="og:type" content="website">
   <meta property="og:title" content="鳴潮 4.0 開服慶｜截一張圖，抽限定鍵帽！">
   <meta property="og:description" content="愛彌絲 2 週年官方限量鍵帽、鎖暝徽章、MyCard 150 點。12/12 開跑，免費參加，每人最多 5 次機會。">
-  <meta property="og:image" content="https://992851qaz-bot.github.io/-/img/lottery/poster.webp">
+  <meta property="og:image" content="https://992851qaz-bot.github.io/-/img/lottery/og.gif">
+  <meta property="og:image:type" content="image/gif">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="鳴潮 4.0 開服慶抽獎：截一張圖，抽愛彌絲限定鍵帽">
+  <meta name="twitter:image" content="https://992851qaz-bot.github.io/-/img/lottery/og.gif">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" sizes="48x48" href="icons/favicon-48.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/lottery.css?v=20261212b">
+  <link rel="stylesheet" href="assets/lottery.css?v=20261212c">
 </head>
 <body>
   <a class="skip" href="#report">跳到回報表單</a>
@@ -128,7 +133,7 @@
             <label class="task"><input type="checkbox" data-t="1"><span class="tk-n">3</span><span class="tk-t"><b>填寫問卷</b><small>連結之後公布</small></span><span class="tk-p">+1</span></label>
             <div class="task inv"><span class="tk-n">4</span><span class="tk-t"><b>邀請好友</b><small>每邀 1 位 +1，這項最多 +3</small></span>
               <span class="step"><button type="button" id="invMinus" aria-label="少邀請一位">−</button><output id="invN">0</output><button type="button" id="invPlus" aria-label="多邀請一位">+</button></span></div>
-            <label class="task sub"><input type="checkbox" id="invited"><span class="tk-n">4</span><span class="tk-t"><b>我是被朋友邀請來的</b><small>回報時填「邀請人」，跟邀請人各 +1（算在第 4 項）</small></span><span class="tk-p">+1</span></label>
+            <label class="task sub"><input type="checkbox" id="invited"><span class="tk-n">4</span><span class="tk-t"><b>我是被朋友邀請來的</b><small>12/12（含）以後入群才算，回報時填「邀請人」，雙方各 +1</small></span><span class="tk-p">+1</span></label>
           </div>
 
           <div class="tix">
@@ -144,9 +149,18 @@
             <h3>邀請好友，<em>兩個人各 +1 抽</em></h3>
             <ol>
               <li><b>把活動傳給朋友</b>：按右邊按鈕複製邀請訊息，或直接分享活動頁。</li>
-              <li><b>朋友完成基本參加</b>：入群、開通工具、回報一張評分截圖。</li>
+              <li><b>朋友 12/12（含）以後才加入群組</b>，並完成基本參加：開通工具、回報一張評分截圖。原本就在群裡的不算邀請。</li>
               <li><b>朋友回報時填「邀請人：你的群組暱稱」</b>：你和朋友各得 1 抽。</li>
             </ol>
+            <div class="inv-how">
+              <b>邀請要怎麼回報？</b>
+              <p><span class="who">邀請人（你）</span>不用回報，朋友回報成功就自動幫你記上 +1。</p>
+              <p><span class="who">被邀請的朋友</span>做基本參加回報時順便寫邀請人，二選一：<br>
+                A．Discord 活動貼文留言，多加一行「<b>邀請人：你的群組暱稱</b>」<br>
+                B．網站表單選「① 基本參加」，在「<b>邀請人</b>」欄位填你的群組暱稱</p>
+              <p><span class="who">忘了寫？</span>用網站表單「⑤ 其他／補件」，備註寫「補填邀請人：OOO」，或在 Discord 活動貼文補留言。</p>
+              <p class="tiny">主辦會在 Discord 核對朋友的入群日期，12/11 以前就在群裡的不列入邀請。</p>
+            </div>
             <p class="tiny">邀請這一項每人最多 +3 抽（被邀請的 1 抽也算在內），全部加起來每人最多 5 抽。灌人頭、分身邀請查到會取消全部資格。</p>
           </div>
           <div class="inv-card">
@@ -203,11 +217,11 @@
     <!-- ========== REPORT ========== -->
     <section class="sec alt" id="report">
       <div class="wrap">
-        <div class="sh reveal"><span class="kicker">REPORT</span><h2>兩種回報，<em>選一種就好</em></h2><p>Discord 留言和網站表單效果一樣。邀請好友不用另外回報：好友回報時在「邀請人」寫你的暱稱，<b class="y">你和好友各 +1 抽</b>。</p></div>
+        <div class="sh reveal"><span class="kicker">REPORT</span><h2>兩種回報，<em>選一種就好</em></h2><p>Discord 留言和網站表單效果一樣。邀請好友不用另外回報：12/12（含）以後入群的好友回報時在「邀請人」寫你的暱稱，<b class="y">你和好友各 +1 抽</b>。</p></div>
 
         <div class="ways reveal">
           <a class="way" href="https://discord.gg/WWewHKwMwa" target="_blank" rel="noopener">
-            <span class="w-lab">A</span><div><b>Discord 活動貼文留言</b><small>附截圖＋群組暱稱，被邀請的加「邀請人：OOO」</small></div><span class="w-go">前往 →</span>
+            <span class="w-lab">A</span><div><b>Discord 活動貼文留言</b><small>附截圖＋群組暱稱，被邀請的（12/12 後入群）加一行「邀請人：OOO」</small></div><span class="w-go">前往 →</span>
           </a>
           <a class="way on" href="#lf">
             <span class="w-lab">B</span><div><b>網站表單（就在下面）</b><small>填完右邊會即時顯示主辦收到的樣子</small></div><span class="w-go">↓</span>
@@ -231,7 +245,8 @@
               </div>
               <div class="fld"><label for="uid">遊戲 UID <i>*</i></label><input class="inp mono" id="uid" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="遊戲內的 UID 數字" required></div>
 
-              <div class="fld" data-for="basic"><label for="inviter">邀請人 <em>被朋友邀請來的才填，你和對方各 +1 抽</em></label><input class="inp" id="inviter" maxlength="32" autocomplete="off" placeholder="對方的群組暱稱"></div>
+              <div class="fld" data-for="basic"><label for="inviter">邀請人 <em>被朋友邀請來的才填，你和對方各 +1 抽</em></label><input class="inp" id="inviter" maxlength="32" autocomplete="off" placeholder="對方的群組暱稱">
+                <label class="chk" id="joinedRow" hidden><input type="checkbox" id="joined"> 我是 12/12（含）以後才加入 GAMEZH 群組的 <i>*</i></label></div>
               <div class="row2" data-for="share" hidden>
                 <div class="fld"><label for="platform">發文平台 <i>*</i></label>
                   <select class="inp" id="platform"><option value="">請選擇</option><option>Facebook</option><option>Threads</option><option>Instagram</option><option>X / Twitter</option><option>巴哈姆特</option><option>Dcard</option><option>PTT</option><option>YouTube</option><option>TikTok</option><option>其他</option></select></div>
@@ -294,6 +309,7 @@
         <div class="rules reveal">
           <details open><summary>開獎時要還在群組裡</summary><p>開獎時須仍在群組內，且有工具開通紀錄，否則資格取消並重抽。</p></details>
           <details open class="warn"><summary>每個 UID、Discord 帳號只能參加一次</summary><p>分身帳號、灌人頭邀請，一經查證取消全部資格。</p></details>
+          <details open><summary>邀請好友：被邀請的人要 12/12（含）以後入群</summary><p>被邀請的人須在 12/12（含）以後加入群組並完成基本參加，回報時寫上邀請人，雙方各 +1。原本就在群組裡的成員不算邀請；主辦會核對 Discord 入群日期。邀請這項每人最多 +3。</p></details>
           <details><summary>公開開獎</summary><p>開獎會在群內直播或錄影，使用公開抽獎工具。</p></details>
           <details><summary>得獎後 3 天內私訊領獎</summary><p>得獎者請在公布後 3 天內私訊領獎，逾期重抽。</p></details>
           <details><summary>實體獎品寄送</summary><p>只寄台灣地區，以 7-11 交貨便寄送，運費由得獎者自付。</p></details>
@@ -335,6 +351,6 @@
     <div class="wrap"><p>本活動為個人舉辦。GameZH HUD 是玩家自製的第三方工具，與庫洛遊戲（Kuro Games）無關。 <a href="./">← 回 GAMEZH 首頁</a></p></div>
   </footer>
 
-  <script src="assets/lottery.js?v=20261212b" defer></script>
+  <script src="assets/lottery.js?v=20261212c" defer></script>
 </body>
 </html>

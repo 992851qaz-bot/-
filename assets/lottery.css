@@ -398,3 +398,14 @@ footer a { color: var(--y); font-weight: 700; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .reveal, .mega .line { opacity: 1; transform: none; }
 }
+
+/* 被邀請者入群確認、邀請回報說明 */
+.chk { display: flex; gap: 8px; align-items: center; margin-top: 8px; font-size: 14px; font-weight: 700; cursor: pointer; }
+.chk input { width: 18px; height: 18px; accent-color: var(--y); }
+.chk i { color: #ff6b7a; font-style: normal; }
+.chk[hidden] { display: none; }
+.inv-how { margin: 16px 0 10px; padding: 14px 16px; border-radius: 14px; background: rgba(0,0,0,.22); display: grid; gap: 8px; font-size: 14.5px; color: var(--muted); }
+.inv-how > b { color: var(--text); font-size: 16px; }
+.inv-how p { margin: 0; line-height: 1.7; }
+.inv-how b { color: var(--text); }
+.inv-how .who { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 6px; background: var(--teal); color: var(--ink); font-weight: 900; font-size: 13px; }

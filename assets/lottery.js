@@ -303,7 +303,7 @@
     'too large': '圖片太大了，請換一張或裁切後再上傳。', origin: '請從 GAMEZH 官方網站送出。'
   };
   var FIELD = {
-    nickname: '請填群組暱稱（32 字以內）。', discord: '請填 Discord 帳號。', uid: 'UID 要是 8～10 位數字。', inviter: '邀請人暱稱太長了。',
+    nickname: '請填群組暱稱（32 字以內）。', discord: '請填 Discord 帳號。', uid: 'UID 要是 8～10 位數字。', inviter: '邀請人暱稱太長了。', joined: '被邀請要 12/12（含）以後入群才算，請勾選確認；不是的話請把邀請人清空。',
     platform: '請選擇發文平台。', post_url: '貼文連結要是 https:// 開頭的網址。', note: '備註太長了（300 字以內）。', shot: '這一項需要附上截圖。', type: '請選擇回報項目。'
   };
   var form, files = [], openedAt = Date.now(), tsWidget = null, tsToken = '', needCaptcha = false, sending = false;
@@ -325,8 +325,9 @@
     $('pvTitle').textContent = TYPES[t].label + '｜' + (v('nickname') || '（群組暱稱）');
     var f = [['群組暱稱', ph(v('nickname'), '未填')], ['Discord', ph(v('discord'), '未填')], ['UID', v('uid') ? '<code>' + esc(v('uid')) + '</code>' : '<span class="ph">未填</span>']];
     if (t === 'basic') f.push(['邀請人', v('inviter') ? esc(v('inviter')) : '（無）']);
+    var nt = noteText(t);
     if (t === 'share') { f.push(['平台', ph(v('platform'), '未選')]); f.push(['貼文連結', ph(v('post_url'), '（未附）'), 1]); }
-    if (v('note')) f.push(['備註', esc(v('note')), 1]);
+    if (nt) f.push(['備註', esc(nt), 1]);
     f.push(['國家', '<span class="ph">自動</span>']); f.push(['來源代碼', '<span class="ph">自動產生</span>']);
     $('pvFields').innerHTML = f.map(function (x) { return '<div' + (x[2] ? ' class="wide"' : '') + '><b>' + x[0] + '</b><span>' + x[1] + '</span></div>'; }).join('');
     $('pvImg').innerHTML = files.length ? '<img src="' + files[0].preview + '" alt="">' : '<span>' + (TYPES[t].shot ? '截圖會顯示在這裡' : '（這項可以不附圖）') + '</span>';
@@ -384,6 +385,14 @@
     }).join('');
   }
 
+  // 被邀請者的入群聲明放進備註，主辦在 Discord 一眼看到（Worker 不用改）
+  function noteText(t) {
+    var n = $('note').value.trim();
+    if (t === 'basic' && $('inviter').value.trim() && $('joined').checked) n = ('【被邀請・12/12 後入群】' + n).slice(0, 300);
+    return n;
+  }
+  function syncJoined() { $('joinedRow').hidden = !$('inviter').value.trim(); }
+
   function validate() {
     var t = curType(), bad = null, v = function (id) { return $(id).value.trim(); };
     ['nickname', 'discord', 'uid', 'platform', 'post_url'].forEach(function (k) { $(k).classList.remove('bad'); });
@@ -392,6 +401,7 @@
     else if (!/^\d{8,10}$/.test(v('uid'))) bad = 'uid';
     else if (t === 'share' && !v('platform')) bad = 'platform';
     else if (t === 'share' && v('post_url') && !/^https?:\/\/\S+$/i.test(v('post_url'))) bad = 'post_url';
+    else if (t === 'basic' && v('inviter') && !$('joined').checked) bad = 'joined';
     else if (TYPES[t].shot && !files.length) bad = 'shot';
     if (!bad) return true;
     if (bad === 'shot') $('drop').scrollIntoView({ block: 'center', behavior: REDUCED ? 'auto' : 'smooth' });
@@ -407,7 +417,7 @@
     fd.append('type', t); fd.append('nickname', v('nickname')); fd.append('discord', v('discord')); fd.append('uid', v('uid'));
     if (t === 'basic') fd.append('inviter', v('inviter'));
     if (t === 'share') { fd.append('platform', v('platform')); fd.append('post_url', v('post_url')); }
-    fd.append('note', v('note'));
+    fd.append('note', noteText(t));
     fd.append('website', form.querySelector('[name=website]').value);
     fd.append('elapsed', String(Date.now() - openedAt));
     if (tsToken) fd.append('cf-turnstile-response', tsToken);
@@ -422,7 +432,7 @@
           var list = sentList(); list.push({ type: t, uid: v('uid'), at: Date.now() }); ls(SENT_KEY, JSON.stringify(list.slice(-30)));
           renderSent();
           files.forEach(function (f) { URL.revokeObjectURL(f.preview); }); files = []; renderThumbs();
-          ['note', 'inviter', 'post_url'].forEach(function (id) { $(id).value = ''; });
+          ['note', 'inviter', 'post_url'].forEach(function (id) { $(id).value = ''; }); $('joined').checked = false; syncJoined();
           preview(); confetti();
           setMsg('已送出「' + TYPES[t].label + '」！主辦核對後會在群內公布，同一項不用重複回報。', 'ok');
         } else {
@@ -464,6 +474,7 @@
     qa('input[name=type]', form).forEach(function (r) { r.addEventListener('change', function () { applyType(); setMsg(''); }); });
     form.addEventListener('input', preview);
     form.addEventListener('change', preview);
+    $('inviter').addEventListener('input', syncJoined);
     $('agree').addEventListener('change', canSubmit);
     $('shot').addEventListener('change', function () { addFiles(this.files); this.value = ''; });
     var drop = $('drop');
@@ -503,7 +514,7 @@
     function text() {
       var n = nick.value.trim() || '（你的群組暱稱）';
       return '鳴潮 4.0 開服慶抽獎！截一張聲骸評分圖就能抽愛彌絲 2 週年官方限量鍵帽，還有鎖暝徽章、MyCard 150 點，完全免費。\n' +
-        '進群開通 GameZH HUD 後回報時寫「邀請人：' + n + '」，我們兩個都多 1 抽 🎁\n' + url;
+        '進群開通 GameZH HUD 後回報時寫「邀請人：' + n + '」，我們兩個都多 1 抽 🎁（限 12/12 以後新入群）\n' + url;
     }
     function paint() { $('invMsg').textContent = text(); }
     nick.addEventListener('input', paint); paint();
