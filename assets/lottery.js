@@ -125,7 +125,7 @@
         $('bonusTxt').textContent = n >= 1000 ? '已解鎖！目前 ' + n + ' 人' : '目前 ' + n + ' / 1000 人，還差 ' + (1000 - n) + ' 人';
         setTimeout(function () { $('bonusBar').style.width = Math.min(100, n / 10) + '%'; }, 300);
         if (n >= 1000) $('bonusCard').classList.add('unlocked');
-        var simN = $('simN'); if (simN && n >= 100) { simN.value = Math.min(2000, Math.round(n / 50) * 50); simN.dispatchEvent(new Event('input')); }
+        var simN = $('simN'); if (simN) { simN.value = Math.max(5, Math.min(2000, Math.ceil(n / 5) * 5)); simN.dispatchEvent(new Event('input')); }
       })
       .catch(function () { /* 沒有統計時維持「人數統計中」 */ });
   }
@@ -158,22 +158,26 @@
   ].join('\n');
 
   function calc() {
-    var boxes = qa('.tasks input[type=checkbox]'), inv = 0, row = $('tixRow'), tixN = $('tixN'), tip = $('tixTip');
+    var boxes = qa('.tasks input[data-t]'), invited = $('invited'), inv = 0, row = $('tixRow'), tixN = $('tixN'), tip = $('tixTip');
     for (var i = 0; i < 5; i++) { var t = document.createElement('span'); t.className = 'tk5'; t.textContent = i + 1; row.appendChild(t); }
     var tks = qa('.tk5', row);
     var worker = null, jobId = 0, timer = 0;
     try { worker = new Worker(URL.createObjectURL(new Blob([SIM_SRC], { type: 'text/javascript' }))); } catch (e) { worker = null; }
     if (worker) worker.onmessage = function (e) { if (e.data.id === jobId) paintSim(e.data); };
 
-    function tickets() { var n = 0; boxes.forEach(function (b) { if (b.checked) n++; }); return Math.min(5, n + inv); }
+    // 第 4 項（邀請）：邀請人數＋被邀請的 1 抽，合計最多 3
+    function invItem() { return Math.min(3, inv + (invited.checked ? 1 : 0)); }
+    function tickets() { var n = 0; boxes.forEach(function (b) { if (b.checked) n++; }); return Math.min(5, n + invItem()); }
     function update() {
       var n = tickets();
       tks.forEach(function (t, i) { t.classList.toggle('on', i < n); });
       tixN.textContent = n;
       tip.textContent = n >= 5 ? '已經滿 5 次，中獎率拉到最高了！' : '再多 ' + (5 - n) + ' 次就滿了，每多 1 次中獎率都會提高。';
       $('invN').textContent = inv;
-      $('invMinus').disabled = inv <= 0; $('invPlus').disabled = inv >= 3;
+      $('invMinus').disabled = inv <= 0; $('invPlus').disabled = invItem() >= 3;
       qa('.task.inv')[0].classList.toggle('on', inv > 0);
+      invited.closest('.task').classList.toggle('off', !invited.checked && inv >= 3);
+      invited.disabled = !invited.checked && inv >= 3;
       clearTimeout(timer); timer = setTimeout(runSim, 160);
     }
     function runSim() {
@@ -185,7 +189,9 @@
     }
     boxes.forEach(function (b) { b.addEventListener('change', update); });
     $('invMinus').addEventListener('click', function () { if (inv > 0) { inv--; update(); } });
-    $('invPlus').addEventListener('click', function () { if (inv < 3) { inv++; update(); } });
+    $('invPlus').addEventListener('click', function () { if (invItem() < 3) { inv++; update(); } });
+    invited.addEventListener('change', update);
+    $('simN').addEventListener('input', function (e) { if (e.isTrusted) $('simSrc').textContent = '（自訂）'; });
     ['simN', 'simA'].forEach(function (id) { $(id).addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(runSim, 120); $('simNOut').textContent = $('simN').value; $('simAOut').textContent = (+$('simA').value).toFixed(1); }); });
     update();
   }
@@ -216,6 +222,18 @@
   }
 
   /* ---------- 9. 燈箱 ---------- */
+  /* ---------- 懶人包自動輪播：複製一份接在後面做無縫循環 ---------- */
+  function kit() {
+    var track = $('kitTrack'), box = $('kitList'); if (!track) return;
+    qa('button', track).forEach(function (b) {
+      var c = b.cloneNode(true); c.setAttribute('data-clone', ''); c.setAttribute('aria-hidden', 'true'); c.tabIndex = -1; track.appendChild(c);
+    });
+    track.style.setProperty('--kit-dur', (qa('button', track).length / 2 * 6.5) + 's');
+    // 手機：按住暫停
+    box.addEventListener('pointerdown', function () { box.classList.add('hold'); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) { box.addEventListener(ev, function () { box.classList.remove('hold'); }); });
+  }
+
   function lightbox() {
     var dlg = $('lb'); if (!dlg || !dlg.showModal) return;
     qa('#kitList button').forEach(function (b) {
@@ -451,8 +469,31 @@
       .catch(function () { slot.style.visibility = ''; closeForm('網站回報準備中，現在請先到 Discord 活動貼文留言回報（方式 A），一樣算數。'); });
   }
 
+  /* ---------- 邀請訊息：複製或用系統分享 ---------- */
+  function invite() {
+    var nick = $('invNick'); if (!nick) return;
+    var url = 'https://992851qaz-bot.github.io/-/lottery.html';
+    try { var p = JSON.parse(ls(PROFILE_KEY) || '{}'); if (p.nickname) nick.value = p.nickname; } catch (e) { /* 沒存過 */ }
+    function text() {
+      var n = nick.value.trim() || '（你的群組暱稱）';
+      return '鳴潮 4.0 開服慶抽獎！截一張聲骸評分圖就能抽愛彌絲 2 週年官方限量鍵帽，還有鎖暝徽章、MyCard 150 點，完全免費。\n' +
+        '進群開通 GameZH HUD 後回報時寫「邀請人：' + n + '」，我們兩個都多 1 抽 🎁\n' + url;
+    }
+    function paint() { $('invMsg').textContent = text(); }
+    nick.addEventListener('input', paint); paint();
+    $('invCopy').addEventListener('click', function () {
+      var done = function () { $('invOk').textContent = '已複製！貼給朋友就可以了。'; };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text()).then(done, fallback); else fallback();
+      function fallback() { var t = document.createElement('textarea'); t.value = text(); document.body.appendChild(t); t.select(); try { document.execCommand('copy'); done(); } catch (e) { $('invOk').textContent = '複製失敗，請手動選取上面的文字。'; } t.remove(); }
+    });
+    if (navigator.share) {
+      $('invShare').hidden = false;
+      $('invShare').addEventListener('click', function () { navigator.share({ title: '鳴潮 4.0 開服慶抽獎', text: text() }).catch(function () {}); });
+    }
+  }
+
   function init() {
-    rays(); reveal(); tilt(); countdown(); scorePop(); calc(); track(); lightbox(); bonus(); formInit();
+    invite(); kit(); rays(); reveal(); tilt(); countdown(); scorePop(); calc(); track(); lightbox(); bonus(); formInit();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

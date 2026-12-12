@@ -126,8 +126,9 @@
             <label class="task"><input type="checkbox" data-t="1" checked disabled><span class="tk-n">1</span><span class="tk-t"><b>基本參加</b><small>評分截圖＋UID，必做</small></span><span class="tk-p">+1</span></label>
             <label class="task"><input type="checkbox" data-t="1"><span class="tk-n">2</span><span class="tk-t"><b>社群分享</b><small>貼文滿 20 讚</small></span><span class="tk-p">+1</span></label>
             <label class="task"><input type="checkbox" data-t="1"><span class="tk-n">3</span><span class="tk-t"><b>填寫問卷</b><small>連結之後公布</small></span><span class="tk-p">+1</span></label>
-            <div class="task inv"><span class="tk-n">4</span><span class="tk-t"><b>邀請好友</b><small>好友留言寫「邀請人：你」</small></span>
+            <div class="task inv"><span class="tk-n">4</span><span class="tk-t"><b>邀請好友</b><small>每邀 1 位 +1，這項最多 +3</small></span>
               <span class="step"><button type="button" id="invMinus" aria-label="少邀請一位">−</button><output id="invN">0</output><button type="button" id="invPlus" aria-label="多邀請一位">+</button></span></div>
+            <label class="task sub"><input type="checkbox" id="invited"><span class="tk-n">4</span><span class="tk-t"><b>我是被朋友邀請來的</b><small>回報時填「邀請人」，跟邀請人各 +1（算在第 4 項）</small></span><span class="tk-p">+1</span></label>
           </div>
 
           <div class="tix">
@@ -137,10 +138,30 @@
           </div>
         </div>
 
+        <div class="invite reveal" id="invite">
+          <div class="inv-txt">
+            <span class="kicker">INVITE</span>
+            <h3>邀請好友，<em>兩個人各 +1 抽</em></h3>
+            <ol>
+              <li><b>把活動傳給朋友</b>：按右邊按鈕複製邀請訊息，或直接分享活動頁。</li>
+              <li><b>朋友完成基本參加</b>：入群、開通工具、回報一張評分截圖。</li>
+              <li><b>朋友回報時填「邀請人：你的群組暱稱」</b>：你和朋友各得 1 抽。</li>
+            </ol>
+            <p class="tiny">邀請這一項每人最多 +3 抽（被邀請的 1 抽也算在內），全部加起來每人最多 5 抽。灌人頭、分身邀請查到會取消全部資格。</p>
+          </div>
+          <div class="inv-card">
+            <label for="invNick">你的群組暱稱</label>
+            <input class="inp" id="invNick" maxlength="32" placeholder="例：小漂泊者" autocomplete="nickname">
+            <pre class="inv-msg" id="invMsg"></pre>
+            <div class="inv-btns"><button type="button" class="btn y" id="invCopy">複製邀請訊息</button><button type="button" class="btn ghost" id="invShare" hidden>分享…</button></div>
+            <p class="inv-ok" id="invOk" role="status" aria-live="polite"></p>
+          </div>
+        </div>
+
         <div class="sim reveal">
           <div class="sim-ctl">
-            <label for="simN">預估總參加人數 <output id="simNOut">600</output> 人</label>
-            <input type="range" id="simN" min="100" max="2000" step="50" value="600">
+            <label for="simN">預估總參加人數 <output id="simNOut">5</output> 人 <small class="sim-src" id="simSrc">（目前報名人數）</small></label>
+            <input type="range" id="simN" min="5" max="2000" step="5" value="5">
             <label for="simA">其他人平均次數 <output id="simAOut">2.0</output> 次</label>
             <input type="range" id="simA" min="1" max="5" step="0.1" value="2">
             <p class="sim-note">依照實際規則模擬：MyCard → 鍵帽 → 徽章 ×2 → 小月卡（滿 1000 人才有，人人 1 次），依次數加權抽出，中過的人不再抽。</p>
@@ -182,7 +203,7 @@
     <!-- ========== REPORT ========== -->
     <section class="sec alt" id="report">
       <div class="wrap">
-        <div class="sh reveal"><span class="kicker">REPORT</span><h2>兩種回報，<em>選一種就好</em></h2><p>Discord 留言和網站表單效果一樣。邀請好友不用自己回報，請好友在「邀請人」寫你的暱稱。</p></div>
+        <div class="sh reveal"><span class="kicker">REPORT</span><h2>兩種回報，<em>選一種就好</em></h2><p>Discord 留言和網站表單效果一樣。邀請好友不用另外回報：好友回報時在「邀請人」寫你的暱稱，<b class="y">你和好友各 +1 抽</b>。</p></div>
 
         <div class="ways reveal">
           <a class="way" href="https://discord.gg/WWewHKwMwa" target="_blank" rel="noopener">
@@ -210,7 +231,7 @@
               </div>
               <div class="fld"><label for="uid">遊戲 UID <i>*</i></label><input class="inp mono" id="uid" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="遊戲內的 UID 數字" required></div>
 
-              <div class="fld" data-for="basic"><label for="inviter">邀請人 <em>被朋友邀請來的才填</em></label><input class="inp" id="inviter" maxlength="32" autocomplete="off" placeholder="對方的群組暱稱"></div>
+              <div class="fld" data-for="basic"><label for="inviter">邀請人 <em>被朋友邀請來的才填，你和對方各 +1 抽</em></label><input class="inp" id="inviter" maxlength="32" autocomplete="off" placeholder="對方的群組暱稱"></div>
               <div class="row2" data-for="share" hidden>
                 <div class="fld"><label for="platform">發文平台 <i>*</i></label>
                   <select class="inp" id="platform"><option value="">請選擇</option><option>Facebook</option><option>Threads</option><option>Instagram</option><option>X / Twitter</option><option>巴哈姆特</option><option>Dcard</option><option>PTT</option><option>YouTube</option><option>TikTok</option><option>其他</option></select></div>
@@ -284,15 +305,17 @@
     <!-- ========== KIT ========== -->
     <section class="sec alt" id="kit">
       <div class="wrap">
-        <div class="sh reveal"><span class="kicker">SHARE KIT</span><h2>懶人包，<em>幫忙轉發</em></h2><p>點圖可以放大和下載，社群分享那一項也能直接用。</p></div>
-        <div class="kit reveal" id="kitList">
-          <button type="button" data-src="img/lottery/poster.webp" data-name="主視覺"><img src="img/lottery/poster.webp" alt="主視覺" loading="lazy" width="1080" height="1350"></button>
-          <button type="button" data-src="img/lottery/prizes.webp" data-name="獎品一覽"><img src="img/lottery/prizes.webp" alt="獎品一覽" loading="lazy" width="1080" height="1350"></button>
-          <button type="button" data-src="img/lottery/tickets.webp" data-name="抽獎次數"><img src="img/lottery/tickets.webp" alt="抽獎次數" loading="lazy" width="1080" height="1350"></button>
-          <button type="button" data-src="img/lottery/howto.webp" data-name="參加教學"><img src="img/lottery/howto.webp" alt="參加教學" loading="lazy" width="1080" height="1350"></button>
-          <button type="button" data-src="img/lottery/timeline.webp" data-name="活動時程"><img src="img/lottery/timeline.webp" alt="活動時程" loading="lazy" width="1080" height="1350"></button>
-          <button type="button" data-src="img/lottery/rules.webp" data-name="注意事項"><img src="img/lottery/rules.webp" alt="注意事項" loading="lazy" width="1080" height="1350"></button>
-          <button type="button" data-src="img/lottery/story.webp" data-name="限時動態版"><img src="img/lottery/story.webp" alt="限時動態版" loading="lazy" width="1080" height="1920"></button>
+        <div class="sh reveal"><span class="kicker">SHARE KIT</span><h2>懶人包，<em>幫忙轉發</em></h2><p>會自動輪播，滑鼠移上去或按住就暫停。點圖可以放大和下載，社群分享那一項也能直接用。</p></div>
+        <div class="kit reveal" id="kitList" aria-label="懶人包圖片，滑鼠移上去會暫停">
+          <div class="kit-track" id="kitTrack">
+            <button type="button" data-src="img/lottery/poster.webp" data-name="主視覺"><img src="img/lottery/poster.webp" alt="主視覺" loading="lazy" width="1080" height="1350"></button>
+            <button type="button" data-src="img/lottery/prizes.webp" data-name="獎品一覽"><img src="img/lottery/prizes.webp" alt="獎品一覽" loading="lazy" width="1080" height="1350"></button>
+            <button type="button" data-src="img/lottery/tickets.webp" data-name="抽獎次數"><img src="img/lottery/tickets.webp" alt="抽獎次數" loading="lazy" width="1080" height="1350"></button>
+            <button type="button" data-src="img/lottery/howto.webp" data-name="參加教學"><img src="img/lottery/howto.webp" alt="參加教學" loading="lazy" width="1080" height="1350"></button>
+            <button type="button" data-src="img/lottery/timeline.webp" data-name="活動時程"><img src="img/lottery/timeline.webp" alt="活動時程" loading="lazy" width="1080" height="1350"></button>
+            <button type="button" data-src="img/lottery/rules.webp" data-name="注意事項"><img src="img/lottery/rules.webp" alt="注意事項" loading="lazy" width="1080" height="1350"></button>
+            <button type="button" data-src="img/lottery/story.webp" data-name="限時動態版"><img src="img/lottery/story.webp" alt="限時動態版" loading="lazy" width="1080" height="1920"></button>
+          </div>
         </div>
       </div>
     </section>

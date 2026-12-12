@@ -177,6 +177,24 @@ button { font: inherit; }
 .tk-t small { color: var(--muted); font-size: 13px; }
 .tk-p { font: 900 22px/1 var(--sans); color: var(--y); }
 .task.inv { cursor: default; }
+.task.sub { margin-top: -4px; padding: 10px 16px; background: rgba(255,255,255,.03); }
+.task.sub .tk-n { width: 32px; height: 32px; font-size: 14px; justify-self: center; }
+.task.sub.off { opacity: .45; }
+.sim-src { font-weight: 500; color: var(--dim); font-size: 12.5px; }
+.invite { margin-top: 22px; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 24px; padding: 26px; border-radius: 22px;
+  background: linear-gradient(120deg, rgba(90,209,216,.14), transparent 60%), var(--navy-3); border: 2px solid rgba(90,209,216,.35); }
+@media (max-width: 880px) { .invite { grid-template-columns: 1fr; } }
+.invite h3 { font-weight: 900; font-size: 26px; margin: 6px 0 12px; }
+.invite h3 em { font-style: normal; color: var(--teal); }
+.invite ol { margin: 0; padding-left: 22px; display: grid; gap: 8px; color: var(--muted); }
+.invite ol b { color: var(--text); }
+.inv-card { display: grid; gap: 8px; align-content: start; padding: 18px; border-radius: 18px; background: #fff; color: var(--ink); }
+.inv-card label { font-weight: 900; font-size: 14px; }
+.inv-msg { margin: 4px 0 0; padding: 12px; border-radius: 12px; background: #f1f2f6; font: 500 13.5px/1.6 var(--sans); white-space: pre-wrap; word-break: break-word; }
+.inv-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.inv-btns .btn { flex: 1; min-height: 46px; }
+.inv-btns .btn.ghost { color: var(--ink); border-color: #d6d9e2; background: #fff; }
+.inv-ok { min-height: 20px; font-size: 13.5px; font-weight: 700; color: #1b8a55; }
 .task.inv.on { border-color: var(--y); background: rgba(245,196,81,.1); }
 .step { display: inline-flex; align-items: center; gap: 4px; background: rgba(0,0,0,.25); border-radius: 12px; padding: 4px; }
 .step button { width: 36px; height: 36px; border-radius: 9px; border: 0; background: var(--y); color: var(--ink); font-weight: 900; font-size: 20px; cursor: pointer; }
@@ -351,9 +369,16 @@ textarea.inp { resize: vertical; }
 .rules p { color: var(--muted); font-size: 14.5px; padding-bottom: 14px; }
 
 /* ===== kit + lightbox ===== */
-.kit { display: grid; grid-auto-flow: column; grid-auto-columns: 210px; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 6px 2px 16px; scrollbar-width: thin; }
-.kit button { scroll-snap-align: start; padding: 0; border: 0; border-radius: 14px; overflow: hidden; cursor: zoom-in; background: none; box-shadow: 0 8px 0 rgba(0,0,0,.28); transition: transform .2s; }
-.kit button:hover { transform: translateY(-4px) rotate(-1deg); }
+/* 自動輪播：不用瀏覽器捲軸，兩邊淡出；滑鼠移上去、按住或鍵盤聚焦時暫停 */
+.kit { overflow: hidden; padding: 10px 0 18px; margin: 0 calc(-1 * var(--gr)) 0 calc(-1 * var(--gl));
+  -webkit-mask: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); mask: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
+.kit-track { display: flex; gap: 16px; width: max-content; animation: kitmq var(--kit-dur, 45s) linear infinite; }
+.kit:hover .kit-track, .kit:focus-within .kit-track, .kit.hold .kit-track { animation-play-state: paused; }
+@keyframes kitmq { to { transform: translateX(calc(-50% - 8px)); } }
+.kit button { flex: none; width: 210px; padding: 0; border: 0; border-radius: 14px; overflow: hidden; cursor: zoom-in; background: none; box-shadow: 0 8px 0 rgba(0,0,0,.28); transition: transform .25s; }
+@media (max-width: 520px) { .kit button { width: 160px; } }
+@media (prefers-reduced-motion: reduce) { .kit { -webkit-mask: none; mask: none; margin: 0; } .kit-track { flex-wrap: wrap; width: auto; } .kit [data-clone] { display: none; } }
+.kit button:hover { transform: translateY(-6px) rotate(-1.5deg) scale(1.03); }
 .kit img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; object-position: top; }
 .lb { border: 0; padding: 0; background: transparent; max-width: min(92vw, 560px); max-height: 92vh; }
 .lb::backdrop { background: rgba(6,8,14,.85); backdrop-filter: blur(4px); }
