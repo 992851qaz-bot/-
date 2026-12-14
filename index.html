@@ -297,6 +297,10 @@
     .route-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: auto; padding-top: 6px; }
     .link { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); font-size: 15px; }
     .link:hover { color: var(--text); }
+    /* 測試版入口（A 路線分支） */
+    .beta-link { gap: 8px; }
+    .beta-link .beta-tag { font: 800 11px/1 var(--sans, inherit); letter-spacing: .08em; padding: 4px 6px; border: 1px solid var(--gold); color: var(--gold); }
+    .beta-link:hover .beta-tag { background: var(--gold); color: #0b0f1a; }
     .dl-btn { min-height: 54px; padding: 8px 20px; line-height: 1.25; text-align: left; }
     .dl-btn svg { width: 20px; height: 20px; }
     .dl-txt b { display: block; font-size: 16px; }
@@ -449,7 +453,7 @@
               <li>聲骸排行榜，看看大佬都怎麼穿</li>
             </ul>
             <div data-en="&lt;span&gt;Phone · PC · Tablet&lt;/span&gt;&lt;span&gt;No install · Chinese UI&lt;/span&gt;" class="route-meta"><span>手機 · 電腦 · 平板</span><span>免下載</span></div>
-            <div class="route-actions"><a data-en="Open the web analyzer →" class="btn gold" href="20260828.html" data-tool="echo">免安裝［網頁版］前往分析 →</a></div>
+            <div class="route-actions"><a data-en="Open the web analyzer →" class="btn gold" href="20260828.html" data-tool="echo">免安裝［網頁版］前往分析 →</a><a data-en="&lt;span class=&quot;beta-tag&quot;&gt;BETA&lt;/span&gt;Try the beta: new features first →" class="link beta-link" href="beta.html" title="測試版：新功能搶先體驗，正式版不受影響"><span class="beta-tag">BETA</span>搶先試用測試版（新功能）→</a></div>
           </div>
         </div>
         <div class="route">
