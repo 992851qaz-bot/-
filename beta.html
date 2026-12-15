@@ -75,8 +75,22 @@
     var H2C_URL = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
     W.__gzLibs = {
         html2canvas: H2C_URL,
-        tesseract: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.0.3/dist/tesseract.min.js'
+        tesseract: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.0.3/dist/tesseract.min.js',
+        driver: 'https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.js.iife.js',
+        confetti: 'https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js'
     };
+    // 彩帶特效（canvas-confetti）：同樣先放替身，第一次放彩帶時才下載（手機開頁少執行一支程式）
+    if (typeof W.confetti !== 'function') {
+        var cstub = function () {
+            var a = arguments;
+            W.__gzLoadScript(W.__gzLibs.confetti).then(function () {
+                if (typeof W.confetti === 'function' && W.confetti !== cstub) W.confetti.apply(W, a);
+            }).catch(function () { });
+            return null;
+        };
+        cstub.__gzStub = true;
+        W.confetti = cstub;
+    }
     if (typeof W.html2canvas !== 'function') {
         var stub = function () {
             var args = arguments, self = this;
@@ -159,7 +173,7 @@
         gtag('config', 'G-LD4742Y6ZF');
     </script>
     <!-- Survey Dependencies -->
-    <script defer src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+    <!-- 測試版（手機優化）：canvas-confetti 改為第一次放彩帶才下載，見 gz-early -->
     <!-- 測試版：Tailwind 改為預先編譯的 CSS（見 head 結尾的 gz-tailwind），不再於瀏覽器即時編譯 -->
     <script>
         // CDN 載入失敗（被擋或離線）時避免 ReferenceError；測試版已改用預先編譯 CSS，這段設定僅保留參考
@@ -189,11 +203,10 @@
     <!-- 測試版：html2canvas（截圖）改為用到才載入，見 gz-early 腳本 -->
     <!-- 測試版：鎖定 Chart.js 版本，避免 CDN 自動升級到不相容的大版本 -->
     <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js"></script>
-    <link
-        href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap"
-        rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.css" />
-    <script defer src="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.js.iife.js"></script>
+    <!-- 測試版（手機優化）：字型與導覽樣式改為不擋住第一個畫面；driver.js 改為按「新手導覽」才下載 -->
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap"></noscript>
+    <link rel="preload" as="style" href="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.css" onload="this.onload=null;this.rel='stylesheet'">
     <style>
         :root {
             --bg: #121214;
@@ -14637,6 +14650,79 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
 /* 手機沒有鍵盤：隱藏快捷鍵提示 */
 @media (hover: none) {
     .gzb-btn .gzb-kbd, .gzb-search .gzb-kbd { display: none; }
+}
+
+/* ==========================================================================
+   手機優化（2026-12-15）
+   ========================================================================== */
+
+/* .db-card 名稱衝突：後面另一段「資料庫列表列」的 display:flex 橫排樣式蓋掉了儀表板卡片，
+   任務積分、成就數據、資料管理的卡片被擠成左右兩欄（手機上標題變一字一行）。桌機也一併修正 */
+#points-modal .db-card,
+#dashboard-modal .db-card,
+#data-management-modal .db-card { display: block; }
+/* 同一批視窗：外層 grid 高度固定、卡片又是 overflow:hidden，每一列被壓扁塞進畫面，內容被切掉。
+   改成列高依內容決定、外層自己捲動 */
+#points-modal .db-container,
+#dashboard-modal .db-container,
+#data-management-modal .db-container { grid-auto-rows: max-content; align-content: start; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+
+/* 資料管理：序號輸入框可以縮小，「驗證」按鈕不再超出卡片 */
+#dev-code-input { min-width: 0; }
+
+/* 範例隊伍：標題列的按鈕原本是瀏覽器預設的白色按鈕 */
+#example-team-modal .modal-header button {
+    background: rgba(255, 255, 255, 0.06); color: #e8e8ea;
+    border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 8px;
+    padding: 7px 12px; font: inherit; font-size: 0.85rem; cursor: pointer;
+}
+#example-team-modal .modal-header button:hover { border-color: rgba(92, 124, 250, 0.6); }
+
+/* 觸控裝置沒有滑鼠：點過的卡片不要一直停在「浮起來」的 hover 狀態 */
+@media (hover: none) {
+    .db-card:hover, .feature-card:hover { transform: none !important; }
+}
+
+/* 全螢幕視窗背景本來就 82%～96% 不透明：手機上把 10～20px 的大範圍模糊降成 4px，看起來一樣但運算量少很多（效能模式則完全關閉） */
+@media (max-width: 900px), (hover: none) and (pointer: coarse) {
+    .dashboard-modal, .modal-overlay, .solid-modal-backdrop, .db-modal, [id$="-modal"] {
+        backdrop-filter: blur(4px) !important;
+        -webkit-backdrop-filter: blur(4px) !important;
+    }
+    html.gz-perf .dashboard-modal, html.gz-perf .modal-overlay, html.gz-perf .solid-modal-backdrop, html.gz-perf .db-modal, html.gz-perf [id$="-modal"] {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+    }
+}
+
+@media (max-width: 900px) {
+    /* 有視窗開著時，隱藏畫面頂端的「ℹ️ 回報」浮動鈕，避免蓋住視窗標題和關閉鈕 */
+    body.gzb-modal-open .bottom-pill-container { display: none !important; }
+    /* 按鈕點擊不用等雙擊判斷 */
+    button, a, [onclick], .gzb-item { touch-action: manipulation; }
+}
+
+@media (max-width: 600px) {
+    /* 聲骸對比：A / B 下拉選單可以縮小，不再被切掉 */
+    .compare-cockpit-bar { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); padding: 6px 8px; gap: 6px; }
+    .compare-side-box { flex-direction: column; align-items: stretch; gap: 4px; }
+    #comparison-modal .compare-pill-select { width: 100%; min-width: 0; max-width: 100% !important; flex-shrink: 1; }
+
+    /* 自訂權重：底部 4 顆按鈕改成 2×2，不再擠成直排字 */
+    #custom-weight-modal div[style*="justify-content:flex-end"] { flex-wrap: wrap; }
+    #custom-weight-modal div[style*="justify-content:flex-end"] > button {
+        flex: 1 1 calc(50% - 5px); margin-right: 0 !important; white-space: nowrap; min-height: 44px;
+    }
+
+    /* 積分說明輪播：窄螢幕文字會換 2～3 行，格子加高（程式改用實際格高位移） */
+    div:has(> #points-info-carousel) { height: 84px !important; }
+    #points-info-carousel > div { height: 84px !important; font-size: 0.88rem !important; line-height: 1.5 !important; flex-wrap: wrap; align-content: center; }
+
+    /* 評分級距說明：置中標題避開右上角的關閉鈕 */
+    #ds-grading-intro-modal h3 { padding: 0 34px; }
+
+    /* 範例隊伍：標題和按鈕放不下時換行 */
+    #example-team-modal .modal-header { flex-wrap: wrap; gap: 8px; }
 }
     </style>
 </head>
@@ -34383,7 +34469,8 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
 
         // 手機版工具列智慧隱藏：下滑自動隱藏、上滑恢復顯示
         (function initScrollToolbarBehavior() {
-            let lastScrollY = window.pageYOffset || document.documentElement.scrollTop;
+            // 測試版（手機優化）：不在頁面解析途中讀取捲動位置（會強制整頁提前排版，手機約 50ms）；剛開頁一定在頂端
+            let lastScrollY = 0;
             let ticking = false;
 
             function onScrollUpdate(currentY) {
@@ -34447,7 +34534,9 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                 return;
             }
             const selectors = ['.dashboard-modal', '.modal-overlay', '.db-modal'];
-            const hasOpenModal = selectors.some(sel => Array.from(document.querySelectorAll(sel)).some(el => getComputedStyle(el).display !== 'none'));
+            // 測試版（手機優化）：先看行內 style（視窗大多用 style.display 開關），看不出來才用 getComputedStyle，減少每 0.5 秒的樣式重算
+            const _isOpen = el => { const d = el.style.display; if (d === 'none') return false; if (d) return true; return getComputedStyle(el).display !== 'none'; };
+            const hasOpenModal = selectors.some(sel => Array.from(document.querySelectorAll(sel)).some(_isOpen));
             document.body.classList.toggle('has-modal-overlay', hasOpenModal);
         }
 
@@ -42576,8 +42665,10 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
             if (g_pointsCarouselInterval) clearInterval(g_pointsCarouselInterval);
             g_pointsCarouselIndex = 0;
             g_pointsCarouselInterval = setInterval(() => {
+                if (document.hidden || track.offsetParent === null) return; // 測試版：視窗沒開或在背景時不輪播
                 g_pointsCarouselIndex = (g_pointsCarouselIndex + 1) % 3;
-                const offset = g_pointsCarouselIndex * 60;
+                // 測試版（手機優化）：位移改用實際格高，手機上格子加高後文字不會疊到下一則
+                const offset = g_pointsCarouselIndex * ((track.firstElementChild && track.firstElementChild.offsetHeight) || 60);
                 track.style.transform = `translateY(-${offset}px)`;
             }, 4000);
         }
@@ -55522,7 +55613,18 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
     </div>
 
     <script>
+        // 測試版（手機優化）：driver.js 改為第一次開導覽時才下載
         function startInteractiveTour() {
+            if (!(window.driver && window.driver.js && window.driver.js.driver)) {
+                window.__gzLoadScript(window.__gzLibs.driver)
+                    .then(() => _gzStartInteractiveTourNow())
+                    .catch(() => { if (typeof showMsg === 'function') showMsg('導覽元件載入失敗，請檢查網路後再試一次'); });
+                return;
+            }
+            return _gzStartInteractiveTourNow();
+        }
+
+        function _gzStartInteractiveTourNow() {
             // Hide loading modal temporarily to allow seeing the UI behind it
             const modal = document.getElementById('data-loading-modal');
             if (modal) {
@@ -59913,7 +60015,7 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
     if (window.__gzBeta) return;
 
     var BETA = window.__gzBeta = {
-        version: '2026.12.14-β1',
+        version: '2026.12.15-β2',
         stable: '20260828.html',
         key: function (k) { return 'gzbeta_' + k; }
     };
@@ -60306,7 +60408,9 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
         if (mode === 'off') return false;
         var rm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         var save = navigator.connection && navigator.connection.saveData;
-        return !!(rm || save);
+        // 記憶體 3GB 以下的入門手機自動開啟（只有 Chrome / Android 會回報這個值）
+        var lowMem = typeof navigator.deviceMemory === 'number' && navigator.deviceMemory <= 3;
+        return !!(rm || save || lowMem);
     }
     function setPerf(mode) {
         lsSet('perf', mode);
@@ -60457,7 +60561,13 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
         '新功能：' + MOD_KEY + '+K 功能快速搜尋、Esc／返回鍵關閉視窗',
         '新功能：首頁最近查詢、效能模式、本機資料自動備份與還原',
         '新功能：錯誤紀錄與診斷資訊、離線提示、API 逾時保護',
-        '手機：頂欄不換行、輸入框聚焦不放大、瀏海安全區'
+        '手機：頂欄不換行、輸入框聚焦不放大、瀏海安全區',
+        'β2 手機：任務積分／成就數據／資料管理卡片不再被擠成直排字（桌機也修正）',
+        'β2 手機：聲骸對比下拉選單、自訂權重按鈕、範例隊伍按鈕排版修正',
+        'β2 手機：視窗開著時隱藏頂端 ℹ️ 浮動鈕，不再蓋住標題和關閉鈕',
+        'β2 手機：全螢幕視窗關掉看不出差別的背景模糊，捲動更順',
+        'β2 載入：字型不擋第一個畫面、導覽與彩帶元件用到才下載、移除開頁時的強制排版',
+        'β2 修正：closeAllModals() 漏關的視窗；入門手機自動開啟效能模式'
     ];
     function seg(name, value, opts) {
         return '<div class="gzb-seg" data-seg="' + name + '">' + opts.map(function (o) {
@@ -60646,7 +60756,31 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
     /* ======================================================================
        啟動
        ====================================================================== */
+    /* ======================================================================
+       11. closeAllModals() 補漏：原本的清單少了「評分級距說明」「圖片生成」等視窗，
+           從功能導航切到別的功能時，舊視窗會留在畫面上蓋住新視窗
+       ====================================================================== */
+    var KEEP_ON_CLOSE_ALL = /^(survey-full-modal)$/;
+    function patchCloseAllModals() {
+        if (typeof window.closeAllModals !== 'function' || window.closeAllModals.__gz) return;
+        var orig = window.closeAllModals;
+        var patched = function () {
+            var r = orig.apply(this, arguments);
+            try {
+                openModals().forEach(function (m) {
+                    if (KEEP_ON_CLOSE_ALL.test(m.id || '')) return;
+                    m.style.display = 'none';
+                });
+                if (typeof updateMobilePillAnchor === 'function') updateMobilePillAnchor();
+            } catch (e) { }
+            return r;
+        };
+        patched.__gz = true;
+        window.closeAllModals = patched;
+    }
+
     function boot() {
+        patchCloseAllModals();
         mountTab();
         bindRecent();
         startModalObserver();
