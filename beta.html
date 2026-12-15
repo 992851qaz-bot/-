@@ -14724,6 +14724,178 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
     /* 範例隊伍：標題和按鈕放不下時換行 */
     #example-team-modal .modal-header { flex-wrap: wrap; gap: 8px; }
 }
+
+/* ==========================================================================
+   聲骸庫工具列（手機）：原本 9 個控制項擠在同一排，按鈕被壓成一字一行。
+   改成：篩選標籤一列可左右滑 → COST／套裝並排 → 排序 → 4 個動作 2×2 → 跨角色開關＋件數
+   ========================================================================== */
+@media (max-width: 600px) {
+    .echo-lib-filters {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 8px;
+        padding: 10px;
+        margin-bottom: 12px;
+    }
+    /* 「篩選：」「排序：」文字標籤：選單本身就看得出用途，手機上省掉 */
+    .echo-lib-filters > span { display: none; }
+    .echo-lib-quick-tabs {
+        grid-column: 1 / -1;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+        margin: 0 -2px;
+        padding: 0 2px 2px;
+    }
+    .echo-lib-quick-tabs::-webkit-scrollbar { display: none; }
+    .echo-lib-quick-tabs .echo-quick-tab { flex: 0 0 auto; white-space: nowrap; min-height: 36px; }
+    .echo-lib-filters .echo-lib-select { width: 100%; min-width: 0; min-height: 40px; font-size: 0.88rem; }
+    .echo-lib-filters #sort-echo-lib { grid-column: 1 / -1; }
+
+    /* 動作按鈕區：原本是靠右的一排，改成 2×2 */
+    .echo-lib-filters > div[style*="margin-left:auto"] {
+        grid-column: 1 / -1;
+        margin-left: 0 !important;
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 8px !important;
+    }
+    .echo-lib-filters > div[style*="margin-left:auto"] > button {
+        width: 100% !important;
+        min-height: 40px;
+        margin: 0 !important;
+        padding: 0 8px !important;
+        white-space: nowrap;
+        font-size: 0.88rem !important;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 8px;
+    }
+    .echo-lib-filters .btn-toggle-view-card { color: #cfd2d8; border-color: #4a4a52; background: rgba(255, 255, 255, 0.03); }
+    /* 跨角色比較開關與件數放同一列 */
+    .echo-lib-filters > div[style*="margin-left:auto"] > div { min-height: 36px; }
+    .echo-lib-filters > div[style*="margin-left:auto"] > div:last-child {
+        justify-content: flex-end; display: flex; align-items: center;
+        border-left: 0 !important; padding-left: 0 !important; white-space: nowrap; font-size: 0.85rem !important;
+    }
+    .echo-lib-load-hint { font-size: 0.82rem; }
+}
+
+/* ==========================================================================
+   選單（功能導航列表）：搜尋列、最近使用、手機精簡卡片
+   ========================================================================== */
+.gzb-fl-bar { align-self: stretch; padding: 10px 14px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); background: rgba(0, 0, 0, 0.3); flex-shrink: 0; }
+.gzb-fl-search {
+    display: flex; align-items: center; gap: 8px; padding: 0 6px 0 12px; cursor: text;
+    background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px; color: #8a8f99;
+}
+.gzb-fl-search:focus-within { border-color: rgba(229, 192, 123, 0.6); color: var(--gzb-gold); }
+.gzb-fl-search input {
+    flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: #eee;
+    font: 500 16px/1.2 'Noto Sans TC', system-ui, sans-serif; padding: 10px 0; -webkit-appearance: none; appearance: none;
+}
+.gzb-fl-search input::placeholder { color: #6f7480; }
+.gzb-fl-search input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+.gzb-fl-clear { border: 0; background: transparent; color: #9aa0ab; font-size: 20px; width: 32px; height: 32px; cursor: pointer; line-height: 1; }
+.gzb-fl-recent { display: flex; align-items: center; gap: 6px; overflow-x: auto; margin-top: 8px; scrollbar-width: none; }
+.gzb-fl-recent::-webkit-scrollbar { display: none; }
+.gzb-fl-recent .lbl { flex-shrink: 0; font-size: 11px; letter-spacing: 1px; color: #8a8f99; margin-right: 2px; }
+.gzb-fl-recent button {
+    flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; cursor: pointer;
+    padding: 6px 11px; border-radius: 999px; font: 600 12.5px/1 'Noto Sans TC', sans-serif;
+    border: 1px solid rgba(229, 192, 123, 0.35); background: rgba(229, 192, 123, 0.08); color: #e9d3a4;
+}
+.feature-list-scroll.gzb-searching .feature-section-tabs,
+.feature-list-scroll.gzb-searching .gzb-fl-recent { display: none !important; }
+#feature-list-modal .gzb-hide { display: none !important; }
+.gzb-fl-empty { grid-column: 1 / -1; text-align: center; color: #8a8f99; padding: 32px 10px; font-size: 14px; }
+.gzb-fl-empty[hidden] { display: none; }
+
+@media (max-width: 600px) {
+    /* 標題列壓成兩行：標題＋關閉／語言＋縮放；副標題收起來，把空間讓給清單 */
+    #feature-list-modal .db-header {
+        display: grid !important;
+        grid-template-columns: auto 1fr;
+        align-items: center !important;
+        gap: 8px 10px !important;
+        padding-bottom: 8px !important;
+        margin-bottom: -6px !important;
+    }
+    #feature-list-modal .db-header .db-title-group { grid-column: 1 / -1; padding-right: 44px; }
+    #feature-list-modal .db-header .db-title-group > div { display: none; }
+    #feature-list-modal #feature-modal-lang-group { grid-column: 1; }
+    #feature-list-modal .feature-zoom-ctrl { grid-column: 2; justify-self: end; align-self: center !important; }
+
+    /* 清單區拉高，底部留出導覽列的空間 */
+    #feature-list-modal .feature-list-scroll { max-height: calc(100dvh - 150px); padding: 0 !important; }
+    #feature-list-modal .feature-list-scroll .feature-grid { scrollbar-gutter: auto; }
+    #feature-list-modal .feature-list-scroll .feature-grid { padding: 10px 10px calc(84px + env(safe-area-inset-bottom)); gap: 8px; }
+    .gzb-fl-bar { padding: 8px 10px 6px; }
+    .gzb-fl-search input { padding: 8px 0; }
+    .gzb-fl-recent { margin-top: 6px; }
+
+    /* 卡片精簡：說明只留一行；右側「開啟／前往」按鈕和整張卡片是同一個動作，改成箭頭（勾選框那張保留） */
+    #feature-list-modal .feature-card { align-items: center !important; }
+    #feature-list-modal .feature-card-desc {
+        display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; line-clamp: 1;
+        overflow: hidden; margin-top: 1px; font-size: 0.76rem;
+    }
+    #feature-list-modal .feature-card-title { line-height: 1.35; }
+    #feature-list-modal .feature-card-action:not(:has(input, select, label)) { display: none; }
+    #feature-list-modal .feature-card:not(:has(input))::after {
+        content: '›'; flex-shrink: 0; color: rgba(229, 192, 123, 0.75); font-size: 22px; line-height: 1; margin-left: 2px;
+    }
+}
+
+/* ==========================================================================
+   排行頁頂部工具列（手機）：原本固定 60px 高的一排，7 顆按鈕被擠成直排字還超出螢幕。
+   改成兩列：☰＋角色名稱 → 可左右滑的按鈕列（搜尋框放最前面）
+   ========================================================================== */
+@media (max-width: 600px) {
+    #tab-rank .db-top-bar {
+        height: auto !important;
+        flex-wrap: wrap;
+        padding: 8px 10px !important;
+        gap: 8px !important;
+    }
+    #tab-rank .db-top-bar > div:first-child { flex: 1 1 100%; min-width: 0; gap: 10px !important; }
+    #tab-rank .db-top-bar > div:first-child > div:not(#db-build-wrap) { min-width: 0; flex: 0 1 auto; }
+    #tab-rank #db-top-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #tab-rank #db-build-wrap { min-width: 0; flex: 1 1 auto; }
+    #tab-rank .db-top-bar > div:last-child {
+        flex: 1 1 100%;
+        min-width: 0;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        gap: 6px !important;
+        padding-bottom: 2px;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+        -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent);
+        mask-image: linear-gradient(90deg, #000 88%, transparent);
+    }
+    #tab-rank .db-top-bar > div:last-child::-webkit-scrollbar { display: none; }
+    #tab-rank .db-top-bar > div:last-child > button,
+    #tab-rank .db-top-bar > div:last-child > #rank-refresh-hint {
+        flex: 0 0 auto;
+        white-space: nowrap;
+        min-height: 36px;
+        padding: 0 11px !important;
+        font-size: 0.82rem !important;
+        border-radius: 8px;
+        display: inline-flex;
+        align-items: center;
+    }
+    #tab-rank .db-top-bar > div:last-child > #db-search-input {
+        order: -1;
+        flex: 0 0 112px;
+        width: 112px !important;
+        min-height: 36px;
+        font-size: 16px !important;
+    }
+}
     </style>
 </head>
 
@@ -60015,7 +60187,7 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
     if (window.__gzBeta) return;
 
     var BETA = window.__gzBeta = {
-        version: '2026.12.15-β2',
+        version: '2026.12.15-β3',
         stable: '20260828.html',
         key: function (k) { return 'gzbeta_' + k; }
     };
@@ -60144,6 +60316,9 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
     window.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape' || e.defaultPrevented) return;
         if (closeOverlay()) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+        // 選單搜尋框有字時，Esc 先清空搜尋（交給搜尋框自己處理），再按一次才關視窗
+        var t = e.target;
+        if (t && t.closest && t.closest('.gzb-fl-search') && t.value) return;
         if (lsGet('esc', 'on') !== 'on') return;
         if (closeTopModal()) { e.preventDefault(); e.stopImmediatePropagation(); }
     }, true);
@@ -60168,7 +60343,13 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
             try { history.go(-k); } catch (e) { suppressPop--; }
         }
     }
-    function scheduleSync() { if (!syncTimer) syncTimer = setTimeout(syncHistory, 120); }
+    // 有些視窗開啟時有淡入動畫（剛開時透明度是 0），所以 0.5 秒後再確認一次
+    var syncLate = null;
+    function scheduleSync() {
+        if (!syncTimer) syncTimer = setTimeout(syncHistory, 120);
+        clearTimeout(syncLate);
+        syncLate = setTimeout(syncHistory, 520);
+    }
     window.addEventListener('popstate', function () {
         if (suppressPop > 0) { suppressPop--; return; }
         if (!backEnabled()) return;
@@ -60567,7 +60748,9 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
         'β2 手機：視窗開著時隱藏頂端 ℹ️ 浮動鈕，不再蓋住標題和關閉鈕',
         'β2 手機：全螢幕視窗關掉看不出差別的背景模糊，捲動更順',
         'β2 載入：字型不擋第一個畫面、導覽與彩帶元件用到才下載、移除開頁時的強制排版',
-        'β2 修正：closeAllModals() 漏關的視窗；入門手機自動開啟效能模式'
+        'β2 修正：closeAllModals() 漏關的視窗；入門手機自動開啟效能模式',
+        'β3 選單：頂部即時搜尋、最近使用、手機卡片精簡成一行說明',
+        'β3 聲骸庫：手機工具列重新排列，按鈕不再擠成直排字'
     ];
     function seg(name, value, opts) {
         return '<div class="gzb-seg" data-seg="' + name + '">' + opts.map(function (o) {
@@ -60757,6 +60940,135 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
        啟動
        ====================================================================== */
     /* ======================================================================
+       12. 選單（功能導航列表）：即時搜尋＋最近使用
+           打字就篩選卡片、沒有符合的分類會一起隱藏；點過的功能會出現在最上方「最近使用」
+       ====================================================================== */
+    var FL_RECENT_MAX = 4;
+    function flRecent() { try { return JSON.parse(lsGet('fl_recent', '[]')) || []; } catch (e) { return []; } }
+    function flCardKey(card) { var t = $('.feature-card-title', card); return t ? (t.getAttribute('data-lang-zh') || cleanText(t.textContent)) : ''; }
+    function flMatch(hay, title, q) {
+        var terms = q.split(/\s+/).filter(Boolean);
+        for (var i = 0; i < terms.length; i++) {
+            var t = terms[i];
+            if (hay.indexOf(t) > -1) continue;
+            // 中文逐字模糊：「開詞」也能找到「模擬開詞條」
+            var j = 0, ok = true;
+            for (var k = 0; k < t.length; k++) { j = title.indexOf(t[k], j); if (j < 0) { ok = false; break; } j++; }
+            if (!ok) return false;
+        }
+        return true;
+    }
+    function enhanceFeatureList() {
+        var modal = document.getElementById('feature-list-modal');
+        if (!modal || modal.__gzFl) return;
+        var scroll = $('.feature-list-scroll', modal), grid = $('.feature-grid', modal);
+        if (!scroll || !grid) return;
+        modal.__gzFl = true;
+
+        var bar = el('div', { class: 'gzb-fl-bar' },
+            '<label class="gzb-fl-search">' +
+            '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7.5"/><path d="M20.5 20.5 16.3 16.3"/></svg>' +
+            '<input type="search" autocomplete="off" spellcheck="false" enterkeyhint="search">' +
+            '<button type="button" class="gzb-fl-clear" hidden>×</button></label>' +
+            '<div class="gzb-fl-recent" hidden></div>');
+        scroll.insertBefore(bar, scroll.firstChild);
+        var input = $('input', bar), clear = $('.gzb-fl-clear', bar), recentBox = $('.gzb-fl-recent', bar);
+        var empty = el('div', { class: 'gzb-fl-empty', hidden: '' });
+        grid.appendChild(empty);
+
+        function labels() {
+            input.placeholder = T('搜尋功能，例如：排行、DPS、圖片、權重', 'Search features, e.g. rank, DPS, image');
+            input.setAttribute('aria-label', T('搜尋功能', 'Search features'));
+            clear.setAttribute('aria-label', T('清除', 'Clear'));
+            empty.textContent = T('找不到符合的功能，換個關鍵字試試', 'No matching feature');
+        }
+        function buildIndex() {
+            return $$('.feature-card', grid).map(function (c) {
+                var t = $('.feature-card-title', c), d = $('.feature-card-desc', c);
+                var title = ((t && (t.getAttribute('data-lang-zh') || '') + ' ' + (t.getAttribute('data-lang-en') || '') + ' ' + t.textContent) || '').toLowerCase();
+                var desc = ((d && (d.getAttribute('data-lang-zh') || '') + ' ' + (d.getAttribute('data-lang-en') || '') + ' ' + d.textContent) || '').toLowerCase();
+                return { c: c, title: title, hay: title + ' ' + desc + ' ' + (c.getAttribute('onclick') || '').toLowerCase() };
+            });
+        }
+        var index = null;
+        function apply() {
+            var q = input.value.trim().toLowerCase();
+            if (!index) index = buildIndex();
+            var any = false;
+            index.forEach(function (x) {
+                var ok = !q || flMatch(x.hay, x.title, q);
+                x.c.classList.toggle('gzb-hide', !ok);
+                if (ok) any = true;
+            });
+            $$('.feature-section', grid).forEach(function (sec) {
+                var n = sec.nextElementSibling, vis = false;
+                while (n && !n.classList.contains('feature-section')) {
+                    if (n.classList.contains('feature-card') && !n.classList.contains('gzb-hide')) { vis = true; break; }
+                    n = n.nextElementSibling;
+                }
+                sec.classList.toggle('gzb-hide', !!q && !vis);
+            });
+            empty.hidden = any;
+            clear.hidden = !q;
+            scroll.classList.toggle('gzb-searching', !!q);
+            if (q) grid.scrollTop = 0;
+        }
+        function renderRecent() {
+            var keys = flRecent(), cards = $$('.feature-card', grid), html = '';
+            keys.forEach(function (k, i) {
+                var card = cards.filter(function (c) { return flCardKey(c) === k; })[0];
+                if (!card) return;
+                var t = $('.feature-card-title', card), icon = cleanText(($('.feature-card-icon-box', card) || {}).textContent || '').slice(0, 2);
+                var label = cleanText(t.getAttribute(isEn() ? 'data-lang-en' : 'data-lang-zh') || t.textContent).replace(/\s*[\(（].*$/, '');
+                html += '<button type="button" data-k="' + esc(k) + '"><span>' + esc(icon) + '</span>' + esc(label) + '</button>';
+            });
+            recentBox.innerHTML = html ? '<span class="lbl">' + T('最近', 'Recent') + '</span>' + html : '';
+            recentBox.hidden = !html;
+        }
+        input.addEventListener('input', apply);
+        input.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                var first = $$('.feature-card', grid).filter(function (c) { return !c.classList.contains('gzb-hide'); })[0];
+                if (first && input.value.trim()) first.click();
+            } else if (e.key === 'Escape' && input.value) {
+                e.preventDefault(); e.stopPropagation(); input.value = ''; apply();
+            }
+        });
+        clear.addEventListener('click', function (e) { e.preventDefault(); input.value = ''; apply(); input.focus(); });
+        recentBox.addEventListener('click', function (e) {
+            var b = e.target.closest('button[data-k]');
+            if (!b) return;
+            var card = $$('.feature-card', grid).filter(function (c) { return flCardKey(c) === b.getAttribute('data-k'); })[0];
+            if (card) card.click();
+        });
+        // 記錄點過的功能（勾選框那張不算）
+        grid.addEventListener('click', function (e) {
+            var card = e.target.closest('.feature-card');
+            if (!card || $('input', card)) return;
+            var k = flCardKey(card);
+            if (!k) return;
+            var l = flRecent().filter(function (x) { return x !== k; });
+            l.unshift(k);
+            lsSet('fl_recent', JSON.stringify(l.slice(0, FL_RECENT_MAX)));
+        }, true);
+
+        BETA.flReset = function () { labels(); input.value = ''; index = null; apply(); renderRecent(); };
+        BETA.flReset();
+    }
+    function patchOpenFeatureList() {
+        if (typeof window.openFeatureList !== 'function' || window.openFeatureList.__gz) return;
+        var orig = window.openFeatureList;
+        var patched = function () {
+            var r = orig.apply(this, arguments);
+            try { enhanceFeatureList(); if (BETA.flReset) BETA.flReset(); } catch (e) { console.warn(e); }
+            return r;
+        };
+        patched.__gz = true;
+        window.openFeatureList = patched;
+    }
+
+    /* ======================================================================
        11. closeAllModals() 補漏：原本的清單少了「評分級距說明」「圖片生成」等視窗，
            從功能導航切到別的功能時，舊視窗會留在畫面上蓋住新視窗
        ====================================================================== */
@@ -60781,6 +61093,8 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
 
     function boot() {
         patchCloseAllModals();
+        patchOpenFeatureList();
+        enhanceFeatureList();
         mountTab();
         bindRecent();
         startModalObserver();
