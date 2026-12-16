@@ -15375,6 +15375,35 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
     #comparison-modal .feature-table th, #comparison-modal .feature-table td { padding: 6px 6px !important; }
 }
     </style>
+<style id="gzt-style">
+    /* gzt：電腦版結果面板只留一個捲動區（原本內層固定 540px 又被外框裁切），五件聲骸一次看完 */
+    @media (min-width: 901px) {
+        .result-box { overflow-x: hidden !important; overflow-y: auto !important; overscroll-behavior: contain; }
+        .result-box > #tab-analysis.tab-content.active { max-height: none !important; overflow: visible !important; flex: 0 0 auto !important; padding-bottom: 24px !important; }
+        #tab-analysis .table-scroll { flex: 0 0 auto !important; overflow: visible !important; max-height: none !important; height: auto !important; padding-bottom: 0 !important; }
+        #result-table { white-space: normal !important; width: 100% !important; margin-bottom: 0 !important; }
+        #result-table tr > td:first-child:not([colspan]) { width: 76px; white-space: nowrap; }
+        #result-table .score-row-top, #result-table .score-main-block { flex-wrap: wrap; justify-content: center; gap: 4px 8px; }
+        #result-table .score-grade, #result-table .score-pct-text, #result-table .score-sub-text, #result-table .diff-badge,
+        #result-table .main-stat-val, #result-table .sub-stat-val { white-space: nowrap; }
+        #result-table .sub-stat-row { gap: 6px; }
+        #result-table .sub-stat-name { min-width: 0; overflow-wrap: anywhere; }
+        .result-box .tab-btn { white-space: nowrap; }
+    }
+    @media (min-width: 901px) and (max-width: 1366px) {
+        #result-table tr > td:not([colspan]) { padding-left: 6px !important; padding-right: 6px !important; }
+    }
+    /* 報告：和舊紀錄比較 */
+    .gzf-vs { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 800; border: 1px solid var(--gzf-line); background: #161b26; color: var(--gzf-sub); cursor: pointer; font-family: inherit; position: relative; z-index: 1; }
+    .gzf-vs small { font-weight: 600; color: var(--gzf-dim); }
+    .gzf-vs.up { color: #4ade80; border-color: rgba(74, 222, 128, .35); background: rgba(74, 222, 128, .08); }
+    .gzf-vs.down { color: #f87171; border-color: rgba(248, 113, 113, .35); background: rgba(248, 113, 113, .08); }
+    .gzf-meter-track .gzf-prev, .gzf-bar .gzf-prev { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: rgba(255, 255, 255, .85); box-shadow: 0 0 0 1px rgba(0, 0, 0, .45); z-index: 2; }
+    .gzf-pct small { display: block; font-size: 0.66rem; font-weight: 800; line-height: 1.1; margin-top: 2px; }
+    .gzf-pct small.up { color: #4ade80; } .gzf-pct small.down { color: #f87171; } .gzf-pct small.same { color: var(--gzf-dim); }
+    .gzf-vs-sel { max-width: 46%; background: #161b26; color: var(--gzf-sub); border: 1px solid var(--gzf-line); border-radius: 8px; padding: 4px 6px; font: inherit; font-size: 0.72rem; }
+    .gzf-legend i.gzf-prev-key { width: 2px; height: 10px; border-radius: 0; background: rgba(255, 255, 255, .85); }
+</style>
 </head>
 
 <body class="is-login-mode">
@@ -35220,7 +35249,7 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                     showMsg(g_lang === 'en' ? "Too many requests. Please try again later." : "短時間內請求次數過於頻繁，請稍後再試。");
                     return null;
                 }
-                if (json.result === 'success') {
+                if (json.result === 'success' && json.myRank > 0 && json.total > 0) {
                     const topPct = (json.myRank / json.total) * 100;
                     const prStr = topPct <= 50 ? `前${Math.max(1, Math.round(topPct))}%` : `後${Math.max(1, Math.round(100 - topPct))}%`;
                     g_lastRankInfo = { rank: json.myRank, total: json.total, pr: prStr, score: json.myScore };
@@ -38455,7 +38484,7 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                 const apiActionUrl = buildApiActionUrl(url, 'getRank') + `&uid=${g_currentUserUid}&role=${encodeURIComponent(role)}&buildName=${encodeURIComponent(buildName)}`;
                 const res = await fetch(apiActionUrl);
                 const json = await res.json();
-                if (json.result === 'success') {
+                if (json.result === 'success' && json.myRank > 0 && json.total > 0) {
                     const topPct = (json.myRank / json.total) * 100;
                     const prStr = topPct <= 50 ? `前${Math.max(1, Math.round(topPct))}%` : `後${Math.max(1, Math.round(100 - topPct))}%`;
                     document.getElementById('rank-text-simple').innerText = `#${json.myRank}/${json.total} (${prStr})`;
@@ -46363,6 +46392,126 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                 return null;
             }
         }
+        /* ── gzd：共用配裝診斷（AI 泡泡與「如何提升」卡片共用同一套判定，結論一致）
+           規則沿用現行版 AI 診斷（改進建議 <60%、配比/充能/面板診斷），
+           但暴擊、充能改用實際面板：角色基礎 + 聲骸主詞條 + 副詞條 + 武器，並加入暴擊溢出提醒。 ── */
+        function getBuildDiagnosis(echoes, global, chains, weights) {
+            const w = weights || {};
+            const wv = k => parseFloat(w[k]) || 0;
+            const out = { items: [], score: 0, minIdx: -1, minScore: 999, panel: null, hasDoubleCrit: false, subCR: 0, subCD: 0, subER: 0, subAtk: 0 };
+            if (!Array.isArray(echoes) || !echoes.length) return out;
+            const hasW = Object.keys(w).some(k => !k.startsWith('_'));
+            let tS = 0, tM = 0;
+            echoes.forEach((e, i) => {
+                if (!e) return;
+                if (hasW && typeof calculateEchoScore === 'function') {
+                    const r = calculateEchoScore(e, w);
+                    if (r && r.maxTheoretical > 0) {
+                        tS += r.score; tM += r.maxTheoretical;
+                        const p = Math.min(100, r.score / r.maxTheoretical * 125);
+                        if (p > 0 && p < out.minScore) { out.minScore = p; out.minIdx = i; }
+                    }
+                }
+                const names = (e.subs || []).map(s => s && s.name);
+                if (names.includes('暴擊') && names.includes('暴擊傷害')) out.hasDoubleCrit = true;
+                try { const cv = getCVInfo(e); out.subCR += parseFloat(cv.cr) || 0; out.subCD += parseFloat(cv.cd) || 0; } catch (err) { }
+                (e.subs || []).forEach(s => {
+                    if (!s || !s.name) return;
+                    if (s.name === '共鳴效率') out.subER += parseFloat(s.val) || 0;
+                    if (String(s.name).includes('攻擊') && String(s.val || '').includes('%')) out.subAtk += parseFloat(s.val) || 0;
+                });
+            });
+            out.score = tM > 0 ? Math.min(100, tS / tM * 125) : 0;
+            const panel = (typeof computeCompareEffectiveStats === 'function') ? computeCompareEffectiveStats({ global: global || {}, echoes, chains: chains || [] }, w) : null;
+            out.panel = panel;
+            const CR = panel ? panel.crTotal : out.subCR + 5;
+            const CD = panel ? panel.cdTotal : out.subCD + 150;
+            const f1 = v => (Math.round(v * 10) / 10).toFixed(1);
+            const push = it => out.items.push(it);
+
+            // 1) 改進建議：最弱的一顆 < 60%
+            if (out.minIdx >= 0 && out.minScore < 60) {
+                const e = echoes[out.minIdx];
+                const subNames = (e.subs || []).map(s => s && s.name);
+                const crit = Object.entries(w).filter(([n, v]) => !n.startsWith('_') && v >= 0.8 && !subNames.includes(n)).sort((a, b) => b[1] - a[1])[0];
+                const costN = String(e.cost || '').split('-')[0] || '?';
+                const miss = crit ? `，且欠缺高收益的『${crit[0]}』` : '';
+                const missEn = crit ? ` and is missing high-value "${(typeof statLabel === 'function') ? statLabel(crit[0]) : crit[0]}"` : '';
+                push({
+                    kind: 'weak', echo: out.minIdx, ico: '🔁',
+                    title: `優先汰換 ${out.minIdx + 1} 號聲骸`, titleEn: `Replace echo #${out.minIdx + 1} first`,
+                    sub: `${costN}C · 評分 ${f1(out.minScore)}%${miss}`, subEn: `${costN}-cost · ${f1(out.minScore)}%${missEn}`,
+                    zh: `改進建議：${out.minIdx + 1} 號聲骸（${costN}C）評分偏低 (${f1(out.minScore)}%)${miss}，建議優先汰換。💡`,
+                    en: `Improvement Tip: Echo #${out.minIdx + 1} (${costN}-cost) scores low (${f1(out.minScore)}%)${missEn} — prioritize replacing it. 💡`
+                });
+            }
+            // 2) 配比診斷（面板暴擊含角色 5%、4C 主詞條與武器）；暴擊權重為 0 的角色（如奶媽）不談雙爆
+            if (wv('暴擊') > 0) {
+                if (CR > 100) {
+                    push({
+                        kind: 'crit', ico: '⚠️',
+                        title: `暴擊溢出 ${f1(CR - 100)}%`, titleEn: `CRIT overflows by ${f1(CR - 100)}%`,
+                        sub: `面板暴擊 ${f1(CR)}%（上限 100%），多出的暴擊不加傷害`, subEn: `Panel CRIT ${f1(CR)}% (cap 100%) — the excess adds nothing`,
+                        zh: `配比診斷：面板暴擊 ${f1(CR)}% 已溢出 ${f1(CR - 100)}%，多出的暴擊不會再增加傷害，建議把部分暴擊詞條換成暴傷（或 4C 改用暴擊傷害主詞條）。⚠️`,
+                        en: `Ratio Diagnosis: Panel Crit Rate ${f1(CR)}% overflows by ${f1(CR - 100)}% — the excess adds no damage. Swap some Crit Rate for Crit DMG (or a Crit DMG 4-cost main). ⚠️`
+                    });
+                } else if (CR < 50 && out.subCD > 30) {
+                    push({
+                        kind: 'crit', ico: '🎯',
+                        title: '暴擊率偏低', titleEn: 'Low CRIT Rate',
+                        sub: `面板暴擊僅 ${f1(CR)}%（含主詞條與武器）`, subEn: `Panel CRIT only ${f1(CR)}% (incl. main stats & weapon)`,
+                        zh: `配比診斷：面板暴擊率僅 ${f1(CR)}% 難以穩定發揮，建議優先補強『暴擊率』。⚖️`,
+                        en: `Ratio Diagnosis: Panel Crit Rate only ${f1(CR)}% — inconsistent output; prioritize "Crit Rate". ⚖️`
+                    });
+                } else if (CR > 85 && CD < 200) {
+                    push({
+                        kind: 'crit', ico: '💥',
+                        title: '暴傷偏弱', titleEn: 'Low CRIT DMG',
+                        sub: `面板暴擊 ${f1(CR)}%・暴傷 ${f1(CD)}%`, subEn: `Panel CRIT ${f1(CR)}% / CRIT DMG ${f1(CD)}%`,
+                        zh: `配比診斷：暴擊率充足 (${f1(CR)}%) 但暴傷偏弱 (${f1(CD)}%)，建議 4C 改用『暴擊傷害』主詞條提升上限。💥`,
+                        en: `Ratio Diagnosis: Crit Rate is sufficient (${f1(CR)}%) but Crit DMG is low (${f1(CD)}%) — try a "Crit DMG" 4-cost main stat. 💥`
+                    });
+                } else if (!out.hasDoubleCrit && out.score < 70) {
+                    push({
+                        kind: 'crit', ico: '🎯',
+                        title: '缺少雙爆詞條', titleEn: 'Missing double-crit',
+                        sub: '雙爆是核心乘區，之後以此為優先', subEn: 'Double-crit is a core multiplier',
+                        zh: `配比診斷：多件裝備缺少『雙爆』。雙爆為核心乘區，建議後續以此為優先目標。🎯`,
+                        en: `Ratio Diagnosis: Multiple pieces lack double-crit. Double-crit is a core multiplier — prioritize this going forward. 🎯`
+                    });
+                }
+            }
+            // 3) 充能診斷（不足：算所有來源；溢出：只看副詞條，與現行版一致）
+            const erBonus = panel ? Math.max(0, panel.er - 100) : out.subER;
+            if (wv('共鳴效率') >= 0.8 && erBonus < 15) {
+                push({
+                    kind: 'er', ico: '🔋',
+                    title: '共鳴效率不足', titleEn: 'Low Energy Regen',
+                    sub: `效率加成僅 ${f1(erBonus)}%（含主詞條與武器）`, subEn: `Only +${f1(erBonus)}% (incl. main stats & weapon)`,
+                    zh: `充能診斷：大招依賴度高但共鳴效率加成僅 ${f1(erBonus)}%。恐導致技能斷檔，建議補強充能。🔋`,
+                    en: `Energy Diagnosis: High Liberation reliance but only +${f1(erBonus)}% Energy Regen — may cause downtime; increase Energy Regen. 🔋`
+                });
+            } else if (w['共鳴效率'] && wv('共鳴效率') <= 0.1 && out.subER > 25) {
+                push({
+                    kind: 'er', ico: '♻️',
+                    title: '副詞條充能過多', titleEn: 'Too much Energy Regen',
+                    sub: `副詞條共鳴效率 ${f1(out.subER)}%，此角色用不到`, subEn: `${f1(out.subER)}% ER from subs, not needed`,
+                    zh: `充能診斷：實戰不依賴充能但副詞條充能達 ${f1(out.subER)}%。建議替換為攻擊或雙爆提升傷害。♻️`,
+                    en: `Energy Diagnosis: Liberation not needed but sub-stat Energy Regen is ${f1(out.subER)}% — replace with ATK or double-crit. ♻️`
+                });
+            }
+            // 4) 面板診斷：大攻擊
+            if (wv('攻擊百分比') >= 0.8 && out.subAtk < 25) {
+                push({
+                    kind: 'atk', ico: '🗡️',
+                    title: '攻擊% 詞條偏少', titleEn: 'Few ATK% rolls',
+                    sub: `副詞條攻擊% 合計 ${f1(out.subAtk)}%`, subEn: `ATK% from subs: ${f1(out.subAtk)}%`,
+                    zh: `面板診斷：『大攻擊』收益極高但副詞條攻擊% 合計僅 ${f1(out.subAtk)}%。建議補強攻擊詞條提升底盤。🗡️`,
+                    en: `Panel Diagnosis: ATK% is highly valued but your ATK% sub-stats total only ${f1(out.subAtk)}% — add ATK% rolls. 🗡️`
+                });
+            }
+            return out;
+        }
         function renderComparison() {
             const history = getVisibleHistory();
             const val1 = document.getElementById('compare-select-1').value;
@@ -53389,11 +53538,15 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                             analysisQuotes.push(`數值反饋：當前約 ${score.toFixed(1)} 分，包含 ${validTotal} 個有效加成詞條。📊`);
                             analysisQuotesEn.push(`Score Feedback: Current ~${score.toFixed(1)} pts with ${validTotal} effective sub-stat rolls. 📊`);
                         }
-                        if (hasDoubleCrit) {
+                        const _diag = (typeof getBuildDiagnosis === 'function') ? (function () { try { return getBuildDiagnosis(g_echoesData, g_globalData, typeof g_chains !== 'undefined' ? g_chains : [], weights); } catch (err) { return null; } })() : null;
+                        if (hasDoubleCrit && (parseFloat(weights['暴擊']) || 0) > 0 && !(_diag && _diag.panel && _diag.panel.overflow > 0)) {
                             analysisQuotes.push("配比分析：具備完美雙爆屬性，核心輸出價值極高！⚔️");
                             analysisQuotesEn.push("Ratio Analysis: Perfect double-crit achieved — extremely high core DPS value! ⚔️");
                         }
 
+                        if (_diag) {
+                            _diag.items.forEach(it => { analysisQuotes.push(it.zh); analysisQuotesEn.push(it.en); });
+                        } else {
                         if (minEcho && minScore < 60) {
                             let missingCritical = "";
                             let missingCriticalEn = "";
@@ -53450,6 +53603,7 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                         if (weights["攻擊百分比"] >= 0.8 && totalAtkPct < 25) {
                             analysisQuotes.push(`面板診斷：『大攻擊』收益極高但加成僅 ${totalAtkPct.toFixed(1)}%。建議補強攻擊詞條提升底盤。🗡️`);
                             analysisQuotesEn.push(`Panel Diagnosis: ATK% is highly valued but your total ATK% bonus is only ${totalAtkPct.toFixed(1)}% — increase ATK sub-stats. 🗡️`);
+                        }
                         }
                     }
                     quotes = analysisQuotes.length > 0 ? analysisQuotes.concat(this.baseQuotes) : this.baseQuotes;
@@ -62053,72 +62207,107 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                 return out;
             });
             const pct = tM > 0 ? Math.min(100, (tS / tM) * 125) : 0;
+            const prev = findPrevRecord(role, w);
             const desc = String(build.desc || '');
             const erM = desc.match(/推薦效率\s*[（(]?\s*(\d{2,3})\s*%/);
             return {
                 role, build, builds, bIdx, w, maxW, list, pct, tS, tM, cr, cd, cv: cr * 2 + cd, eff, subsTotal,
-                er, erTarget: erM ? parseInt(erM[1], 10) : 0,
+                er, erTarget: erM ? parseInt(erM[1], 10) : 0, prev,
                 chains: (typeof g_chains !== 'undefined' && Array.isArray(g_chains)) ? g_chains : []
             };
         }
 
-        // ---------- 如何提升：依預估提升幅度排序 ----------
+        // ---------- 同角色舊紀錄（與完整數據的「同角色歷史比對」同一個對象）----------
+        const shortDate = (ts) => {
+            const d = String(ts || '').split(/[ ,]/)[0];
+            const p = d.split(/[\/\-]/);
+            if (p.length === 3) return p[0].length === 4 ? `${+p[1]}/${+p[2]}` : `${+p[0]}/${+p[1]}`;
+            return d || '—';
+        };
+        function findPrevRecord(role, w) {
+            let hist = [];
+            try { hist = JSON.parse(localStorage.getItem('ww_history') || '[]'); } catch (e) { return null; }
+            const cur = (typeof g_currentEntryId !== 'undefined') ? g_currentEntryId : null;
+            const same = hist.filter(h => h && h.global && h.global.role === role && String(h.id) !== String(cur) && Array.isArray(h.echoes) && h.echoes.length);
+            if (!same.length) return null;
+            const tid = window._selectedRoleCompareTargetId;
+            const rec = same.find(h => String(h.id) === String(tid)) || same[0];
+            let tS = 0, tM = 0, cr = 0, cd = 0;
+            const pcts = rec.echoes.map(e => {
+                if (!e) return null;
+                try { const cv = getCVInfo(e); cr += num(cv.cr); cd += num(cv.cd); } catch (err) { }
+                const r = calculateEchoScore(e, w);
+                if (!r) return null;
+                tS += r.score; tM += r.maxTheoretical;
+                return Math.min(100, r.percentage * 1.25);
+            });
+            if (!tM) return null;
+            return { rec, same, pct: Math.min(100, (tS / tM) * 125), pcts, cv: cr * 2 + cd, date: shortDate(rec.ts) };
+        }
+        const deltaCls = (d) => d > 0.05 ? 'up' : (d < -0.05 ? 'down' : 'same');
+        const deltaTxt = (d, digits) => d > 0.05 ? `▲${fx(d, digits)}` : (d < -0.05 ? `▼${fx(-d, digits)}` : '＝');
+
+        // ---------- 如何提升：與 AI 診斷泡泡共用 getBuildDiagnosis，結論一致 ----------
         function buildSuggestions(m) {
             const out = [];
             const valid = m.list.filter(x => x.res);
             if (!valid.length || !m.tM) return out;
+            const diag = (typeof getBuildDiagnosis === 'function')
+                ? (function () { try { return getBuildDiagnosis(m.list.map(x => x.e), g_globalData, m.chains, m.w); } catch (err) { return null; } })()
+                : null;
+            m.diag = diag;
+            const en = (typeof g_lang !== 'undefined' && g_lang === 'en');
             const effPts = [];
             valid.forEach(x => x.subs.forEach(s => { if (s.w > 0) effPts.push(s.pts); }));
             const avgEff = effPts.length ? effPts.reduce((a, b) => a + b, 0) / effPts.length : 0;
-
-            // 1. 最弱的聲骸
-            const sorted = [...valid].sort((a, b) => a.pct - b.pct);
-            const weak = sorted[0];
-            const others = valid.filter(x => x !== weak);
-            const avgOthers = others.length ? others.reduce((a, x) => a + x.pct, 0) / others.length : 80;
-            const target = Math.min(100, Math.max(80, avgOthers));
-            const weakGain = (target - weak.pct) * weak.res.maxTheoretical / m.tM;
-            if (weak.pct < 90 && weakGain >= 0.8) {
-                out.push({
-                    ico: '🔁', echo: weak.i,
-                    title: T(`優先換 ${weak.i + 1} 號聲骸`, `Replace echo #${weak.i + 1} first`),
-                    sub: T(`目前 ${fx(weak.pct, 0)}%，拉到 ${fx(target, 0)}% 左右`, `Now ${fx(weak.pct, 0)}%, aim for ~${fx(target, 0)}%`),
-                    gain: weakGain
+            const gainForEcho = idx => {
+                const x = valid.find(v => v.i === idx); if (!x) return 0;
+                const others = valid.filter(v => v !== x);
+                const avgOthers = others.length ? others.reduce((a, v) => a + v.pct, 0) / others.length : 80;
+                const target = Math.min(100, Math.max(80, avgOthers));
+                return Math.max(0, (target - x.pct) * x.res.maxTheoretical / m.tM);
+            };
+            if (diag) {
+                diag.items.forEach(it => {
+                    out.push({
+                        ico: it.ico, kind: it.kind === 'weak' ? undefined : (it.kind === 'crit' ? 'crit' : it.kind), echo: it.echo,
+                        title: en ? it.titleEn : it.title, sub: en ? it.subEn : it.sub,
+                        gain: it.kind === 'weak' ? gainForEcho(it.echo) : 0, pri: it.kind === 'weak' ? 3 : 2
+                    });
                 });
             }
-            // 2. 無效副詞條最多的聲骸
+            // 無效副詞條最多的聲骸（不與上面重複）
             const junk = valid.map(x => ({ x, bad: x.subs.filter(s => s.w <= 0) }))
-                .filter(o => o.bad.length >= 2 && o.x !== (out[0] && valid.find(v => v.i === out[0].echo)))
+                .filter(o => o.bad.length >= 2 && !out.some(s => s.echo === o.x.i))
                 .sort((a, b) => b.bad.length - a.bad.length)[0];
             if (junk) {
                 const names = [...new Set(junk.bad.map(s => short(s.name)))].slice(0, 3).join('、');
                 out.push({
-                    ico: '🧹', echo: junk.x.i,
+                    ico: '🧹', echo: junk.x.i, pri: 1,
                     title: T(`${junk.x.i + 1} 號有 ${junk.bad.length} 條無效詞條`, `Echo #${junk.x.i + 1}: ${junk.bad.length} useless subs`),
                     sub: T(`${names} 對此角色沒有分數`, `${names} give no score for this build`),
                     gain: junk.bad.length * avgEff * 1.25 / m.tM * 100
                 });
             }
-            // 3. 雙暴比例
-            const wCR = weightOf(m.w, '暴擊'), wCD = weightOf(m.w, '暴擊傷害');
-            if (wCR > 0 && wCD > 0 && m.cr + m.cd > 0) {
-                const ratio = m.cr > 0 ? m.cd / m.cr : 99;
-                if (ratio > 2.6) {
-                    out.push({ ico: '🎯', kind: 'crit', title: T('暴擊偏低', 'Low CRIT Rate'), sub: T(`暴擊 ${fx(m.cr, 1)}%・暴傷 ${fx(m.cd, 1)}%，理想約 1:2`, `CRIT ${fx(m.cr, 1)}% / CRIT DMG ${fx(m.cd, 1)}%, aim ~1:2`), gain: 0 });
-                } else if (ratio < 1.4) {
-                    out.push({ ico: '💥', kind: 'crit', title: T('暴傷偏低', 'Low CRIT DMG'), sub: T(`暴擊 ${fx(m.cr, 1)}%・暴傷 ${fx(m.cd, 1)}%，理想約 1:2`, `CRIT ${fx(m.cr, 1)}% / CRIT DMG ${fx(m.cd, 1)}%, aim ~1:2`), gain: 0 });
-                }
-            }
-            // 4. 主詞條對此角色無效
+            // 主詞條對此角色無效
             valid.forEach(x => {
                 const main = String(x.e.main1 || '');
                 if (!main || out.some(o => o.echo === x.i && o.kind === 'main')) return;
                 if (hasWeightKey(m.w, main) && weightOf(m.w, main) <= 0) {
-                    out.push({ ico: '⚠️', kind: 'main', echo: x.i, title: T(`${x.i + 1} 號主詞條不合適`, `Echo #${x.i + 1}: wrong main stat`), sub: T(`${short(main)} 對此角色沒有分數`, `${short(main)} gives no score for this build`), gain: 0.01 });
+                    out.push({ ico: '⚠️', kind: 'main', echo: x.i, pri: 1, title: T(`${x.i + 1} 號主詞條不合適`, `Echo #${x.i + 1}: wrong main stat`), sub: T(`${short(main)} 對此角色沒有分數`, `${short(main)} gives no score for this build`), gain: 0.01 });
                 }
             });
-            out.sort((a, b) => (b.gain || 0) - (a.gain || 0));
-            return out.slice(0, 3);
+            // 都沒有明顯短板時，才給「下一步」：分數最低、仍低於 80% 的那顆
+            if (!out.length) {
+                const weak = [...valid].sort((a, b) => a.pct - b.pct)[0];
+                const g = weak ? gainForEcho(weak.i) : 0;
+                if (weak && weak.pct < 80 && g >= 0.8) {
+                    out.push({ ico: '📈', echo: weak.i, pri: 0, title: T(`下一步：${weak.i + 1} 號聲骸`, `Next: echo #${weak.i + 1}`), sub: T(`目前 ${fx(weak.pct, 0)}%，是最有提升空間的一顆`, `Now ${fx(weak.pct, 0)}% — most room to grow`), gain: g });
+                }
+            }
+            // 排序：汰換建議 > 配比/充能/攻擊診斷 > 其他；同級再依預估提升
+            out.sort((a, b) => (b.pri - a.pri) || ((b.gain || 0) - (a.gain || 0)));
+            return out.slice(0, 4);
         }
 
         // ---------- 點陣數字（5x7）----------
@@ -62213,10 +62402,11 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                     <div class="gzf-grade"><span class="gzf-pill" style="background:${t.c}">${tierName(t)}</span><small>${fx(m.tS * 1.25, 0)} / ${fx(m.tM, 0)}</small></div>
                 </div>
                 <div class="gzf-meter" style="--gzf-m-c:${t.hex}">
-                    <div class="gzf-meter-track"><div class="gzf-meter-fill" data-w="${fx(m.pct, 1)}"></div></div>
+                    <div class="gzf-meter-track"><div class="gzf-meter-fill" data-w="${fx(m.pct, 1)}"></div>${m.prev ? `<s class="gzf-prev" style="left:${fx(m.prev.pct, 1)}%" title="${T('比較的舊紀錄', 'Compared record')} ${fx(m.prev.pct, 1)}%"></s>` : ''}</div>
                     <div class="gzf-meter-ticks">${ticks}</div>
                 </div>
                 <div class="gzf-next">${nextTxt}</div>
+                ${m.prev ? (() => { const d = m.pct - m.prev.pct, c = deltaCls(d); return `<button type="button" class="gzf-vs ${c}" data-act="vs" title="${T('開啟雙欄完整比對', 'Open side-by-side compare')}">${c === 'same' ? T('和舊紀錄相同', 'Same as before') : `${d > 0 ? '▲' : '▼'} ${fx(Math.abs(d), 1)}%`} <small>${T('對比', 'vs')} ${esc(m.prev.date)} · ${fx(m.prev.pct, 1)}%</small></button>`; })() : ''}
                 <div class="gzf-kpis">
                     <div class="gzf-kpi" title="${T('暴擊×2 + 暴擊傷害', 'CRIT×2 + CRIT DMG')}"><label>${T('雙暴 CV', 'Crit Value')}</label><b>${fx(m.cv, 0)} <small>/210</small></b><div class="gzf-mini" style="width:100%"><i style="width:${cvPct * crW / 100}%;background:var(--gzf-cr)"></i><i style="width:${cvPct * (100 - crW) / 100}%;background:var(--gzf-cd)"></i></div></div>
                     <div class="gzf-kpi"><label>${T('有效詞條', 'Useful subs')}</label><b>${m.eff} <small>/${m.subsTotal || 25}</small></b><div class="gzf-mini"><i style="width:${m.subsTotal ? m.eff / m.subsTotal * 100 : 0}%;background:var(--gzf-gold)"></i></div></div>
@@ -62255,7 +62445,7 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
             return `<div class="gzf-card${coach && sugs.length ? ' gzf-coach' : ''}" data-coach="${T('先看這裡 👇', 'Start here 👇')}">
                 <div class="gzf-h"><h3><span class="gzf-ico">⬆</span>${T('如何提升', 'How to improve')}</h3>
                 <button type="button" class="gzf-q" data-tip="sug" aria-label="?">?</button></div>
-                <div class="gzf-tip" data-tip-box="sug">${T('依「預估總分提升」排序，越上面越值得先做。綠色數字是做完後總分大約能加多少。', 'Sorted by estimated score gain. Green numbers show roughly how much your total would rise.')}</div>
+                <div class="gzf-tip" data-tip-box="sug">${T('和 AI 診斷用同一套判定，越上面越值得先做。綠色數字是做完後總分大約能加多少；標「建議」的是暴擊配比、充能等調整。', 'Uses the same checks as the AI tips; top items first. Green numbers show roughly how much your total would rise; “Tip” items are crit balance / energy adjustments.')}</div>
                 ${body}
                 ${compHtml(m)}
             </div>`;
@@ -62276,20 +62466,26 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                 const main = e.main1 ? `${short(e.main1)} ${esc(e.main2 || '')}` : '';
                 const t = tierOf(x.pct);
                 const dots = (x.subs.length ? x.subs : [{}, {}, {}, {}, {}]).slice(0, 5).map(s => `<i class="${s.name && s.w <= 0 ? 'w0' : ''}" style="${s.name ? dotColor(s) : ''}"></i>`).join('');
+                const pp = m.prev && x.res ? m.prev.pcts[x.i] : null;
+                const dd = pp != null ? x.pct - pp : null;
                 return `<button type="button" class="gzf-echo" data-echo="${x.i}" aria-label="${T('聲骸', 'Echo')} ${x.i + 1} ${fx(x.pct, 0)}%">
                     <span class="gzf-slot">${cost ? cost + 'C' : '#' + (x.i + 1)}</span>
                     <span class="gzf-echo-mid">
                         <span class="gzf-echo-name"><em>${x.i + 1}. ${esc(name)}</em><small>${main}</small></span>
-                        <span class="gzf-bar"><u data-w="${fx(x.pct, 1)}" style="background:${t.c}"></u><s style="left:80%"></s></span>
+                        <span class="gzf-bar"><u data-w="${fx(x.pct, 1)}" style="background:${t.c}"></u><s style="left:80%"></s>${pp != null ? `<s class="gzf-prev" style="left:${fx(pp, 1)}%"></s>` : ''}</span>
                         <span class="gzf-dots">${dots}</span>
                     </span>
-                    <span class="gzf-pct" style="color:${t.c}">${x.res ? fx(x.pct, 0) + '%' : '—'}</span>
+                    <span class="gzf-pct" style="color:${t.c}">${x.res ? fx(x.pct, 0) + '%' : '—'}${dd != null ? `<small class="${deltaCls(dd)}">${deltaTxt(dd, 1)}</small>` : ''}</span>
                 </button>`;
             }).join('');
+            const vsSel = m.prev && m.prev.same.length
+                ? `<select class="gzf-vs-sel" aria-label="${T('比較對象', 'Compare with')}" onchange="window._selectedRoleCompareTargetId=this.value;renderTable(g_globalData,g_chains,g_echoesData)">${m.prev.same.map(h => `<option value="${esc(h.id)}"${String(h.id) === String(m.prev.rec.id) ? ' selected' : ''}>${T('對比', 'vs')} ${esc(h.ts ? `${shortDate(h.ts)} ${String(h.ts).replace(/^[^ ,]+[ ,]+/, '').replace(/:\d{2}(?=\D*$)/, '')}` : ('#' + h.id))}</option>`).join('')}</select>`
+                : `<span style="font-size:.72rem;color:var(--gzf-dim)">${T('點擊看詳情', 'Tap for details')}</span>`;
             return `<div class="gzf-card" style="margin-top:12px">
-                <div class="gzf-h"><h3><span class="gzf-ico">▥</span>${T('聲骸評分', 'Echo scores')}</h3><span style="font-size:.72rem;color:var(--gzf-dim)">${T('點擊看詳情', 'Tap for details')}</span></div>
+                <div class="gzf-h"><h3><span class="gzf-ico">▥</span>${T('聲骸評分', 'Echo scores')}</h3>${vsSel}</div>
                 <div class="gzf-echoes">${rows}</div>
                 <div class="gzf-legend">
+                    ${m.prev ? `<span><i class="gzf-prev-key"></i>${T('白線＝舊紀錄', 'White line = old record')} (${esc(m.prev.date)})</span>` : ''}
                     <span><i style="background:rgba(229,192,123,1)"></i>${T('高價值詞條', 'Key stat')}</span>
                     <span><i style="background:rgba(229,192,123,.4)"></i>${T('低價值', 'Minor')}</span>
                     <span><i style="border:1.5px solid #3a4253;box-sizing:border-box"></i>${T('無效', 'Useless')}</span>
@@ -62355,6 +62551,11 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
             if (a === 'share') { if (typeof generateShareImage === 'function') generateShareImage(); }
             else if (a === 'legacy') toggleLegacy();
             else if (a === 'tools') openTools();
+            else if (a === 'vs') {
+                const m = lastModel;
+                if (m && m.prev && typeof openDirectComparisonModal === 'function' && typeof g_currentEntryId !== 'undefined' && g_currentEntryId != null) openDirectComparisonModal(String(g_currentEntryId), String(m.prev.rec.id));
+                else toggleLegacy(true);
+            }
         }
 
         let legacyTemp = false; // 由「工具」暫時打開的分頁（排行 / 聲骸庫…），回到報告時自動收起
@@ -62455,10 +62656,29 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
         function openCritSheet() {
             const m = lastModel; if (!m) return;
             const tot = Math.max(1, m.cr * 2 + m.cd);
+            const d = m.diag || null;
+            const pn = d && d.panel;
+            const critItem = d ? d.items.find(it => it.kind === 'crit') : null;
+            let tip;
+            if (critItem) tip = (typeof g_lang !== 'undefined' && g_lang === 'en') ? critItem.en : critItem.zh;
+            else if (pn) {
+                const ideal = 100 + 2 * pn.crEff;
+                tip = pn.cdTotal < ideal - 30
+                    ? T(`以面板來看，暴傷 ${fx(pn.cdTotal, 0)}% 比最佳點（約 ${fx(ideal, 0)}%）少，之後優先補暴傷。`, `On the panel, CRIT DMG ${fx(pn.cdTotal, 0)}% is below the sweet spot (~${fx(ideal, 0)}%); prioritise CRIT DMG.`)
+                    : pn.cdTotal > ideal + 30
+                        ? T(`以面板來看，暴擊 ${fx(pn.crEff, 0)}% 相對暴傷偏少，之後優先補暴擊（注意總暴擊別超過 100%）。`, `On the panel, CRIT ${fx(pn.crEff, 0)}% is short relative to CRIT DMG; prioritise CRIT (keep it under 100%).`)
+                        : T('面板雙暴比例接近最佳（暴傷 ≈ 100% + 2 × 暴擊），兩邊一起提升即可。', 'Panel crit balance is near optimal (CRIT DMG ≈ 100% + 2 × CRIT).');
+            } else tip = T('暴擊：暴傷 約 1:2 時傷害期望最高。偏哪邊，就優先找另一邊的詞條。', 'CRIT : CRIT DMG around 1:2 gives the best damage.');
+            const panelRow = pn ? `<div style="margin-top:12px;padding:10px 12px;border-radius:10px;background:rgba(0,0,0,.25);font-size:.85rem;line-height:1.6">
+                    <div><b>${T('實際面板', 'Actual panel')}</b> <span style="color:var(--gzf-sub);font-size:.75rem">${T('角色基礎 5%/150% + 主詞條 + 副詞條 + 武器', 'base 5%/150% + main + subs + weapon')}</span></div>
+                    <div><span style="color:var(--gzf-cr)">● ${T('暴擊', 'CRIT')} ${fx(pn.crTotal, 1)}%</span>${pn.overflow > 0 ? ` <b style="color:#f87171">${T('溢出', 'overflow')} ${fx(pn.overflow, 1)}%</b>` : ''} &nbsp; <span style="color:var(--gzf-cd)">● ${T('暴傷', 'CRIT DMG')} ${fx(pn.cdTotal, 1)}%</span></div>
+                </div>` : '';
             openSheet(`${sheetHead(T('雙暴比例', 'Crit balance'))}
+                <div style="font-size:.75rem;color:var(--gzf-sub);margin-bottom:6px">${T('聲骸副詞條', 'Echo substats')}</div>
                 <div class="gzf-mini" style="height:14px;border-radius:7px"><i style="width:${m.cr * 2 / tot * 100}%;background:var(--gzf-cr)"></i><i style="width:${m.cd / tot * 100}%;background:var(--gzf-cd)"></i></div>
                 <div style="display:flex;justify-content:space-between;margin-top:8px;font-size:.85rem"><span style="color:var(--gzf-cr)">● ${T('暴擊', 'CRIT')} ${fx(m.cr, 1)}% ×2</span><span style="color:var(--gzf-cd)">● ${T('暴傷', 'CRIT DMG')} ${fx(m.cd, 1)}%</span></div>
-                <div class="gzf-tip on" style="margin-top:12px">💡 ${T('聲骸上的暴擊：暴傷 約 1:2 時傷害期望最高。偏哪邊，就優先找另一邊的詞條。', 'Echo CRIT : CRIT DMG around 1:2 gives the best damage. Prioritise whichever side is short.')}</div>`);
+                ${panelRow}
+                <div class="gzf-tip on" style="margin-top:12px">💡 ${esc(tip)}</div>`);
         }
 
         // ---------- 工具抽屜 ----------
