@@ -15352,6 +15352,28 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
         .gzw-head > .gzw-dots, .gzw-pool i, .gzw-ov > .gzw-panel { animation: none !important; }
         .gzw-col .bar, .gzw-wrow .t i { transition: none !important; }
     }
+/* ── gzc：聲骸數據對比 — A/B 資訊不再被截斷、手機單欄 ── */
+#comparison-modal .compare-side-meta { white-space: normal; overflow: visible; }
+#comparison-modal .compare-side-compact-info { flex-wrap: wrap; white-space: normal; overflow: visible; row-gap: 2px; column-gap: 8px; }
+#comparison-modal #compare-summary-text { white-space: normal !important; max-width: 440px; line-height: 1.5; border-radius: 10px; }
+@media (max-width: 900px) {
+    #comparison-modal .db-container { grid-template-columns: minmax(0, 1fr) !important; }
+    #comparison-modal .compare-top-nav-wrap > * { min-width: 0; max-width: 100%; }
+    #comparison-modal .compare-cockpit-bar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; grid-template-areas: "a b" "mid mid"; row-gap: 8px; }
+    #comparison-modal .compare-cockpit-bar > .side-a { grid-area: a; }
+    #comparison-modal .compare-cockpit-bar > .side-b { grid-area: b; }
+    #comparison-modal .compare-cockpit-bar > div:not(.compare-side-box) { grid-area: mid; }
+    #comparison-modal #compare-summary-text { max-width: 100%; }
+    #comparison-modal .compare-side-box { flex-direction: column; align-items: stretch; gap: 4px; }
+    #comparison-modal .compare-pill-select { width: 100%; min-width: 0; max-width: 100% !important; flex-shrink: 1; }
+    #comparison-modal .compare-side-compact-info span { font-size: 0.78rem !important; }
+    #comparison-modal .compare-side-compact-info span:first-child { font-size: 0.95rem !important; }
+    #comparison-modal .compare-side-compact-info span:nth-child(2) { font-size: 1.15rem !important; }
+    #comparison-modal #compare-tab-stats-pane { grid-template-columns: minmax(0, 1fr) !important; }
+    #comparison-modal #compare-diff-table-container { max-height: none !important; }
+    #comparison-modal .feature-table { width: 100%; font-size: 0.82rem !important; }
+    #comparison-modal .feature-table th, #comparison-modal .feature-table td { padding: 6px 6px !important; }
+}
     </style>
 </head>
 
@@ -24610,6 +24632,9 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                         history[idx].echoes.forEach((e, i) => { e.note = noteParts[i] || "" })
                     });
 
+                    history.forEach(h => { h.syncedFp = getEntryDataFp(h); });
+                    try { history = mergeUnsyncedLocalEntries(history, uid).list; } catch (mergeErr) { console.warn('[gzd] merge skipped', mergeErr); }
+
                     if (g_isDeveloper && g_keepHistoryOnUidSwitch) {
                         let localHistory = JSON.parse(localStorage.getItem('ww_history') || '[]');
                         const existingIds = new Set(history.map(h => h.dbId || h.id));
@@ -24718,6 +24743,142 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                 return `${costBase}|${m1}|${m2}|${subStr}`;
             }).sort().join('||');
         }
+        /* ── gzd：雲端同步資料指紋（修正「新資料被判重複、重載後被雲端舊資料吃掉」） ── */
+        function normRoleForSync(role) {
+            const cleaned = String(role || '').replace(/[^一-龥]/g, '').substring(0, 4);
+            const names = (typeof g_weightNames !== 'undefined' && Array.isArray(g_weightNames)) ? g_weightNames : [];
+            const m = names.find(n => n && cleaned.includes(n));
+            return m || cleaned;
+        }
+        // 一筆紀錄的「資料內容」指紋（不含備註）：UID / 角色 / 武器 / 共鳴鏈 / 5 件聲骸
+        function getEntryDataFp(entry) {
+            if (!entry) return '';
+            const g = entry.global || {};
+            const chainCount = Array.isArray(entry.chains) ? entry.chains.filter(Boolean).length : (parseInt(entry.chains) || 0);
+            return [String(g.uid || '').replace(/\D/g, ''), normRoleForSync(g.role), String(g.weapon || '').trim(), chainCount, getFingerprint(entry.echoes || [])].join('##');
+        }
+        // 這筆本機紀錄所綁定的雲端紀錄 (dbId) 目前存的是什麼資料；無法確認時回傳 null
+        function getSyncedFp(entry, history) {
+            if (!entry || !entry.dbId) return null;
+            if (entry.syncedFp) return entry.syncedFp;
+            const ref = (history || []).find(h => h && h !== entry && String(h.id) === String(entry.dbId));
+            if (ref) return ref.syncedFp || getEntryDataFp(ref);
+            return null;
+        }
+        // 刪除時判斷：這筆是否真的代表該雲端紀錄（避免刪除「共用舊 ID 的重複項」時把雲端舊紀錄一起刪掉）
+        function entryOwnsCloudRecord(entry, history) {
+            if (!entry || !entry.dbId) return false;
+            if (String(entry.id) === String(entry.dbId)) return true;
+            if ((history || []).some(h => h && h !== entry && String(h.id) === String(entry.dbId))) return false;
+            if (entry.syncedFp) return entry.syncedFp === getEntryDataFp(entry);
+            return entry.uploadStatus === 'success';
+        }
+        // 修復舊版遺留：被標成「重複」但內容其實與所有紀錄都不同 → 改回可上傳，並解除與舊紀錄共用的 dbId
+        function repairFalseDuplicates(history) {
+            if (!Array.isArray(history)) return 0;
+            let fixed = 0;
+            const fpCount = new Map();
+            history.forEach(h => { if (h) { const fp = getEntryDataFp(h); fpCount.set(fp, (fpCount.get(fp) || 0) + 1); } });
+            history.forEach(h => {
+                if (!h || h.uploadStatus !== 'duplicate') return;
+                const fp = getEntryDataFp(h);
+                if ((fpCount.get(fp) || 0) > 1) return;
+                const synced = getSyncedFp(h, history);
+                if (synced && synced === fp) return;
+                if (h.dbId) { h.prevDbId = h.dbId; h.dbId = null; }
+                h.syncedFp = null;
+                h.uploadStatus = (typeof hasErrors === 'function' && hasErrors(h.echoes || [])) ? 'wait_fix' : 'pending';
+                fixed++;
+            });
+            return fixed;
+        }
+        // 雲端重新載入時：保留「尚未同步到雲端」的本機新資料，不再整批覆蓋
+        function mergeUnsyncedLocalEntries(cloudList, uid) {
+            let local = [];
+            try { local = JSON.parse(localStorage.getItem('ww_history') || '[]'); } catch (e) { local = []; }
+            const uidN = String(uid || '').replace(/\D/g, '');
+            const cloudById = new Map();
+            const cloudFps = new Set();
+            cloudList.forEach(h => { cloudById.set(String(h.dbId || h.id), h); cloudFps.add(h.syncedFp || getEntryDataFp(h)); });
+            const keep = [];
+            const keptFps = new Set();
+            let recovered = 0;
+            local.forEach(h => {
+                if (!h || h.uploadStatus === 'demo') return;
+                const hUid = String((h.global && h.global.uid) || '').replace(/\D/g, '');
+                if (!uidN || hUid !== uidN) return;
+                if (h.isCustomRole || h.uploadStatus === 'custom_local') {
+                    if (!cloudById.has(String(h.id))) keep.push(h);
+                    return;
+                }
+                const fp = getEntryDataFp(h);
+                if (cloudFps.has(fp) || keptFps.has(fp)) return;                       // 雲端已有相同資料
+                if (h.uploadStatus === 'success') return;                                // 已上傳：以雲端為準（含雲端已刪除）
+                const copy = Object.assign({}, h);
+                if (copy.dbId) { copy.prevDbId = copy.dbId; copy.dbId = null; }
+                copy.syncedFp = null;
+                if (cloudById.has(String(copy.id))) copy.id = Date.now() + recovered + 1;
+                copy.uploadStatus = (typeof hasErrors === 'function' && hasErrors(copy.echoes || [])) ? 'wait_fix' : 'pending';
+                keptFps.add(fp);
+                keep.push(copy);
+                recovered++;
+            });
+            if (recovered > 0) {
+                const zh = (typeof g_lang === 'undefined' || g_lang !== 'en');
+                const msg = zh ? `☁️ 有 ${recovered} 筆本機新資料尚未存到雲端，已幫你保留（可在歷史紀錄按「☁️ 上傳」）` : `☁️ Kept ${recovered} local record(s) not yet saved to cloud (press "☁️ Upload")`;
+                setTimeout(() => { try { if (typeof showIosToast === 'function') showIosToast(msg, 5000); else if (typeof showMsg === 'function') showMsg(msg); } catch (e) { } }, 700);
+            }
+            return { list: keep.concat(cloudList), recovered };
+        }
+        function getHistoryStatusChipHtml(item, isEN) {
+            const st = item && item.uploadStatus;
+            const map = {
+                pending: ['#e5c07b', isEN ? 'Not uploaded' : '待上傳'],
+                error: ['#ff7875', isEN ? 'Upload failed' : '上傳失敗'],
+                wait_fix: ['#ff7875', isEN ? 'Needs fix' : '待修正'],
+                uploading: ['#61afef', isEN ? 'Uploading…' : '上傳中…'],
+                duplicate: ['#888', isEN ? 'Duplicate' : '重複'],
+                custom_local: ['#c678dd', isEN ? 'Local' : '本地'],
+                demo: ['#888', 'DEMO']
+            };
+            const m = map[st];
+            if (!m) return '';
+            return `<span style="margin-left:6px;font-size:0.66rem;font-weight:800;color:${m[0]};border:1px solid ${m[0]}66;border-radius:999px;padding:0 6px;white-space:nowrap;">${m[1]}</span>`;
+        }
+        async function uploadPendingHistoryItems(ids) {
+            for (const raw of (ids || [])) {
+                const h = JSON.parse(localStorage.getItem('ww_history') || '[]');
+                const it = h.find(x => x && String(x.id) === String(raw));
+                if (!it || !(it.uploadStatus === 'pending' || it.uploadStatus === 'error')) continue;
+                await uploadCurrentData(it.id);
+                renderHistoryList();
+            }
+        }
+        function refreshCloudAfterNewVersion(uid, newDbId, focus) {
+            const u = String(uid || '').replace(/\D/g, '');
+            if (u.length !== 9 || u !== String(g_currentUserUid || '') || typeof fetchCloudHistory !== 'function') return;
+            setTimeout(async () => {
+                try {
+                    localStorage.removeItem(`ww_history_ts_${u}`);
+                    await fetchCloudHistory(u, 'all');
+                    if (focus && newDbId) {
+                        const h = JSON.parse(localStorage.getItem('ww_history') || '[]');
+                        const it = h.find(x => x && (String(x.id) === String(newDbId) || String(x.dbId) === String(newDbId)));
+                        if (it) { g_currentEntryId = it.id; renderHistoryList(); }
+                    }
+                    statusText.innerText = (typeof g_lang !== 'undefined' && g_lang === 'en') ? 'Saved as a new version (old record kept)' : '已存成新版本（舊紀錄保留於成長曲線）';
+                } catch (e) { console.warn('[gzd] refresh after new version failed', e); }
+            }, 400);
+        }
+        window.addEventListener('DOMContentLoaded', () => {
+            try {
+                const h = JSON.parse(localStorage.getItem('ww_history') || '[]');
+                if (repairFalseDuplicates(h) > 0) {
+                    localStorage.setItem('ww_history', JSON.stringify(h));
+                    if (typeof g_historyDirty !== 'undefined') { g_historyDirty = true; g_historyCache = null; }
+                }
+            } catch (e) { console.warn('[gzd] repair skipped', e); }
+        });
         function debounce(func, wait) { let timeout; return function (...args) { clearTimeout(timeout); timeout = setTimeout(() => func.apply(this, args), wait); }; }
         const renderEchoLibraryDebounced = debounce(renderEchoLibrary, 150);
         const rank_renderTableDebounced = debounce(rank_renderTable, 300);
@@ -26850,8 +27011,16 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
             let chainCount = entry.chains.filter(Boolean).length;
             let notesStr = entry.echoes.map(e => (e.note || '').replace(/,/g, ' ')).join(',');
 
+            // 只在「本機資料 = 雲端那筆的資料」時才帶 oldId（= 只更新備註）。
+            // 內容已不同（升級/修正後的新資料）→ 以新紀錄上傳，舊紀錄保留給成長曲線。
+            const _gzdCurFp = getEntryDataFp(entry);
+            const _gzdPrevStatus = entry.uploadStatus;
+            const _gzdKnownFp = entry.dbId ? getSyncedFp(entry, history) : null;
+            let _gzdOldId = entry.dbId || "";
+            if (_gzdOldId && _gzdKnownFp && _gzdKnownFp !== _gzdCurFp) _gzdOldId = "";
+
             const payload = {
-                oldId: entry.dbId || "",
+                oldId: _gzdOldId,
                 uid: entry.global.uid,
                 player: entry.global.player,
                 role: roleClean,
@@ -26882,13 +27051,46 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                 if (idx !== -1) {
                     let currentEntry = hist[idx];
                     if (json.result === 'success' || json.result === 'duplicate') {
-                        if (json.dbId) currentEntry.dbId = json.dbId;
                         const wasSuccess = json.result === 'success';
-                        currentEntry.uploadStatus = wasSuccess ? 'success' : 'duplicate';
+                        const prevDbId = currentEntry.dbId || null;
+                        let doneMsg = wasSuccess ? "上傳成功" : "備註已更新";
+                        // 以新紀錄上傳卻被回報重複，且指向內容不同的舊紀錄 → 不綁定舊 ID，留在本機（避免重載後被吃掉）
+                        let conflict = false;
+                        if (!_gzdOldId && !wasSuccess && json.dbId) {
+                            const ref = hist.find(h => h && h !== currentEntry && String(h.id) === String(json.dbId));
+                            if (ref && getEntryDataFp(ref) !== _gzdCurFp) conflict = true;
+                        }
+                        if (conflict) {
+                            if (prevDbId) currentEntry.prevDbId = prevDbId;
+                            currentEntry.dbId = null;
+                            currentEntry.syncedFp = null;
+                            currentEntry.uploadStatus = 'pending';
+                            currentEntry.dupConflictId = json.dbId;
+                            doneMsg = "雲端回報重複，但內容和舊紀錄不同：已保留在本機";
+                        } else {
+                            if (json.dbId) currentEntry.dbId = json.dbId;
+                            else if (!_gzdOldId) currentEntry.dbId = null;
+                            if (!_gzdOldId && prevDbId && String(prevDbId) !== String(currentEntry.dbId || '')) currentEntry.prevDbId = prevDbId;
+                            if (!currentEntry.dbId) currentEntry.syncedFp = null;
+                            else if (!_gzdOldId || _gzdKnownFp) currentEntry.syncedFp = _gzdCurFp;
+                            delete currentEntry.dupConflictId;
+                            if (wasSuccess) {
+                                currentEntry.uploadStatus = 'success';
+                            } else if (_gzdOldId) {
+                                currentEntry.uploadStatus = (_gzdPrevStatus === 'success' || String(currentEntry.id) === String(currentEntry.dbId)) ? 'success' : 'duplicate';
+                            } else {
+                                currentEntry.uploadStatus = 'duplicate';
+                                doneMsg = "雲端已有相同資料";
+                            }
+                        }
                         currentEntry.hasUnsavedNote = false;
                         _persistHistory(hist);
                         if (entryId === g_currentEntryId) {
-                            statusText.innerText = wasSuccess ? "上傳成功" : "備註已更新";
+                            statusText.innerText = doneMsg;
+                        }
+                        // 直接在雲端舊紀錄上修改後存成新版本：背景重抓一次，讓舊版本回到列表（成長曲線不缺點）
+                        if (wasSuccess && !conflict && json.dbId && prevDbId && String(currentEntry.id) === String(prevDbId) && String(prevDbId) !== String(json.dbId)) {
+                            refreshCloudAfterNewVersion((currentEntry.global && currentEntry.global.uid) || '', json.dbId, String(g_currentEntryId) === String(entryId));
                         }
                         if (wasSuccess && json.dbId) {
                             addPoints(json.dbId, roleClean);
@@ -26921,8 +27123,10 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                 const currentUid = (global && global.uid) || '';
                 const currentRole = (global && global.role) || '';
 
-                // 依據該角色的最新一筆紀錄來進行重複判定（排除當前正在編輯的項目）
-                latestEntry = history.find(h => {
+                // 與同 UID、同角色的所有既有紀錄比對（排除當前正在編輯的項目）；
+                // 只有「內容完全相同」才算重複。有紅字待修正時不判重複，避免未辨識的詞條被忽略後誤判。
+                const sameRole = history.filter(h => {
+                    if (!h) return false;
                     if (g_currentEntryId && h.id === g_currentEntryId) return false;
                     const hRole = (h.global && h.global.role) || '';
                     if (hRole !== currentRole) return false;
@@ -26932,13 +27136,23 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                     }
                     return true;
                 });
+                latestEntry = sameRole[0] || null;
 
-                if (latestEntry) {
-                    isDuplicate = isRecordIdenticalToLatest(latestEntry, global, chains, echoes);
-                    if (isDuplicate) {
+                if (sameRole.length && !hasErrors(echoes)) {
+                    const dupOf = sameRole.find(h => isRecordIdenticalToLatest(h, global, chains, echoes));
+                    if (dupOf) {
+                        isDuplicate = true;
+                        latestEntry = dupOf;
                         initialStatus = 'duplicate';
                     }
                 }
+            }
+
+            // 重複項目只在「確認雲端那筆就是這份資料」時才綁定其 dbId（供備註同步），否則不綁，避免新資料被當成舊紀錄的備註更新
+            let dupDbId = null, dupSyncedFp = null;
+            if (isDuplicate && latestEntry && latestEntry.dbId) {
+                const sfp = getSyncedFp(latestEntry, history) || (latestEntry.uploadStatus === 'success' ? getEntryDataFp(latestEntry) : null);
+                if (sfp) { dupDbId = latestEntry.dbId; dupSyncedFp = sfp; }
             }
 
             if (!isDemo && initialStatus !== 'duplicate' && hasErrors(echoes)) {
@@ -26950,7 +27164,8 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
 
             const newEntry = {
                 id: targetId,
-                dbId: g_currentEntryId ? (history.find(h => h.id === g_currentEntryId)?.dbId || null) : (isDuplicate && latestEntry ? latestEntry.dbId : null),
+                dbId: g_currentEntryId ? (history.find(h => h.id === g_currentEntryId)?.dbId || null) : dupDbId,
+                syncedFp: g_currentEntryId ? (history.find(h => h.id === g_currentEntryId)?.syncedFp || null) : dupSyncedFp,
                 ts: g_currentEntryId ? (history.find(h => h.id === g_currentEntryId)?.ts || new Date().toLocaleString()) : new Date().toLocaleString(),
                 url: url,
                 global: global,
@@ -26964,6 +27179,8 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
             if (idx !== -1) {
                 newEntry.hasUnsavedNote = history[idx].hasUnsavedNote || newEntry.hasUnsavedNote;
                 newEntry.dbId = history[idx].dbId || newEntry.dbId;
+                newEntry.syncedFp = history[idx].syncedFp || newEntry.syncedFp || null;
+                if (history[idx].prevDbId) newEntry.prevDbId = history[idx].prevDbId;
 
                 // 編輯模式下比對設定是否更動
                 const oldConfigFp = getFingerprint(history[idx].echoes || []) + '||' +
@@ -27790,13 +28007,13 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                                         <span class="build-matrix-name" title="${escapeHtml(buildName)}">[${escapeHtml(buildName)}]</span>
                                     </div>
                                     <div class="build-matrix-actions">
-                                        <button type="button" class="btn-matrix-mini" onclick="event.stopPropagation(); setCompare(${sVisibleIdx});" title="${isEN ? 'Add to comparison' : '加入數據對比'}">⚖️</button>
+                                        ${(subItem.uploadStatus === 'pending' || subItem.uploadStatus === 'error') ? `<button type="button" class="btn-matrix-mini" onclick="event.stopPropagation(); uploadCurrentData(${subItem.id});" title="${isEN ? 'Upload to cloud' : '上傳到雲端'}" style="color:#e5c07b;border-color:rgba(229,192,123,0.5);">☁️</button>` : ''}<button type="button" class="btn-matrix-mini" onclick="event.stopPropagation(); setCompare(${sVisibleIdx});" title="${isEN ? 'Add to comparison' : '加入數據對比'}">⚖️</button>
                                         <button type="button" class="btn-matrix-mini btn-del" onclick="event.stopPropagation(); triggerHistoryDelete('${subItem.id}', '${escapeHtml(subItem.global && subItem.global.uid || '')}', '${escapeHtml(subItem.global && subItem.global.role || '')}', event);" title="${isEN ? 'Delete' : '刪除'}">✕</button>
                                     </div>
                                 </div>
                                 <div class="build-matrix-mid">
                                     <span class="build-matrix-grade" style="background:${sStats.gradeColor}22; color:${sStats.gradeColor}; border:1px solid ${sStats.gradeColor}55;">${sStats.gradeStr} ${safeFixed(sStats.buffedPct, 0)}%</span>
-                                    <span class="build-matrix-time">${escapeHtml(timeDisplay)}</span>
+                                    <span class="build-matrix-time">${escapeHtml(timeDisplay)}</span>${getHistoryStatusChipHtml(subItem, isEN)}
                                 </div>
                                 <div class="build-matrix-rank-row">
                                     ${rankBadgeHtml}
@@ -27817,7 +28034,7 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                             <div class="role-parent-info">
                                 <div class="role-parent-name-row">
                                     <span class="role-parent-name">${escapeHtml(displayRoleName)}</span>
-                                    <span class="history-role-count-badge">共 ${items.length} 筆配裝</span>
+                                    <span class="history-role-count-badge">共 ${items.length} 筆配裝</span>${(() => { const pend = items.filter(it => it.uploadStatus === 'pending' || it.uploadStatus === 'error'); return pend.length ? `<button type="button" class="btn-upload-manual" style="padding:2px 8px;font-size:0.7rem;margin-left:4px;" onclick="event.stopPropagation(); uploadPendingHistoryItems([${pend.map(it => JSON.stringify(String(it.id))).join(',')}])" title="${isEN ? 'Upload records not yet in the cloud' : '把尚未存到雲端的紀錄上傳'}">☁️ ${isEN ? 'Upload' : '上傳'} ${pend.length}</button>` : ''; })()}
                                 </div>
                                 <div class="role-parent-rank-row" style="display:flex; align-items:center; gap:6px; margin:2px 0;">
                                     ${latestRankBadgeHtml}
@@ -27912,6 +28129,18 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                 }
                 return;
             }
+            // 尚未上傳、或只是與雲端舊紀錄共用 ID 的本機副本：不需授權碼，只刪本機
+            try {
+                const _hist = JSON.parse(localStorage.getItem('ww_history') || '[]');
+                const _ent = _hist.find(x => x && String(x.id) === String(id));
+                if (_ent && !entryOwnsCloudRecord(_ent, _hist)) {
+                    const localMsg = isEN
+                        ? `This [${targetRole || 'record'}] is not stored in the cloud (or is only a local copy of an older record).\nOnly the local copy will be deleted; cloud records and the growth curve stay intact. Delete?`
+                        : `這筆【${targetRole || '紀錄'}】尚未存到雲端（或只是與舊紀錄共用 ID 的本機副本）。\n只會刪除本機資料，雲端舊紀錄與成長曲線不受影響。確定刪除？`;
+                    showConfirm(localMsg, () => { executeHistoryItemDeletion(id, targetUid, ''); });
+                    return;
+                }
+            } catch (e) { }
             const session = getStoredAuthSession(targetUid);
             if (session && session.authCode) {
                 const remainingSec = Math.max(1, Math.round((session.expiresAt - Date.now()) / 1000));
@@ -28176,7 +28405,9 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                 removed = history[idx];
             }
             const roleLabel = (removed && removed.global && removed.global.role) || '';
-            const cloudDbId = (removed && removed.dbId) ? removed.dbId : id;
+            // 只有真正代表該雲端紀錄的項目才送雲端刪除；未上傳/共用舊 ID 的副本只刪本機（保留雲端舊紀錄與成長曲線）
+            const ownsCloud = removed ? entryOwnsCloudRecord(removed, history) : true;
+            const cloudDbId = ownsCloud ? ((removed && removed.dbId) ? removed.dbId : id) : null;
             const targetUidActual = targetUid || (removed && removed.global && removed.global.uid) || g_currentUserUid || '';
 
             // 立即渲染鎖定卡片
@@ -28191,6 +28422,11 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
 
             // 3. 非同步呼叫 Google Apps Script 執行雲端數據庫刪除
             try {
+              if (!cloudDbId) {
+                const localMsg = isEN ? `✅ Local copy of [${roleLabel || 'record'}] removed (cloud record kept)` : `✅ 已刪除本機的【${roleLabel || '紀錄'}】（雲端舊紀錄保留）`;
+                if (typeof showIosToast === 'function') showIosToast(localMsg, 3000);
+                else if (typeof showToast === 'function') showToast(localMsg);
+              } else {
                 const gasUrl = (typeof DEFAULT_GAS_URL !== 'undefined') ? DEFAULT_GAS_URL.split('?')[0] : 'https://script.google.com/macros/s/AKfycbzQfn6YjiTrIJI7D8SKyauQgTWwGa9_F6_3dx0qNIW6_dzCcJpPdXpN5ywZEWhnOfI8/exec';
                 const res = await fetch(gasUrl, {
                     method: 'POST',
@@ -28221,6 +28457,7 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                     if (typeof showIosToast === 'function') showIosToast(noteMsg, 4000);
                     else if (typeof showToast === 'function') showToast(noteMsg);
                 }
+              }
             } catch (err) {
                 console.warn('Cloud delete request timed out or error:', err);
                 const offMsg = isEN ? 'Local record deleted (cloud timeout)' : `✅ 本地紀錄【${roleLabel || '該筆紀錄'}】已成功移除！`;
@@ -33566,19 +33803,21 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
         function cleanupHistory() {
             let history = JSON.parse(localStorage.getItem('ww_history') || '[]');
             let beforeCount = history.length;
-            const seenFp = new Set();
-            history = history.filter(h => {
-                if (!h) return false;
-                if (h.uploadStatus === 'duplicate' || h.uploadStatus === 'error') return false;
-                const uid = (h.global && h.global.uid) || '';
-                const role = (h.global && h.global.role) || '';
-                const weapon = (h.global && h.global.weapon) || '';
-                const chainsStr = JSON.stringify(h.chains || []);
-                const echoesFp = getFingerprint(h.echoes || []);
-                const fp = `${uid}|${role}|${weapon}|${chainsStr}|${echoesFp}`;
-                if (seenFp.has(fp)) return false;
-                seenFp.add(fp);
-                return true;
+            // 只移除「內容完全相同」的多餘副本（優先保留已上傳那筆），以及辨識失敗的錯誤項；
+            // 內容獨一無二的新資料一律保留（舊版會把被誤判為「重複」的最新資料直接刪掉）
+            history = history.filter(h => !!h && !(h.uploadStatus === 'error' && hasErrors(h.echoes || [])));
+            const bestByFp = new Map();
+            const rankOf = h => h.uploadStatus === 'success' ? 0 : (h.uploadStatus === 'demo' || h.isCustomRole ? 1 : (h.dbId ? 2 : 3));
+            history.forEach((h, i) => {
+                const fp = getEntryDataFp(h) + (h.isCustomRole ? '##custom' : '');
+                const cur = bestByFp.get(fp);
+                if (!cur || rankOf(h) < rankOf(cur.h)) bestByFp.set(fp, { h, i });
+            });
+            const keepIdx = new Set(Array.from(bestByFp.values()).map(v => v.i));
+            history = history.filter((h, i) => keepIdx.has(i));
+            let revived = repairFalseDuplicates(history);
+            history.forEach(h => {
+                if (h.uploadStatus === 'error') { h.uploadStatus = 'pending'; revived++; }
             });
             localStorage.setItem('ww_history', JSON.stringify(history));
             g_historyDirty = true;
@@ -33586,7 +33825,7 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
             g_currentEntryId = null;
             unlockPreview();
             renderHistoryList();
-            showMsg(`已整理歷史紀錄！\n移除項目: ${beforeCount - history.length} 筆`);
+            showMsg(`已整理歷史紀錄！\n移除重複副本: ${beforeCount - history.length} 筆` + (revived ? `\n恢復可上傳的新資料: ${revived} 筆（請按 ☁️ 上傳）` : ''));
         }
         function changeBuild(idx) { g_selectedBuildIdx = parseInt(idx); renderTable(g_globalData, g_chains, g_echoesData) }
         async function startProcess() {
@@ -34514,61 +34753,14 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
             // Calculate Crit, Crit DMG, Energy Regen and expected damage values summary card
             let summaryCardHtml = '';
             try {
-                const charBase = getCharacterBaseStats(global.role);
-                const weaponStats = getWeaponStats(global.weapon);
-
-                // Aggregate echo stats
-                const echoStats = {
-                    atkFlat: 0, atkPct: 0, hpFlat: 0, hpPct: 0, defFlat: 0, defPct: 0,
-                    critRate: 0, critDmg: 0, energyRegen: 0, elemDmg: 0,
-                    basicDmg: 0, heavyDmg: 0, skillDmg: 0, libDmg: 0
-                };
-                echoes.forEach(e => {
-                    if (!e) return;
-                    if (e.main1 && e.main2) {
-                        const mName = e.main1;
-                        const mVal = parseFloat(e.main2) || 0;
-                        if (mName.includes('攻擊百分比') || mName === '攻擊') echoStats.atkPct += mVal / 100;
-                        else if (mName.includes('生命百分比') || mName === '生命') echoStats.hpPct += mVal / 100;
-                        else if (mName.includes('防禦百分比') || mName === '防禦') echoStats.defPct += mVal / 100;
-                        else if (mName.includes('暴擊傷害') || mName.includes('暴傷')) echoStats.critDmg += mVal / 100;
-                        else if (mName.includes('暴擊')) echoStats.critRate += mVal / 100;
-                        else if (mName.includes('共鳴效率')) echoStats.energyRegen += mVal / 100;
-                        else if (mName.includes('傷害加成') || mName.includes('屬性傷害')) echoStats.elemDmg += mVal / 100;
-                    }
-                    if (e.subs && Array.isArray(e.subs)) {
-                        e.subs.forEach(s => {
-                            if (!s || !s.name || !s.val) return;
-                            const sVal = parseFloat(s.val) || 0;
-                            const sName = s.name;
-                            if (sName === '暴擊率' || sName === '暴擊') echoStats.critRate += sVal / 100;
-                            else if (sName.includes('暴傷') || sName.includes('暴擊傷害')) echoStats.critDmg += sVal / 100;
-                            else if (sName === '攻擊' && s.val.includes('%')) echoStats.atkPct += sVal / 100;
-                            else if (sName === '攻擊') echoStats.atkFlat += sVal;
-                            else if (sName === '生命' && s.val.includes('%')) echoStats.hpPct += sVal / 100;
-                            else if (sName === '生命') echoStats.hpFlat += sVal;
-                            else if (sName === '防禦' && s.val.includes('%')) echoStats.defPct += sVal / 100;
-                            else if (sName === '防禦') echoStats.defFlat += sVal;
-                            else if (sName.includes('共鳴效率')) echoStats.energyRegen += sVal / 100;
-                            else if (sName.includes('普攻')) echoStats.basicDmg += sVal / 100;
-                            else if (sName.includes('重擊')) echoStats.heavyDmg += sVal / 100;
-                            else if (sName.includes('共鳴技能')) echoStats.skillDmg += sVal / 100;
-                            else if (sName.includes('共鳴解放')) echoStats.libDmg += sVal / 100;
-                            else if (sName.includes('傷害加成')) echoStats.elemDmg += sVal / 100;
-                        });
-                    }
-                });
-
-                const baseAtk = (charBase ? charBase.atk : 400) + (weaponStats ? weaponStats.atk : 400);
-                const finalAtk = Math.round(baseAtk * (1 + echoStats.atkPct + (weaponStats && weaponStats.statType.includes('攻擊') ? weaponStats.statValue / 100 : 0)) + echoStats.atkFlat);
-
-                let totalCR = (charBase ? charBase.critRate : 0.05) + echoStats.critRate;
-                let totalCD = (charBase ? charBase.critDmg : 1.50) + echoStats.critDmg;
-                if (weaponStats) {
-                    if (weaponStats.statType.includes('暴擊率') || weaponStats.statType === '暴擊') totalCR += weaponStats.statValue / 100;
-                    else if (weaponStats.statType.includes('暴擊傷害') || weaponStats.statType.includes('暴傷')) totalCD += weaponStats.statValue / 100;
-                }
-                const totalER = 1.0 + (charBase ? (charBase.energyRegen || 0) : 0) + echoStats.energyRegen + (weaponStats && weaponStats.statType.includes('共鳴效率') ? weaponStats.statValue / 100 : 0);
+                // 改用與對比視窗相同的面板試算（舊版欄位名稱不符，這張卡片一直算不出來）
+                const _eff = computeCompareEffectiveStats({ global, echoes, chains }, roleWeights || {});
+                if (!_eff) throw new Error('panel stats unavailable');
+                const baseAtk = Math.round(_eff.baseAtk);
+                const finalAtk = Math.round(_eff.finalAtk);
+                const totalCR = _eff.crTotal / 100;
+                const totalCD = _eff.cdTotal / 100;
+                const totalER = _eff.er / 100;
 
                 const crPct = (totalCR * 100).toFixed(1);
                 const cdPct = (totalCD * 100).toFixed(1);
@@ -44994,6 +45186,22 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
             if (s2) { s2.innerHTML = html; s2.value = v2; }
 
             document.getElementById('comparison-modal').style.display = 'flex';
+            // 實戰面板需要角色/武器資料；尚未載入時背景補載後重算
+            try {
+                const haveW = () => !!(g_zhDbSheetsData && g_zhDbSheetsData['武器 Weapons']);
+                if (!haveW()) {
+                    if (typeof loadZHDataBackground === 'function') Promise.resolve(loadZHDataBackground(getMainApiUrl())).catch(() => { });
+                    let tries = 0;
+                    const waitW = setInterval(() => {
+                        tries++;
+                        if (haveW() || tries > 40) {
+                            clearInterval(waitW);
+                            const m = document.getElementById('comparison-modal');
+                            if (haveW() && m && m.style.display !== 'none' && typeof renderComparison === 'function') renderComparison();
+                        }
+                    }, 500);
+                }
+            } catch (e) { }
         }
 
         function setCompare(idx) {
@@ -46092,6 +46300,69 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
             renderComparison();
         }
 
+        /* ── gzc：實戰面板試算（角色基礎 + 武器 + 聲骸；暴擊上限 100%）供對比/面板卡使用 ── */
+        function computeCompareEffectiveStats(item, weights) {
+            try {
+                if (!item || !Array.isArray(item.echoes)) return null;
+                const role = (item.global && item.global.role) || item.role || '';
+                const weapon = String((item.global && item.global.weapon) || item.weapon || '').trim();
+                const charBase = getCharacterBaseStats(role) || {};
+                const ws = getWeaponStats(weapon) || { atk: 0, subStat: '', subVal: 0 };
+                const sheet = (typeof g_zhDbSheetsData !== 'undefined' && g_zhDbSheetsData) ? g_zhDbSheetsData['武器 Weapons'] : null;
+                const wRow = (sheet && sheet.rows && weapon) ? sheet.rows.find(r => r[1] === weapon || r[0] === weapon) : null;
+                const passive = (typeof parseWeaponPassive === 'function') ? (parseWeaponPassive(wRow ? (wRow[9] || '') : '', 1) || {}) : {};
+                const rankEchoes = item.echoes.map(e => e ? ({
+                    c: e.cost || e.c || '',
+                    m: e.main1 ? (e.main2 ? `${e.main1},${e.main2}` : e.main1) : (e.m || ''),
+                    s: Array.isArray(e.subs) ? e.subs.filter(s => s && s.name).map(s => `${s.name}${s.val}`).join(',') : (e.s || '')
+                }) : null);
+                const es = aggregateEchoStats(rankEchoes, charBase.element);
+                const setCounts = {};
+                rankEchoes.forEach(e => { if (!e) return; const p = String(e.c || '').split('-'); const s = p[1] ? p[1].trim() : ''; if (s) setCounts[s] = (setCounts[s] || 0) + 1; });
+                let setAtk = 0, setElem = 0, setER = 0;
+                Object.entries(setCounts).forEach(([n, c]) => {
+                    const ling = n.includes('不絕餘音') || n.includes('Lingering');
+                    const moon = n.includes('輕雲出月') || n.includes('Moonlit');
+                    if (c >= 2) { if (ling) setAtk += 0.10; else if (moon) setER += 0.10; else setElem += 0.10; }
+                    if (c >= 5) { if (ling) setAtk += 0.20; else if (!moon) setElem += 0.15; }
+                });
+                const sub = String(ws.subStat || ''); const sv = parseFloat(ws.subVal) || 0;
+                let wAtk = 0, wHp = 0, wDef = 0, wCR = 0, wCD = 0, wER = 0;
+                if (sv > 0) {
+                    if (sub.includes('暴擊傷害') || sub.includes('暴傷')) wCD = sv * 100;
+                    else if (sub.includes('暴擊')) wCR = sv * 100;
+                    else if (sub.includes('攻擊')) wAtk = sv;
+                    else if (sub.includes('生命')) wHp = sv;
+                    else if (sub.includes('防禦')) wDef = sv;
+                    else if (sub.includes('效率')) wER = sv;
+                }
+                const crTotal = 5 + (es.critRate || 0) + wCR + (passive.critRate || 0);
+                const cdTotal = 150 + (es.critDmg || 0) + wCD + (passive.critDmg || 0);
+                const crEff = Math.max(0, Math.min(100, crTotal));
+                const overflow = Math.max(0, crTotal - 100);
+                const critMult = 1 + (crEff / 100) * (cdTotal / 100 - 1);
+                const w = weights || {};
+                const wv = k => parseFloat(w[k]) || 0;
+                const atkW = Math.max(wv('攻擊百分比'), wv('攻擊')), hpW = Math.max(wv('生命百分比'), wv('生命')), defW = Math.max(wv('防禦百分比'), wv('防禦'));
+                let scale = 'atk';
+                if (hpW > atkW && hpW >= defW) scale = 'hp'; else if (defW > atkW && defW > hpW) scale = 'def';
+                const baseAtk = (parseFloat(charBase.atk) || 0) + (parseFloat(ws.atk) || 0);
+                const finalAtk = baseAtk * (1 + (es.atkPct || 0) + wAtk + setAtk + (passive.atkPct || 0)) + (es.atkFlat || 0);
+                const finalHp = (parseFloat(charBase.hp) || 0) * (1 + (es.hpPct || 0) + wHp + (passive.hpPct || 0)) + (es.hpFlat || 0);
+                const finalDef = (parseFloat(charBase.def) || 0) * (1 + (es.defPct || 0) + wDef + (passive.defPct || 0)) + (es.defFlat || 0);
+                const scaleVal = scale === 'hp' ? finalHp : (scale === 'def' ? finalDef : finalAtk);
+                const typeKeys = [['普攻傷害加成', es.basicDmg || 0], ['重擊傷害加成', es.heavyDmg || 0], ['共鳴技能傷害加成', es.skillDmg || 0], ['共鳴解放傷害加成', es.libDmg || 0]];
+                const tw = typeKeys.reduce((a, kv) => a + wv(kv[0]), 0);
+                const typeBonus = tw > 0 ? typeKeys.reduce((a, kv) => a + kv[1] * wv(kv[0]) / tw, 0) : 0;
+                const dmgMult = 1 + (es.elemDmg || 0) + setElem + (passive.elemDmg || 0) + typeBonus;
+                const dmgIndex = scaleVal * dmgMult * critMult;
+                const er = 100 + ((es.energyRegen || 0) + wER + setER + (passive.energyRegen || 0)) * 100;
+                return { scale, scaleVal, baseAtk, finalAtk, finalHp, finalDef, crTotal, crEff, overflow, cdTotal, critMult, dmgMult, dmgIndex, er, weaponKnown: !!wRow };
+            } catch (e) {
+                console.warn('[gzc] effective stats failed', e);
+                return null;
+            }
+        }
         function renderComparison() {
             const history = getVisibleHistory();
             const val1 = document.getElementById('compare-select-1').value;
@@ -46146,21 +46417,33 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                 return;
             }
 
+            // 同角色的兩筆紀錄一律用「同一套權重」評分（主報告目前選的配裝；否則依 A 的共鳴鏈自動選），才有可比性
+            const _gzcWeightsByRole = {};
+            const getCompareWeights = (role, item) => {
+                if (_gzcWeightsByRole[role]) return _gzcWeightsByRole[role];
+                const builds = g_currentWeights[role];
+                if (!Array.isArray(builds) || !builds.length) return (_gzcWeightsByRole[role] = {});
+                let bi = 0;
+                if (g_globalData && g_globalData.role === role && builds[g_selectedBuildIdx]) bi = g_selectedBuildIdx;
+                else if (typeof autoSelectBuild === 'function') bi = autoSelectBuild(role, Array.isArray(item.chains) ? item.chains.filter(Boolean).length : 0);
+                return (_gzcWeightsByRole[role] = ((builds[bi] || builds[0]).weights || {}));
+            };
             const getStatsInfo = (item) => {
                 const role = item.global?.role || '未辨識';
                 // 如果是排行榜資料，直接使用其已計算好的分數
                 if (item.isRank) {
                     return { role, totalScore: item.score, totalMax: item.max, pct: item.pct };
                 }
-                const builds = g_currentWeights[role] || [{ weights: {} }];
-                const weights = (builds[0] && builds[0].weights) ? builds[0].weights : {};
+                const weights = getCompareWeights(role, item);
                 let totalScore = 0, totalMax = 0;
-                item.echoes.forEach(e => {
+                (item.echoes || []).forEach(e => {
                     let res = calculateEchoScore(e, weights);
                     if (res) { totalScore += res.score; totalMax += res.maxTheoretical; }
                 });
-                const pct = totalMax > 0 ? (totalScore / totalMax * 100) : 0;
-                return { role, totalScore, totalMax, pct };
+                const rawPct = totalMax > 0 ? (totalScore / totalMax * 100) : 0;
+                // 與主報告、歷史卡片相同的顯示口徑：×1.25 並封頂 100%
+                const pct = Math.min(100, rawPct * 1.25);
+                return { role, totalScore, totalMax, pct, rawPct, weights };
             };
 
             const info1 = getStatsInfo(item1);
@@ -46178,32 +46461,49 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
             };
             const cv1 = getCVFromEchoes(item1.echoes);
             const cv2 = getCVFromEchoes(item2.echoes);
+            // 實戰面板：CV 只算聲骸副詞條；這裡另計角色基礎 5%/150%、武器副詞條與被動，並套用 100% 暴擊上限
+            const eff1 = computeCompareEffectiveStats(item1, info1.weights || getCompareWeights(info1.role, item1));
+            const eff2 = computeCompareEffectiveStats(item2, info2.weights || getCompareWeights(info2.role, item2));
 
-            const renderSummary = (info, item, type, cvObj) => {
-                const luckRank = info.pct >= 90 ? 'SSS' : (info.pct >= 80 ? 'SS' : (info.pct >= 70 ? 'S' : 'A'));
+            const renderSummary = (info, item, type, cvObj, eff) => {
+                const grading = (typeof getSabcGrading === 'function') ? getSabcGrading(info.pct) : { label: '' };
                 const labelColor = type === 'A' ? '#56b6c2' : 'var(--accent)';
+                const effHtml = eff ? `
+                        <span style="font-size:0.72rem; color:#aaa;" title="角色基礎 5% + 武器 + 聲骸（主詞條＋副詞條）">面板暴擊: <b style="color:${eff.overflow > 0 ? '#ff7875' : '#eee'};">${eff.crTotal.toFixed(1)}%</b>${eff.overflow > 0 ? ` <b style="color:#ff7875;">溢出 ${eff.overflow.toFixed(1)}%</b>` : ''} · 暴傷 <b style="color:#eee;">${eff.cdTotal.toFixed(1)}%</b></span>` : '';
                 return `
                     <div class="compare-side-compact-info" title="對象：${escapeHtml(item.ts || '')}">
                         <span style="font-size:0.95rem; color:${labelColor}; font-weight:bold;">${escapeHtml(info.role)}</span>
                         <span style="font-size:1.25rem; font-weight:800; color:#fff;">${info.pct.toFixed(1)}%</span>
-                        <span style="font-size:0.78rem; color:var(--ok); font-weight:bold;">[${luckRank}]</span>
+                        <span style="font-size:0.78rem; color:var(--ok); font-weight:bold;">[${grading.label}]</span>
                         <span style="font-size:0.72rem; color:#aaa;">得分: <b style="color:#eee;">${info.totalScore.toFixed(1)}</b></span>
-                        <span style="font-size:0.72rem; color:var(--cv-val);">CV: <b>${cvObj.cv.toFixed(1)}</b></span>
+                        <span style="font-size:0.72rem; color:var(--cv-val);" title="聲骸副詞條雙暴值 = 暴擊×2 + 暴傷（不含武器、不扣溢出）">聲骸CV: <b>${cvObj.cv.toFixed(1)}</b></span>${effHtml}
                     </div>
                 `;
             };
 
-            cont1.innerHTML = renderSummary(info1, item1, 'A', cv1);
-            cont2.innerHTML = renderSummary(info2, item2, 'B', cv2);
+            cont1.innerHTML = renderSummary(info1, item1, 'A', cv1, eff1);
+            cont2.innerHTML = renderSummary(info2, item2, 'B', cv2, eff2);
 
             const pctDiff = info2.pct - info1.pct;
-            if (pctDiff > 0) {
-                summaryText.innerHTML = `⚠️ <span style="color:var(--indicator-up)">B 比 A 強出 ${pctDiff.toFixed(1)}%</span>`;
-            } else if (pctDiff < 0) {
-                summaryText.innerHTML = `⚠️ <span style="color:var(--indicator-down)">B 比 A 弱了 ${Math.abs(pctDiff).toFixed(1)}%</span>`;
-            } else {
-                summaryText.innerText = '兩者實力相當';
+            const scoreCol = pctDiff > 0.05 ? 'var(--indicator-up)' : (pctDiff < -0.05 ? 'var(--indicator-down)' : '#aaa');
+            const scoreTxt = Math.abs(pctDiff) < 0.05 ? '聲骸評分相當' : `聲骸評分 B 比 A ${pctDiff > 0 ? '高' : '低'} ${Math.abs(pctDiff).toFixed(1)}%`;
+            let summaryHtml = `<span style="color:${scoreCol}">${scoreTxt}</span>`;
+            let dmgDiff = null;
+            if (eff1 && eff2 && eff1.dmgIndex > 0 && eff2.dmgIndex > 0) {
+                dmgDiff = (eff2.dmgIndex / eff1.dmgIndex - 1) * 100;
+                const dmgCol = dmgDiff > 0.05 ? 'var(--indicator-up)' : (dmgDiff < -0.05 ? 'var(--indicator-down)' : '#aaa');
+                const dmgTxt = Math.abs(dmgDiff) < 0.05 ? '實戰期望傷害相當' : `實戰期望傷害 B 比 A ${dmgDiff > 0 ? '高' : '低'} ${Math.abs(dmgDiff).toFixed(1)}%`;
+                summaryHtml += ` ｜ <span style="color:${dmgCol}; font-weight:800;">⚔️ ${dmgTxt}</span>`;
+                const ofl = [eff1.overflow > 0 ? `A 暴擊溢出 ${eff1.overflow.toFixed(1)}%` : '', eff2.overflow > 0 ? `B 暴擊溢出 ${eff2.overflow.toFixed(1)}%` : ''].filter(Boolean).join('、');
+                if (ofl) summaryHtml += ` <span style="color:#ff7875;">(${ofl})</span>`;
+                if ((pctDiff > 0.05 && dmgDiff < -0.05) || (pctDiff < -0.05 && dmgDiff > 0.05)) {
+                    summaryHtml += `<div style="font-size:0.72rem; color:#aaa; margin-top:3px; white-space:normal;">評分與 CV 只看聲骸副詞條；期望傷害另計角色基礎、武器與 100% 暴擊上限，實戰強弱以期望傷害為準。</div>`;
+                }
+                if (!eff1.weaponKnown || !eff2.weaponKnown) {
+                    summaryHtml += `<div style="font-size:0.7rem; color:#888; margin-top:2px; white-space:normal;">（${!eff1.weaponKnown && !eff2.weaponKnown ? 'A、B' : (!eff1.weaponKnown ? 'A' : 'B')} 的武器資料尚未載入或無法辨識，該側暫未計入武器數值）</div>`;
+                }
             }
+            summaryText.innerHTML = summaryHtml;
 
             let diffHtml = '<table class="feature-table" style="font-size:0.85rem; margin-top:0; border-collapse: separate;">';
             diffHtml += `<thead style="position:sticky; top:0; z-index:10; background:#1e1e22; box-shadow: 0 2px 5px rgba(0,0,0,0.5);">
@@ -46221,7 +46521,7 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
             // 獲取權重以進行底色高亮
             const roleForWeights = info1.role;
             const buildsForWeights = g_currentWeights[roleForWeights] || [{ weights: {} }];
-            const activeWeights = (buildsForWeights[g_selectedBuildIdx] || buildsForWeights[0]).weights || {};
+            const activeWeights = info1.weights || ((buildsForWeights[g_selectedBuildIdx] || buildsForWeights[0]).weights || {});
 
             const allStatKeys = Array.from(new Set([...Object.keys(stats1), ...Object.keys(stats2)])).sort((a, b) => {
                 const wA = activeWeights[a] || 0;
@@ -46235,6 +46535,33 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                 };
                 return priority(a) - priority(b) || a.localeCompare(b);
             });
+
+            if (eff1 && eff2) {
+                const scaleName = { atk: '面板攻擊', hp: '面板生命', def: '面板防禦' }[eff1.scale] || '面板攻擊';
+                const prow = (label, a, b, opt) => {
+                    opt = opt || {};
+                    const d = opt.ratio ? (a > 0 ? (b / a - 1) * 100 : 0) : (b - a);
+                    const dCol = Math.abs(d) < 0.05 ? '#888' : ((opt.lowerBetter ? d < 0 : d > 0) ? 'var(--indicator-up)' : 'var(--indicator-down)');
+                    const fmt = v => (opt.prefix || '') + v.toFixed(opt.digits == null ? 1 : opt.digits) + (opt.unit || '');
+                    const warnA = opt.warn && opt.warn(a), warnB = opt.warn && opt.warn(b);
+                    return `<tr style="background:rgba(97,175,239,0.06);">
+ <td style="color:#61afef; font-weight:bold;" ${opt.tip ? `title="${opt.tip}"` : ''}>${label}</td>
+ <td style="font-family:monospace; color:${warnA ? '#ff7875' : '#eee'};">${fmt(a)}${warnA ? ' ⚠️' : ''}</td>
+ <td style="font-family:monospace; color:${warnB ? '#ff7875' : '#eee'};">${fmt(b)}${warnB ? ' ⚠️' : ''}</td>
+ <td style="color:${dCol}; font-weight:bold; font-family:monospace;">${d > 0 ? '+' : ''}${d.toFixed(opt.ratio ? 1 : (opt.digits == null ? 1 : opt.digits))}${opt.ratio ? '%' : (opt.unit || '')}</td>
+ </tr>`;
+                };
+                diffHtml += `<tr><td colspan="4" style="white-space:normal; text-align:left; color:#61afef; font-weight:800; background:rgba(97,175,239,0.10);">⚔️ 實戰面板（角色基礎 + 武器 + 聲骸，暴擊上限 100%）</td></tr>`;
+                diffHtml += prow('面板暴擊', eff1.crTotal, eff2.crTotal, { unit: '%', warn: v => v > 100, tip: '超過 100% 的部分為溢出，不會再提高傷害' });
+                diffHtml += prow('有效暴擊', eff1.crEff, eff2.crEff, { unit: '%', tip: '套用 100% 上限後實際生效的暴擊' });
+                diffHtml += prow('暴擊溢出', eff1.overflow, eff2.overflow, { unit: '%', lowerBetter: true });
+                diffHtml += prow('面板暴傷', eff1.cdTotal, eff2.cdTotal, { unit: '%' });
+                diffHtml += prow('期望暴擊乘區', eff1.critMult, eff2.critMult, { prefix: '×', digits: 3, ratio: true, tip: '1 + 有效暴擊 × (暴傷 − 100%)' });
+                diffHtml += prow(scaleName, eff1.scaleVal, eff2.scaleVal, { digits: 0 });
+                diffHtml += prow('增傷合計', (eff1.dmgMult - 1) * 100, (eff2.dmgMult - 1) * 100, { unit: '%', tip: '屬性傷害 + 依權重分配的招式類型加成' });
+                diffHtml += prow('期望傷害指數', 100, eff1.dmgIndex > 0 ? eff2.dmgIndex / eff1.dmgIndex * 100 : 0, { digits: 1, ratio: true, tip: '以 A = 100 換算；= 面板數值 × 增傷 × 期望暴擊乘區' });
+                diffHtml += `<tr><td colspan="4" style="white-space:normal; text-align:left; color:#aaa; font-weight:700; background:rgba(255,255,255,0.03);">🎲 聲骸副詞條合計</td></tr>`;
+            }
 
             allStatKeys.forEach(k => {
                 const v1 = stats1[k] || 0;
@@ -46266,6 +46593,8 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                 item2,
                 info1,
                 info2,
+                eff1,
+                eff2,
                 stats1,
                 stats2,
                 allStatKeys,
