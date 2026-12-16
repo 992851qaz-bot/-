@@ -15127,6 +15127,229 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
         .gzf-meter-fill, .gzf-bar u { transition: none !important; }
     }
     </style>
+    <style id="gzw-style">
+    /* ==========================================================================
+       測試版：所有彈出視窗統一外觀（gzw-）
+       手機＝全螢幕頁面＋固定標題列；電腦＝置中卡片。點陣裝飾、統一關閉鈕與分頁。
+       ========================================================================== */
+    :root {
+        --gzw-bg: #0f1218;
+        --gzw-card: #161a23;
+        --gzw-card2: #1c212c;
+        --gzw-line: rgba(255, 255, 255, .08);
+        --gzw-gold: #e5c07b;
+        --gzw-text: #e8e8ea;
+        --gzw-muted: #9aa0ab;
+    }
+
+    /* 視窗開著時，收起底部導覽、膠囊列與側標，避免疊在視窗上 */
+    body.gzw-open #gzf-nav,
+    body.gzw-open .bottom-pill-container,
+    body.gzw-open .gzb-tab,
+    body.gzw-open #gzf-busyfloat { display: none !important; }
+
+    .gzw-panel { scrollbar-width: thin; scrollbar-color: rgba(229, 192, 123, .3) transparent; }
+    .gzw-panel::-webkit-scrollbar { width: 6px; height: 6px; }
+    .gzw-panel::-webkit-scrollbar-thumb { background: rgba(229, 192, 123, .3); border-radius: 6px; }
+
+    /* ---------- 標題列 ---------- */
+    .gzw-head { position: relative; isolation: isolate; }
+    .gzw-head > .gzw-dots {
+        position: absolute; right: 52px; top: 0; bottom: 0; width: 140px; z-index: -1; pointer-events: none;
+        background-image: radial-gradient(rgba(229, 192, 123, .42) 1.1px, transparent 1.5px);
+        background-size: 7px 7px;
+        -webkit-mask-image: linear-gradient(90deg, transparent, #000 45%, transparent);
+        mask-image: linear-gradient(90deg, transparent, #000 45%, transparent);
+        opacity: .5; animation: gzwDots 6s linear infinite;
+    }
+    @keyframes gzwDots { from { background-position: 0 0 } to { background-position: 28px 0 } }
+    .gzw-en-sub { display: none !important; }
+    html[lang="en"] .gzw-en-sub, body.lang-en .gzw-en-sub { display: block !important; }
+
+    /* ---------- 統一關閉鈕 ---------- */
+    .gzw-close {
+        width: 36px !important; height: 36px !important; min-width: 36px !important; min-height: 36px !important;
+        padding: 0 !important; border-radius: 50% !important; flex-shrink: 0 !important;
+        background: rgba(255, 255, 255, .06) !important; border: 1px solid rgba(255, 255, 255, .12) !important;
+        color: var(--gzw-text) !important; font-size: 0 !important; line-height: 0 !important;
+        display: inline-grid !important; place-items: center !important; cursor: pointer; box-shadow: none !important;
+        transition: background .15s ease, border-color .15s ease, transform .15s ease;
+    }
+    .gzw-close > * { display: none !important; }
+    .gzw-close::before { content: '✕'; font-size: 15px; line-height: 1; font-weight: 700; }
+    .gzw-close:hover, .gzw-close:focus-visible { background: rgba(255, 107, 107, .18) !important; border-color: rgba(255, 107, 107, .45) !important; outline: none; }
+    .gzw-close:active { transform: scale(.92); }
+
+    /* ---------- 統一分頁列 ---------- */
+    .gzw-tabs { scrollbar-width: none; }
+    .gzw-tabs::-webkit-scrollbar { display: none; }
+    .gzw-tabs > .gzw-tab-on { background: var(--gzw-gold) !important; color: #17130a !important; border-color: var(--gzw-gold) !important; box-shadow: 0 4px 14px rgba(229, 192, 123, .22) !important; }
+    .gzw-tabs > .gzw-tab-off { background: transparent !important; color: var(--gzw-muted) !important; }
+
+    /* ---------- 可收合說明 ---------- */
+    .gzw-fold > .gzw-fold-title { cursor: pointer; display: flex !important; align-items: center; gap: 6px; user-select: none; margin-bottom: 0 !important; }
+    .gzw-fold > .gzw-fold-title::after { content: '▾'; margin-left: auto; font-size: .8em; opacity: .7; transition: transform .2s ease; }
+    .gzw-fold:not(.gzw-fold-open) > :not(.gzw-fold-title) { display: none !important; }
+    .gzw-fold:not(.gzw-fold-open) > .gzw-fold-title::after { transform: rotate(-90deg); }
+    .gzw-fold.gzw-fold-open > .gzw-fold-title { margin-bottom: 8px !important; }
+
+    /* ---------- 小對話框（提示 / 確認） ---------- */
+    .gzw-ov.gzw-dialog > .gzw-panel {
+        background: var(--gzw-card) !important; border: 1px solid rgba(255, 255, 255, .1) !important;
+        border-radius: 18px !important; box-shadow: 0 24px 70px rgba(0, 0, 0, .65) !important;
+        animation: gzwPop .18s ease both;
+    }
+    @keyframes gzwPop { from { opacity: 0; transform: translateY(6px) scale(.98) } to { opacity: 1; transform: none } }
+    @keyframes gzwUp { from { opacity: .4; transform: translateY(24px) } to { opacity: 1; transform: none } }
+
+    /* ---------- 電腦版：置中卡片 ---------- */
+    @media (min-width: 901px) {
+        .gzw-ov.gzw-window.modal-overlay > .gzw-panel {
+            border-radius: 20px !important; border: 1px solid var(--gzw-line) !important;
+            box-shadow: 0 30px 90px rgba(0, 0, 0, .6) !important; animation: gzwPop .2s ease both;
+        }
+    }
+
+    /* ---------- 手機版：全螢幕頁面 ---------- */
+    @media (max-width: 900px) {
+        .gzw-ov.gzw-window { padding: 0 !important; overflow: hidden !important; justify-content: flex-start !important; align-items: stretch !important; }
+        .gzw-ov.gzw-window > .gzw-panel {
+            width: 100% !important; max-width: 100% !important; height: 100% !important; max-height: 100% !important; min-height: 0 !important;
+            margin: 0 !important; border-radius: 0 !important; border: 0 !important; box-shadow: none !important;
+            overflow-y: auto !important; overflow-x: hidden !important; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+            box-sizing: border-box !important; padding-bottom: calc(28px + env(safe-area-inset-bottom)) !important;
+            animation: gzwUp .22s ease both;
+        }
+        .gzw-ov.gzw-window.dashboard-modal > .gzw-panel { padding-left: 12px !important; padding-right: 12px !important; padding-top: 0 !important; align-content: start !important; background: var(--gzw-bg) !important; }
+        /* 原本就是整頁捲動的視窗：保留整頁捲動，標題列黏在上方 */
+        .gzw-ov.gzw-window.gzw-flow { overflow-y: auto !important; overflow-x: hidden !important; align-items: flex-start !important; }
+        .gzw-ov.gzw-window.gzw-flow > .gzw-panel { height: auto !important; max-height: none !important; min-height: 100% !important; overflow: visible !important; flex-shrink: 0 !important; }
+        .gzw-ov.gzw-window .gzw-head.gzw-head-tall { position: relative !important; }
+        .grad-tabbar.gzw-tabs { -webkit-mask-image: none !important; mask-image: none !important; }
+        .grad-tabbar > .gzw-close { background: #161a23 !important; border-radius: 50% !important; margin: 2px 4px 2px 0 !important; align-self: center !important; }
+        .gzw-ov.gzw-window .gzw-head {
+            position: sticky !important; top: 0 !important; z-index: 60 !important;
+            background: rgba(13, 15, 21, .95) !important; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+            flex-direction: row !important; flex-wrap: wrap !important; align-items: center !important; justify-content: flex-start !important;
+            gap: 8px !important; padding-top: calc(10px + env(safe-area-inset-top)) !important; padding-bottom: 10px !important; padding-right: 54px !important; margin-top: 0 !important;
+            min-height: 56px; box-sizing: border-box;
+            border-bottom: 1px solid var(--gzw-line) !important;
+        }
+        .gzw-ov.gzw-window .gzw-head h2, .gzw-ov.gzw-window .gzw-head h3 { font-size: 1.12rem !important; line-height: 1.3 !important; }
+        .gzw-ov.gzw-window .gzw-head .gzw-close { position: absolute !important; top: calc(10px + env(safe-area-inset-top)) !important; right: 10px !important; margin: 0 !important; z-index: 3; }
+        .gzw-ov.gzw-window .gzw-head > :not(.gzw-dots) { min-width: 0 !important; max-width: 100% !important; }
+        .gzw-ov.gzw-window .gzw-head > div:not(.gzw-dots) { flex-wrap: wrap !important; row-gap: 6px !important; }
+        .gzw-ov.gzw-window .gzw-head h2, .gzw-ov.gzw-window .gzw-head h3 { writing-mode: horizontal-tb !important; word-break: normal !important; }
+        #weights-modal.gzw-wchart-on #btn-weight-toggle { display: none !important; }
+        #imitate-modal.gzw-window > .gzw-panel { width: 100% !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+        #imitate-modal .redeem-card-block:not(.gzw-redeem-open) .redeem-form-right { display: none !important; }
+        #imitate-modal .redeem-card-block { padding: 10px 14px !important; min-height: 0 !important; }
+        .gzw-redeem-btn { margin-left: auto; border: 1px solid rgba(229, 192, 123, .45); background: rgba(229, 192, 123, .1); color: var(--gzw-gold); border-radius: 999px; padding: 5px 12px; font: 700 .78rem 'Noto Sans TC', system-ui, sans-serif; cursor: pointer; min-height: 0; }
+        #imitate-modal .redeem-info-left { display: flex !important; align-items: center !important; width: 100%; gap: 6px; }
+        #feedback-modal .feedback-screenshot-container { height: 160px !important; min-height: 0 !important; max-height: 160px !important; flex: none !important; }
+        .gzw-ov.gzw-window .gzw-hide-m { display: none !important; }
+
+        .gzw-tabs { flex-wrap: nowrap !important; overflow-x: auto !important; justify-content: flex-start !important; -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
+        .gzw-tabs > * { flex: 0 0 auto !important; white-space: nowrap !important; }
+
+        /* 個別視窗：手機排版 */
+        #feedback-modal .feedback-btn-submit-top { display: none !important; }
+        #feedback-modal .feedback-modal-subtitle { display: none !important; }
+        #feature-list-modal .feature-card-desc { display: -webkit-box !important; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+        #feature-list-modal .feature-card { padding: 10px 12px !important; gap: 10px !important; }
+        #feature-list-modal .feature-card-icon-box { width: 38px !important; height: 38px !important; min-width: 38px !important; font-size: 1.1rem !important; }
+        #feature-list-modal .feature-zoom-ctrl, #feature-list-modal .feature-zoom-mobile-hint { display: none !important; }
+        #share-modal .share-badge-pro, #share-modal-random-btn .share-btn-text { display: none !important; }
+        #imitate-modal .sim-arcade-console { display: flex !important; flex-direction: column !important; }
+        #imitate-modal .sim-panel-showcase { order: -2; }
+        #imitate-modal .sim-panel-actions { order: -1; }
+        #graduation-modal .quick-teaming-banner span + span { display: none !important; }
+        #graduation-modal #grad-project-toolbar-wrap [style*="font-size:0.7rem;color:#888;display:flex;gap:12px"] { display: none !important; }
+    }
+
+    /* ---------- 「一眼看懂」圖表卡（注入各視窗頂部） ---------- */
+    .gzw-sum {
+        position: relative; overflow: hidden; border-radius: 16px; padding: 14px 16px; margin: 0 0 16px;
+        background: linear-gradient(160deg, rgba(229, 192, 123, .08), rgba(255, 255, 255, .02) 55%), var(--gzw-card);
+        border: 1px solid rgba(229, 192, 123, .22); color: var(--gzw-text); font-family: 'Noto Sans TC', system-ui, sans-serif;
+        grid-column: 1 / -1;
+    }
+    .gzw-sum h4 { margin: 0 0 10px; font-size: .95rem; font-weight: 800; display: flex; align-items: center; gap: 8px; color: var(--gzw-gold); }
+    .gzw-sum h4 small { margin-left: auto; font-weight: 600; font-size: .72rem; color: var(--gzw-muted); }
+    .gzw-sum-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 16px; align-items: center; }
+    @media (max-width: 640px) { .gzw-sum-grid { grid-template-columns: 1fr; } }
+    .gzw-pool { display: grid; grid-template-columns: repeat(13, 1fr); gap: 5px; }
+    .gzw-pool i { aspect-ratio: 1; border-radius: 50%; background: rgba(255, 255, 255, .14); display: block; animation: gzwDot .5s ease both; }
+    .gzw-pool i.on { background: var(--gzw-gold); box-shadow: 0 0 8px rgba(229, 192, 123, .55); }
+    .gzw-pool i.on2 { background: #f87171; box-shadow: 0 0 8px rgba(248, 113, 113, .5); }
+    @keyframes gzwDot { from { opacity: 0; transform: scale(.3) } to { opacity: 1; transform: none } }
+    .gzw-pool-cap { display: flex; justify-content: space-between; font-size: .72rem; color: var(--gzw-muted); margin-top: 8px; gap: 8px; flex-wrap: wrap; }
+    .gzw-pool-cap b { color: var(--gzw-text); }
+    .gzw-legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: .72rem; color: var(--gzw-muted); margin-top: 6px; }
+    .gzw-legend span::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; background: var(--c); vertical-align: 0; }
+    .gzw-cols { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; align-items: end; height: 132px; }
+    .gzw-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
+    .gzw-col .bars { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 4px; }
+    .gzw-col .bar { width: 38%; max-width: 22px; border-radius: 6px 6px 2px 2px; height: 0; transition: height .7s cubic-bezier(.2, .8, .2, 1); position: relative; }
+    .gzw-col .bar em { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-style: normal; font-size: .64rem; font-weight: 800; color: var(--gzw-text); padding-bottom: 2px; white-space: nowrap; }
+    .gzw-col > span { font-size: .7rem; color: var(--gzw-muted); }
+
+    /* 評分總覽：培養分布 */
+    .gzw-tierbar { display: flex; height: 14px; border-radius: 8px; overflow: hidden; background: rgba(255, 255, 255, .06); }
+    .gzw-tierbar i { display: block; height: 100%; width: 0; transition: width .7s cubic-bezier(.2, .8, .2, 1); }
+    .gzw-roledots { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+    .gzw-roledots i { width: 14px; height: 14px; border-radius: 50%; display: block; animation: gzwDot .45s ease both; cursor: default; }
+    .gzw-low { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; font-size: .78rem; color: var(--gzw-muted); }
+    .gzw-low b { color: var(--gzw-text); font-weight: 800; }
+    .gzw-low span { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: rgba(255, 255, 255, .05); border: 1px solid var(--gzw-line); color: var(--gzw-text); font-weight: 700; }
+    .gzw-low span em { font-style: normal; font-family: 'JetBrains Mono', monospace; font-size: .72rem; }
+
+    /* ZH資料庫：圖表檢視 */
+    .gzw-vt { display: inline-flex; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, .05); border: 1px solid var(--gzw-line); gap: 2px; }
+    .gzw-vt button { border: 0; background: transparent; color: var(--gzw-muted); font: 700 .8rem 'Noto Sans TC', system-ui, sans-serif; padding: 6px 12px; border-radius: 999px; cursor: pointer; min-height: 0; }
+    .gzw-vt button.on { background: var(--gzw-gold); color: #17130a; }
+    #gzw-wchart { padding: 14px 16px 20px; color: var(--gzw-text); font-family: 'Noto Sans TC', system-ui, sans-serif; }
+    #gzw-wchart .gzw-search { width: 100%; box-sizing: border-box; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--gzw-line); background: rgba(0, 0, 0, .25); color: var(--gzw-text); font-size: 15px; margin-bottom: 10px; outline: none; }
+    #gzw-wchart .gzw-search:focus { border-color: rgba(229, 192, 123, .6); }
+    .gzw-chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
+    .gzw-chips::-webkit-scrollbar { display: none; }
+    .gzw-chip { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 60px; padding: 6px 2px; border-radius: 12px; border: 1px solid transparent; background: rgba(255, 255, 255, .03); color: var(--gzw-text); cursor: pointer; font: 600 .7rem 'Noto Sans TC', system-ui, sans-serif; min-height: 0; }
+    .gzw-chip .av { position: relative; width: 40px; height: 40px; border-radius: 50%; background: #262a34; display: grid; place-items: center; color: #8b919c; font-weight: 800; font-size: .95rem; overflow: hidden; }
+    .gzw-chip .av img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .gzw-chip span { max-width: 56px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .gzw-chip.on { border-color: var(--gzw-gold); background: rgba(229, 192, 123, .1); }
+    .gzw-rolecard { margin-top: 10px; border-radius: 16px; background: var(--gzw-card); border: 1px solid var(--gzw-line); padding: 14px 16px; }
+    .gzw-rolehead { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+    .gzw-rolehead img { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; border: 2px solid rgba(229, 192, 123, .6); }
+    .gzw-rolehead b { font-size: 1.1rem; }
+    .gzw-builds { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+    .gzw-builds button { border: 1px solid var(--gzw-line); background: transparent; color: var(--gzw-muted); border-radius: 999px; padding: 4px 10px; font: 700 .72rem 'Noto Sans TC', system-ui, sans-serif; cursor: pointer; min-height: 0; }
+    .gzw-builds button.on { color: #17130a; background: var(--gzw-gold); border-color: var(--gzw-gold); }
+    .gzw-wrow { display: grid; grid-template-columns: 92px minmax(0, 1fr) 40px; gap: 10px; align-items: center; margin: 7px 0; font-size: .82rem; }
+    .gzw-wrow .n { color: #cfd3da; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .gzw-wrow .t { height: 10px; border-radius: 6px; background: rgba(255, 255, 255, .06); overflow: hidden; }
+    .gzw-wrow .t i { display: block; height: 100%; width: 0; border-radius: 6px; transition: width .6s cubic-bezier(.2, .8, .2, 1); }
+    .gzw-wrow .v { text-align: right; font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: .78rem; }
+    .gzw-zero { margin-top: 10px; font-size: .74rem; color: var(--gzw-muted); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .gzw-zero span { border: 1px dashed rgba(255, 255, 255, .18); border-radius: 999px; padding: 2px 8px; }
+    .gzw-desc { margin-top: 12px; font-size: .78rem; color: var(--gzw-muted); line-height: 1.6; }
+    .gzw-empty { text-align: center; color: var(--gzw-muted); padding: 30px 0; font-size: .85rem; }
+
+    @media (min-width: 901px) { .gzw-redeem-btn { display: none !important; } }
+
+    /* 從工具打開舊分頁時的「回報告」膠囊 */
+    #gzw-back { display: none; position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(78px + env(safe-area-inset-bottom)); z-index: 9800;
+        border: 1px solid rgba(229, 192, 123, .5); background: rgba(18, 21, 29, .95); color: var(--gzw-gold); border-radius: 999px;
+        padding: 8px 16px; font: 800 .85rem 'Noto Sans TC', system-ui, sans-serif; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); cursor: pointer; min-height: 0; }
+    body.gzw-back-on:not(.gzw-open) #gzw-back { display: block; }
+    body.gzw-back-on #gzf-report { display: none !important; }
+    @media (min-width: 901px) { #gzw-back { bottom: 22px; } }
+
+    @media (prefers-reduced-motion: reduce) {
+        .gzw-head > .gzw-dots, .gzw-pool i, .gzw-ov > .gzw-panel { animation: none !important; }
+        .gzw-col .bar, .gzw-wrow .t i { transition: none !important; }
+    }
+    </style>
 </head>
 
 <body class="is-login-mode">
@@ -61803,12 +62026,13 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
         }
 
         let legacyTemp = false; // 由「工具」暫時打開的分頁（排行 / 聲骸庫…），回到報告時自動收起
+        function setLegacyTemp(v) { legacyTemp = !!v; document.body.classList.toggle('gzw-back-on', legacyTemp); }
         function toggleLegacy(force, temp) {
             const was = document.body.classList.contains('gzf-legacy-open');
             const on = force != null ? force : !was;
             document.body.classList.toggle('gzf-legacy-open', on);
-            if (temp) { if (on && !was) legacyTemp = true; }
-            else { legacyTemp = false; lsSet('gzf_legacy_open', on ? '1' : '0'); }
+            if (temp) { if (on && !was) setLegacyTemp(true); }
+            else { setLegacyTemp(false); lsSet('gzf_legacy_open', on ? '1' : '0'); }
             if (!on && was && typeof switchTab === 'function') {
                 const act = document.querySelector('.result-box .tab-content.active');
                 if (act && act.id !== 'tab-analysis') switchTab('tab-analysis');
@@ -61824,6 +62048,11 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
         function openLegacyTab(tabId) {
             toggleLegacy(true, true);
             if (typeof switchTab === 'function') switchTab(tabId);
+            setTimeout(() => {
+                const t = document.getElementById(tabId);
+                const box = (t && t.closest('.result-box')) || t;
+                if (box) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 120);
         }
 
         // ---------- 抽屜 ----------
@@ -61968,7 +62197,7 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                         return;
                     }
                     if (legacyTemp) {
-                        document.body.classList.remove('gzf-legacy-open'); legacyTemp = false;
+                        document.body.classList.remove('gzf-legacy-open'); setLegacyTemp(false);
                         const bar = root && root.querySelector('.gzf-legacy-bar'); if (bar) bar.outerHTML = actionsHtml();
                         if (typeof switchTab === 'function') switchTab('tab-analysis');
                     }
@@ -61982,6 +62211,12 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                 } else if (k === 'tools') openTools();
             });
             document.body.appendChild(nav);
+            // 從「工具」打開排行 / 聲骸庫等分頁時，提供一鍵回報告
+            const back = document.createElement('button');
+            back.type = 'button'; back.id = 'gzw-back';
+            back.textContent = '← ' + T('回到報告', 'Back to report');
+            back.addEventListener('click', () => { const r = nav.querySelector('[data-nav="report"]'); if (r) r.click(); });
+            document.body.appendChild(back);
         }
 
         // ---------- 分析中狀態 ----------
@@ -62100,6 +62335,439 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
             window.gzfOpenTools = openTools;
         }
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+    })();
+    </script>
+    <script id="gzw-windows">
+    /* ==========================================================================
+       測試版：所有彈出視窗統一外觀＋「一眼看懂」圖表（gzw-）
+       只加 class 與插入新區塊，不改原本視窗的功能。
+       ========================================================================== */
+    (function () {
+        'use strict';
+        const OV_SEL = '.modal-overlay, .dashboard-modal, .share-modal, .dps-modal';
+        const DIALOG_IDS = new Set(['msg-modal', 'confirm-prompt-modal', 'refresh-modal', 'uid-warning-modal', 'delete-auth-modal',
+            'survey-exit-confirm-modal', 'restricted-modal', 'startup-modal', 'config-modal', 'data-loading-modal']);
+        const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'INPUT', 'TEMPLATE', 'LINK']);
+        const T = (zh, en) => (typeof g_lang !== 'undefined' && g_lang === 'en') ? en : zh;
+        const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const shown = (el) => { if (!el || !el.isConnected) return false; const cs = getComputedStyle(el); return cs.display !== 'none' && cs.visibility !== 'hidden'; };
+        const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+        const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } };
+        const reduceMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+        const isMobile = () => window.innerWidth <= 900;
+
+        function panelOf(ov) { return [...ov.children].find(c => !SKIP_TAGS.has(c.tagName)); }
+
+        function classify(ov, panel) {
+            if (DIALOG_IDS.has(ov.id)) return 'dialog';
+            if (panel.classList.contains('confirm-box')) return 'dialog';
+            if (panel.classList.contains('startup-box')) {
+                const mw = parseFloat(panel.style.maxWidth || getComputedStyle(panel).maxWidth);
+                if (!(mw > 520)) return 'dialog';
+            }
+            return 'window';
+        }
+
+        function findHead(panel) {
+            const h = panel.querySelector(':scope > .db-header, :scope > .modal-header, :scope > .share-modal-header, :scope > .feedback-modal-header');
+            if (h) return h;
+            const first = [...panel.children].find(c => !SKIP_TAGS.has(c.tagName) && c.offsetHeight > 0);
+            if (first && first.classList.contains('grad-tabbar')) return null;
+            if (first && first.offsetHeight < 220 && first.querySelector('h1, h2, h3, button')) return first;
+            return null;
+        }
+
+        const CLOSE_TXT = new Set(['×', '✕', '✖', 'x', 'X', '關閉面板', '關閉', 'Close', 'Close Panel', 'close']);
+        function isCloseBtn(b) {
+            const t = (b.textContent || '').trim();
+            if (CLOSE_TXT.has(t)) return true;
+            if (/close/i.test(b.className || '') && t.length <= 6) return true;
+            const p = b.querySelector('svg path');
+            if (!t && p && /^M19 6\.41/.test(p.getAttribute('d') || '')) return true;
+            const oc = b.getAttribute('onclick') || '';
+            if (t.length <= 2 && /close|display\s*=\s*'none'/i.test(oc)) return true;
+            return false;
+        }
+        function markClose(scope) {
+            const btns = [...scope.querySelectorAll('button, .db-close-btn')].filter(isCloseBtn);
+            const b = btns[btns.length - 1];
+            if (b && !b.classList.contains('gzw-close')) { b.classList.add('gzw-close'); if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', T('關閉', 'Close')); }
+        }
+
+        // 標題列裡的灰色長說明：手機上收起
+        function markMutedDesc(head) {
+            head.querySelectorAll('div, p, span').forEach(el => {
+                if (el.closest('button, label') || el.querySelector('button, input, select, h1, h2, h3')) return;
+                if (el.children.length > 2) return;
+                const t = (el.textContent || '').trim();
+                if (t.length < 10 || el.classList.contains('gzw-en-sub')) return;
+                const cs = getComputedStyle(el);
+                if (parseFloat(cs.fontSize) > 15) return;
+                if (lum(cs.color) > 0.62) return;
+                el.classList.add('gzw-hide-m');
+            });
+        }
+        function markEnSub(head) {
+            const en = typeof g_lang !== 'undefined' && g_lang === 'en';
+            head.querySelectorAll('div, span, p, small').forEach(el => {
+                if (el.children.length) return;
+                const t = (el.textContent || '').trim();
+                if (t.length > 10 && /^[A-Z0-9 &'\-:\/.]+$/.test(t)) el.classList.toggle('gzw-en-sub', !en);
+            });
+        }
+
+        // ---------- 分頁列：找出、統一樣式 ----------
+        const TAB_ONCLICK = /switch\w*Tab|_switchTab|setMode|switchShare\w*|Tab\(/i;
+        function markTabs(panel) {
+            const parents = new Set();
+            panel.querySelectorAll('button[onclick]').forEach(b => { if (TAB_ONCLICK.test(b.getAttribute('onclick') || '')) parents.add(b.parentElement); });
+            panel.querySelectorAll('#zh-db-tabs, .feature-section-tabs, .share-mode-tabs, .grad-tabbar').forEach(el => parents.add(el));
+            parents.forEach(par => {
+                if (!par) return;
+                const tabs = [...par.children].filter(c => c.tagName === 'BUTTON' && (TAB_ONCLICK.test(c.getAttribute('onclick') || '') || /fst-btn|share-mode-tab|grad-tab/.test(c.className)));
+                if (tabs.length < 2) return;
+                tabs.forEach(t => { t.__gzwTab = true; });
+                if (!par.classList.contains('gzw-tabs')) {
+                    par.classList.add('gzw-tabs');
+                    par.addEventListener('click', () => { setTimeout(() => syncTabs(par), 0); setTimeout(() => syncTabs(par), 250); });
+                }
+                syncTabs(par);
+            });
+        }
+        const ACTIVE_TOKENS = ['active', 'on', 'selected', 'is-active', 'current'];
+        function lum(c) {
+            const m = String(c).match(/rgba?\(([^)]+)\)/); if (!m) return 0;
+            const [r, g, b, a = 1] = m[1].split(',').map(x => parseFloat(x));
+            return ((0.2126 * r + 0.7152 * g + 0.0722 * b) / 255) * a;
+        }
+        function syncTabs(par) {
+            const btns = [...par.children].filter(b => b.__gzwTab);
+            if (btns.length < 2) return;
+            btns.forEach(b => b.classList.remove('gzw-tab-on', 'gzw-tab-off'));
+            let act = btns.find(b => ACTIVE_TOKENS.some(k => b.classList.contains(k)));
+            if (!act) {
+                const ranked = btns.map(b => ({ b, l: lum(getComputedStyle(b).backgroundColor) })).sort((x, y) => y.l - x.l);
+                if (ranked[0].l - ranked[1].l > 0.08) act = ranked[0].b;
+            }
+            if (!act) return;
+            btns.forEach(b => b.classList.add(b === act ? 'gzw-tab-on' : 'gzw-tab-off'));
+        }
+
+        // ---------- 長說明改成可收合 ----------
+        function foldify(box, titleEl, openByDefault) {
+            if (!box || !titleEl || box.classList.contains('gzw-fold')) return;
+            box.classList.add('gzw-fold');
+            titleEl.classList.add('gzw-fold-title');
+            titleEl.setAttribute('role', 'button');
+            titleEl.setAttribute('tabindex', '0');
+            if (openByDefault) box.classList.add('gzw-fold-open');
+            const tg = () => box.classList.toggle('gzw-fold-open');
+            titleEl.addEventListener('click', tg);
+            titleEl.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tg(); } });
+        }
+
+        // ---------- 套用到某個視窗 ----------
+        function decorate(ov) {
+            const panel = panelOf(ov);
+            if (!panel) return;
+            const fresh = !panel.classList.contains('gzw-panel');
+            if (fresh) {
+                const kind = classify(ov, panel);
+                // 先記下視窗原本是「整頁捲動」還是「內部捲動」
+                const flow = getComputedStyle(panel).overflowY === 'visible';
+                ov.classList.remove('gzw-window', 'gzw-dialog', 'gzw-flow');
+                ov.classList.add('gzw-ov', 'gzw-' + kind);
+                if (flow) ov.classList.add('gzw-flow');
+                panel.classList.add('gzw-panel');
+            }
+            if (ov.classList.contains('gzw-window')) {
+                const head = findHead(panel);
+                if (head) {
+                    head.classList.add('gzw-head');
+                    if (!head.querySelector(':scope > .gzw-dots')) { const d = document.createElement('i'); d.className = 'gzw-dots'; d.setAttribute('aria-hidden', 'true'); head.prepend(d); }
+                    markClose(head);
+                    markEnSub(head);
+                    markMutedDesc(head);
+                    requestAnimationFrame(() => { head.classList.toggle('gzw-head-tall', isMobile() && head.offsetHeight > 130); });
+                }
+                const tb2 = panel.querySelector(':scope > .grad-tabbar');
+                if (tb2) markClose(tb2);
+                markTabs(panel);
+            }
+            try { const fn = PER[ov.id]; if (fn) fn(ov, panel); } catch (e) { console.warn('[gzw]', ov.id, e); }
+        }
+
+        function refreshOpenState() {
+            const open = [...document.querySelectorAll('.gzw-ov.gzw-window')].some(shown);
+            document.body.classList.toggle('gzw-open', open);
+        }
+
+        // ==========================================================================
+        // 個別視窗
+        // ==========================================================================
+        const PER = {};
+
+        // ---------- 官方機率：13 格點陣池＋機率柱狀圖 ----------
+        // 13 種副詞條等機率、同一聲骸不重複：開到第 k 條
+        //   含暴擊（或任一指定詞條）＝ k/13
+        //   雙暴都有 ＝ k(k-1) / (13×12)
+        //   至少一條暴擊或暴傷 ＝ 1 − C(11,k)/C(13,k) ＝ 1 − (13−k)(12−k)/(13×12)
+        function probSummaryHtml() {
+            const ks = [1, 2, 3, 4, 5];
+            const any = ks.map(k => 1 - ((13 - k) * (12 - k)) / 156);
+            const both = ks.map(k => (k * (k - 1)) / 156);
+            const max = Math.max(...any);
+            let dots = '';
+            for (let i = 0; i < 13; i++) dots += `<i class="${i === 0 ? 'on2' : i === 1 ? 'on' : ''}" style="animation-delay:${i * 35}ms"></i>`;
+            const cols = ks.map((k, i) => `<div class="gzw-col"><div class="bars">
+                    <div class="bar" style="background:#e5c07b" data-h="${(any[i] / max) * 100}"><em>${(any[i] * 100).toFixed(0)}%</em></div>
+                    <div class="bar" style="background:#f87171" data-h="${(both[i] / max) * 100}"><em>${(both[i] * 100).toFixed(1)}%</em></div>
+                </div><span>${T('第', '#')}${k}${T('條', '')}</span></div>`).join('');
+            return `<div class="gzw-sum" id="gzw-prob-sum">
+                <h4>🎯 ${T('一眼看懂', 'At a glance')}<small>${T('13 種詞條等機率・不重複', '13 equal-odds stats · no repeats')}</small></h4>
+                <div class="gzw-sum-grid">
+                    <div>
+                        <div class="gzw-pool" aria-hidden="true">${dots}</div>
+                        <div class="gzw-pool-cap"><span>${T('每格＝1 種詞條', 'Each dot = 1 stat')}</span><span>${T('單一詞條', 'One stat')} <b>7.69%</b></span></div>
+                        <div class="gzw-legend"><span style="--c:#f87171">${T('暴擊', 'Crit Rate')}</span><span style="--c:#e5c07b">${T('暴擊傷害', 'Crit DMG')}</span><span style="--c:rgba(255,255,255,.3)">${T('其他 11 種', 'Other 11')}</span></div>
+                    </div>
+                    <div>
+                        <div class="gzw-cols">${cols}</div>
+                        <div class="gzw-legend" style="justify-content:center"><span style="--c:#e5c07b">${T('至少一條暴擊/暴傷', 'Any crit stat')}</span><span style="--c:#f87171">${T('雙暴都出', 'Both crits')}</span></div>
+                    </div>
+                </div>
+            </div>`;
+        }
+        function growBars(root) {
+            const go = () => root.querySelectorAll('.gzw-col .bar[data-h]').forEach(b => { b.style.height = b.getAttribute('data-h') + '%'; });
+            if (reduceMotion()) go(); else requestAnimationFrame(() => requestAnimationFrame(go));
+        }
+        PER['official-prob-modal'] = function (ov, panel) {
+            const calc = document.getElementById('prob-tab-calc-content');
+            if (!calc) return;
+            let sum = document.getElementById('gzw-prob-sum');
+            if (!sum || sum.getAttribute('data-lang') !== (typeof g_lang !== 'undefined' ? g_lang : 'zh')) {
+                if (sum) sum.remove();
+                calc.insertAdjacentHTML('afterbegin', probSummaryHtml());
+                sum = document.getElementById('gzw-prob-sum');
+                sum.setAttribute('data-lang', typeof g_lang !== 'undefined' ? g_lang : 'zh');
+            }
+            sum.querySelectorAll('.bar').forEach(b => { b.style.height = '0'; });
+            growBars(sum);
+            // 「核心說明」預設收起
+            const card = [...calc.querySelectorAll('.ss-card')].find(c => /核心說明|Odds Rules/.test(c.textContent || ''));
+            if (card && card.firstElementChild) foldify(card, card.firstElementChild, false);
+        };
+
+        // ---------- ZH資料庫：權重圖表檢視 ----------
+        const STAT_COLOR = {
+            '暴擊': '#f87171', '暴擊傷害': '#fbbf24', '攻擊百分比': '#fb923c', '攻擊': '#fdba74', '共鳴效率': '#a78bfa',
+            '共鳴技能傷害加成': '#60a5fa', '共鳴解放傷害加成': '#34d399', '普攻傷害加成': '#f472b6', '重擊傷害加成': '#e879f9',
+            '生命百分比': '#4ade80', '生命': '#86efac', '防禦百分比': '#94a3b8', '防禦': '#cbd5e1'
+        };
+        const STAT_EN = {
+            '暴擊': 'Crit Rate', '暴擊傷害': 'Crit DMG', '攻擊百分比': 'ATK%', '攻擊': 'ATK', '共鳴效率': 'Energy Regen',
+            '共鳴技能傷害加成': 'Skill DMG', '共鳴解放傷害加成': 'Liberation DMG', '普攻傷害加成': 'Basic DMG', '重擊傷害加成': 'Heavy DMG',
+            '生命百分比': 'HP%', '生命': 'HP', '防禦百分比': 'DEF%', '防禦': 'DEF'
+        };
+        const statLabel = (k) => T(k, STAT_EN[k] || k);
+        const wState = { view: null, role: null, build: 0, q: '' };
+        function avatar(name) { try { return typeof getRoleAvatarUrl === 'function' ? getRoleAvatarUrl(name) : ''; } catch (e) { return ''; } }
+        function roleList() {
+            const names = (typeof g_weightNames !== 'undefined' && Array.isArray(g_weightNames)) ? g_weightNames.slice() : Object.keys((typeof g_currentWeights !== 'undefined' && g_currentWeights) || {});
+            return names;
+        }
+        function defaultRole(names) {
+            const cur = (typeof g_globalData !== 'undefined' && g_globalData && g_globalData.role) || '';
+            if (cur && names.includes(cur)) return cur;
+            return names[0] || null;
+        }
+        function renderWChart() {
+            const box = document.getElementById('gzw-wchart');
+            if (!box) return;
+            const all = roleList();
+            if (!all.length) { box.innerHTML = `<div class="gzw-empty">${T('權重資料載入中…', 'Loading weights…')}</div>`; return; }
+            if (!wState.role || !all.includes(wState.role)) { wState.role = defaultRole(all); wState.build = 0; }
+            const q = wState.q.trim().toLowerCase();
+            const list = q ? all.filter(n => n.toLowerCase().includes(q) || String((typeof lookupRoleEN === 'function' && lookupRoleEN(n)) || '').toLowerCase().includes(q)) : all;
+            const chips = list.map(n => {
+                const a = avatar(n);
+                const nm = T(n, (typeof lookupRoleEN === 'function' && lookupRoleEN(n)) || n);
+                return `<button type="button" class="gzw-chip${n === wState.role ? ' on' : ''}" data-role="${esc(n)}"><span class="av">${esc(String(nm).charAt(0))}${a ? `<img src="${esc(a)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span><span>${esc(nm)}</span></button>`;
+            }).join('') || `<div class="gzw-empty" style="padding:10px 0">${T('找不到符合的角色', 'No match')}</div>`;
+            const builds = (g_currentWeights && g_currentWeights[wState.role]) || [];
+            const b = builds[wState.build] || builds[0];
+            let card = '';
+            if (b && b.weights) {
+                const entries = Object.keys(b.weights).filter(k => !k.startsWith('_')).map(k => [k, Number(b.weights[k]) || 0]);
+                const pos = entries.filter(e => e[1] > 0).sort((x, y) => y[1] - x[1]);
+                const zero = entries.filter(e => e[1] <= 0);
+                const mx = Math.max(0.0001, ...pos.map(e => e[1]));
+                const a = avatar(wState.role);
+                const nm = T(wState.role, (typeof lookupRoleEN === 'function' && lookupRoleEN(wState.role)) || wState.role);
+                card = `<div class="gzw-rolecard">
+                    <div class="gzw-rolehead">${a ? `<img src="${esc(a)}" alt="" onerror="this.style.display='none'">` : ''}<div><b>${esc(nm)}</b><div style="font-size:.74rem;color:var(--gzw-muted)">${T('詞條權重（越長越重要）', 'Sub-stat weights (longer = more valuable)')}</div></div>
+                        ${builds.length > 1 ? `<div class="gzw-builds">${builds.map((x, i) => `<button type="button" data-build="${i}" class="${i === wState.build ? 'on' : ''}">${esc(x.name || ('#' + (i + 1)))}</button>`).join('')}</div>` : ''}
+                    </div>
+                    ${pos.map(([k, v]) => `<div class="gzw-wrow"><span class="n">${esc(statLabel(k))}</span><span class="t"><i style="background:${STAT_COLOR[k] || '#e5c07b'}" data-w="${(v / mx) * 100}"></i></span><span class="v">${v}</span></div>`).join('')}
+                    ${zero.length ? `<div class="gzw-zero"><b>${T('不計分', 'Ignored')}</b>${zero.map(([k]) => `<span>${esc(statLabel(k))}</span>`).join('')}</div>` : ''}
+                    ${b.desc ? `<div class="gzw-desc">${esc(b.desc)}</div>` : ''}
+                </div>`;
+            }
+            const keepFocus = document.activeElement && document.activeElement.classList.contains('gzw-search');
+            const caret = keepFocus ? document.activeElement.selectionStart : null;
+            box.innerHTML = `<input class="gzw-search" type="search" value="${esc(wState.q)}" placeholder="${T('搜尋角色…', 'Search character…')}" aria-label="${T('搜尋角色', 'Search character')}">
+                <div class="gzw-chips">${chips}</div>${card}`;
+            if (keepFocus) { const s = box.querySelector('.gzw-search'); s.focus(); try { s.setSelectionRange(caret, caret); } catch (e) { } }
+            const on = box.querySelector('.gzw-chip.on'); if (on && !keepFocus) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+            const go = () => box.querySelectorAll('.gzw-wrow i[data-w]').forEach(i => { i.style.width = i.getAttribute('data-w') + '%'; });
+            if (reduceMotion()) go(); else requestAnimationFrame(() => requestAnimationFrame(go));
+        }
+        function zhDbActiveTab() { const a = document.querySelector('#zh-db-tabs .fst-btn.active'); return a ? a.getAttribute('data-tab') : 'weights'; }
+        function applyWView() {
+            const body = document.getElementById('weights-body');
+            const box = document.getElementById('gzw-wchart');
+            const vt = document.getElementById('gzw-wview');
+            if (!body || !box) return;
+            const onWeights = zhDbActiveTab() === 'weights';
+            const chart = onWeights && wState.view === 'chart';
+            box.style.display = chart ? '' : 'none';
+            body.style.display = chart ? 'none' : '';
+            const wm = document.getElementById('weights-modal'); if (wm) wm.classList.toggle('gzw-wchart-on', chart);
+            if (vt) {
+                vt.style.display = onWeights ? '' : 'none';
+                vt.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.getAttribute('data-v') === wState.view));
+            }
+            if (chart) renderWChart();
+        }
+        PER['weights-modal'] = function (ov, panel) {
+            if (!wState.view) wState.view = lsGet('gzw_wview') || (isMobile() ? 'chart' : 'table');
+            const head = panel.querySelector('.modal-header');
+            if (head && !document.getElementById('gzw-wview')) {
+                const vt = document.createElement('div');
+                vt.id = 'gzw-wview'; vt.className = 'gzw-vt'; vt.setAttribute('role', 'tablist');
+                vt.innerHTML = `<button type="button" data-v="chart">📊 ${T('圖表', 'Chart')}</button><button type="button" data-v="table">📋 ${T('表格', 'Table')}</button>`;
+                vt.addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (!b) return; wState.view = b.getAttribute('data-v'); lsSet('gzw_wview', wState.view); applyWView(); });
+                const grp = head.firstElementChild && head.firstElementChild.classList.contains('gzw-dots') ? head.children[1] : head.firstElementChild;
+                (grp || head).appendChild(vt);
+            }
+            const body = document.getElementById('weights-body');
+            if (body && !document.getElementById('gzw-wchart')) {
+                const box = document.createElement('div');
+                box.id = 'gzw-wchart'; box.className = 'modal-body';
+                box.addEventListener('input', (e) => { if (e.target.classList.contains('gzw-search')) { wState.q = e.target.value; renderWChart(); } });
+                box.addEventListener('click', (e) => {
+                    const c = e.target.closest('.gzw-chip[data-role]'); if (c) { wState.role = c.getAttribute('data-role'); wState.build = 0; renderWChart(); return; }
+                    const bb = e.target.closest('[data-build]'); if (bb) { wState.build = parseInt(bb.getAttribute('data-build'), 10) || 0; renderWChart(); }
+                });
+                body.parentNode.insertBefore(box, body);
+            }
+            if (typeof g_globalData !== 'undefined' && g_globalData && g_globalData.role && !ov.__gzwSeen) { wState.role = g_globalData.role; wState.build = 0; }
+            ov.__gzwSeen = true;
+            applyWView();
+        };
+
+        // ---------- 矩陣編隊・評分總覽：所有角色的培養分布 ----------
+        const TIERS = [
+            { min: 90, zh: '傳家寶', en: 'Heirloom', c: '#ff9f43' },
+            { min: 80, zh: '大畢業', en: 'Grand', c: '#f5c542' },
+            { min: 65, zh: '中畢業', en: 'Mid', c: '#4ade80' },
+            { min: 50, zh: '小畢業', en: 'Small', c: '#60a5fa' },
+            { min: -1, zh: '未畢業', en: 'Not yet', c: '#94a3b8' }
+        ];
+        const tierOf = (v) => TIERS.find(t => v >= t.min) || TIERS[TIERS.length - 1];
+        function gradSummaryHtml(cards) {
+            const list = cards.filter(c => c && c.role).map(c => ({ role: c.role, score: Number(c.score) || 0 })).sort((a, b) => b.score - a.score);
+            const n = list.length;
+            const counts = TIERS.map(t => list.filter(c => tierOf(c.score) === t).length);
+            const done = list.filter(c => c.score >= 50).length;
+            const bar = TIERS.map((t, i) => counts[i] ? `<i style="background:${t.c}" data-w="${(counts[i] / n) * 100}" title="${T(t.zh, t.en)} ${counts[i]}"></i>` : '').join('');
+            const legend = TIERS.map((t, i) => `<span style="--c:${t.c}">${T(t.zh, t.en)} <b style="color:var(--gzw-text)">${counts[i]}</b></span>`).join('');
+            const nm = (r) => T(r, (typeof lookupRoleEN === 'function' && lookupRoleEN(r)) || r);
+            const dots = list.map((c, i) => `<i style="background:${tierOf(c.score).c};animation-delay:${Math.min(i, 40) * 25}ms" title="${esc(nm(c.role))} ${c.score.toFixed(1)}%"></i>`).join('');
+            const low = list.slice().reverse().filter(c => c.score < 80).slice(0, 3);
+            return `<div class="gzw-sum" id="gzw-grad-sum" style="margin:12px">
+                <h4>📊 ${T('培養分布', 'Build progress')}<small>${T(`${n} 個角色・已畢業 ${done}`, `${n} characters · ${done} graduated`)}</small></h4>
+                <div class="gzw-tierbar">${bar}</div>
+                <div class="gzw-legend" style="margin-top:8px">${legend}</div>
+                <div class="gzw-roledots" aria-hidden="true">${dots}</div>
+                ${low.length ? `<div class="gzw-low"><b>⬆ ${T('優先提升', 'Improve first')}</b>${low.map(c => `<span><i style="width:8px;height:8px;border-radius:50%;background:${tierOf(c.score).c}"></i>${esc(nm(c.role))}<em>${c.score.toFixed(0)}%</em></span>`).join('')}</div>` : ''}
+            </div>`;
+        }
+        function renderGradSummary() {
+            const pane = document.getElementById('grad-panel-overview');
+            if (!pane) return;
+            const old = document.getElementById('gzw-grad-sum'); if (old) old.remove();
+            const cards = Array.isArray(window.__gradCustomCards) ? window.__gradCustomCards : [];
+            if (!cards.length) return;
+            pane.insertAdjacentHTML('afterbegin', gradSummaryHtml(cards));
+            const box = document.getElementById('gzw-grad-sum');
+            const go = () => box.querySelectorAll('.gzw-tierbar i[data-w]').forEach(i => { i.style.width = i.getAttribute('data-w') + '%'; });
+            if (reduceMotion()) go(); else requestAnimationFrame(() => requestAnimationFrame(go));
+        }
+        PER['graduation-modal'] = function () { if (!document.getElementById('gzw-grad-sum')) renderGradSummary(); };
+        window.gzwRenderGradSummary = renderGradSummary;
+
+        // ---------- 模擬開詞條：兌換碼收進按鈕（手機） ----------
+        PER['imitate-modal'] = function (ov, panel) {
+            const blk = panel.querySelector('.redeem-card-block');
+            const left = blk && blk.querySelector('.redeem-info-left');
+            if (!left || left.querySelector('.gzw-redeem-btn')) return;
+            const b = document.createElement('button');
+            b.type = 'button'; b.className = 'gzw-redeem-btn';
+            b.textContent = '🎟️ ' + T('兌換碼', 'Redeem');
+            b.addEventListener('click', () => { blk.classList.toggle('gzw-redeem-open'); });
+            left.appendChild(b);
+        };
+
+        // ==========================================================================
+        // 監看：視窗打開就套用
+        // ==========================================================================
+        function scan() {
+            document.querySelectorAll(OV_SEL).forEach(ov => { if (shown(ov)) decorate(ov); });
+            refreshOpenState();
+        }
+        let pend = false;
+        function schedule() { if (pend) return; pend = true; requestAnimationFrame(() => { pend = false; scan(); }); }
+        const mo = new MutationObserver((muts) => {
+            for (const m of muts) {
+                const t = m.target;
+                if (m.type === 'attributes') {
+                    if (t.matches && t.matches(OV_SEL)) { schedule(); return; }
+                } else if (m.type === 'childList') {
+                    for (const n of m.addedNodes) { if (n.nodeType === 1 && (n.matches(OV_SEL) || (t.matches && t.matches(OV_SEL)))) { schedule(); return; } }
+                }
+            }
+        });
+        function start() {
+            mo.observe(document.body, { attributes: true, attributeFilter: ['style', 'class'], subtree: true, childList: true });
+            scan();
+        }
+        // 切換分頁後重新套用（資料庫分頁會換掉內容）
+        function wrap(name, after) {
+            const orig = window[name];
+            if (typeof orig !== 'function' || orig.__gzw) return;
+            const w = function () { const r = orig.apply(this, arguments); try { after(); } catch (e) { console.warn('[gzw]', name, e); } return r; };
+            w.__gzw = true;
+            window[name] = w;
+        }
+        function hookAll() {
+            wrap('switchZhDbTab', () => setTimeout(applyWView, 0));
+            wrap('renderWeightsTable', () => setTimeout(applyWView, 0));
+            wrap('switchProbModalTab', () => setTimeout(() => { const p = document.getElementById('official-prob-modal'); if (p) markTabs(panelOf(p)); }, 0));
+            wrap('setLanguage', () => setTimeout(() => {
+                const s = document.getElementById('gzw-prob-sum'); if (s) s.remove();
+                const v = document.getElementById('gzw-wview'); if (v) v.remove();
+                document.querySelectorAll('.gzw-panel').forEach(p => p.classList.remove('gzw-panel'));
+                scan();
+            }, 50));
+        }
+
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { hookAll(); start(); });
+        else { hookAll(); start(); }
+        window.addEventListener('load', () => { hookAll(); scan(); });
+
+        window.gzwScan = scan;
     })();
     </script>
 </body>
