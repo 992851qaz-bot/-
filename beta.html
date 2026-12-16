@@ -14897,6 +14897,236 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
     }
 }
     </style>
+    <!-- ===== GZF：培養報告 / 手機與電腦介面重構（測試版）===== -->
+    <style id="gzf-style">
+    :root {
+        --gzf-bg: #0d1016;
+        --gzf-card: #141823;
+        --gzf-card2: #1a1f2c;
+        --gzf-line: rgba(255, 255, 255, 0.08);
+        --gzf-text: #ece8e1;
+        --gzf-sub: #9aa3b2;
+        --gzf-dim: #5b6372;
+        --gzf-gold: #e5c07b;
+        --gzf-heir: #ff9f43;
+        --gzf-grand: #f5c542;
+        --gzf-mid: #4ade80;
+        --gzf-small: #60a5fa;
+        --gzf-none: #94a3b8;
+        --gzf-cr: #f87171;
+        --gzf-cd: #fbbf24;
+        --gzf-r: 14px;
+        --gzf-nav-h: 62px;
+    }
+    #gzf-report { display: none; margin: 0 0 14px; color: var(--gzf-text); font-variant-numeric: tabular-nums; }
+    body.gzf-has-result #gzf-report, body.gzf-busy #gzf-report { display: block; }
+    .gzf-card {
+        background: linear-gradient(180deg, var(--gzf-card2), var(--gzf-card));
+        border: 1px solid var(--gzf-line); border-radius: var(--gzf-r); padding: 16px;
+    }
+    .gzf-grid { display: grid; gap: 12px; }
+    @media (min-width: 901px) {
+        .gzf-grid.gzf-top { grid-template-columns: minmax(300px, 1.05fr) minmax(0, 1.4fr); }
+    }
+    .gzf-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 12px; }
+    .gzf-h h3 { margin: 0; font-size: 0.95rem; font-weight: 800; letter-spacing: .02em; color: var(--gzf-text); display: flex; align-items: center; gap: 8px; }
+    .gzf-h h3 .gzf-ico { color: var(--gzf-gold); }
+    .gzf-pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 800; white-space: nowrap; }
+    .gzf-q { flex: 0 0 auto; min-height: 0 !important; min-width: 0 !important; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--gzf-line); background: transparent; color: var(--gzf-sub); font-size: 0.72rem; cursor: pointer; padding: 0; line-height: 18px; }
+    .gzf-q:hover { color: var(--gzf-gold); border-color: var(--gzf-gold); }
+    .gzf-tip { display: none; margin: -4px 0 10px; padding: 8px 10px; border-radius: 10px; background: rgba(229, 192, 123, 0.08); border: 1px solid rgba(229, 192, 123, 0.25); color: var(--gzf-sub); font-size: 0.8rem; line-height: 1.5; }
+    .gzf-tip.on { display: block; }
+
+    /* ---- 主角卡 ---- */
+    .gzf-hero { position: relative; overflow: hidden; isolation: isolate; }
+    .gzf-hero-top { display: flex; align-items: center; gap: 12px; position: relative; z-index: 1; }
+    .gzf-ava { width: 52px; height: 52px; border-radius: 14px; background: #222836 center/cover no-repeat; border: 1px solid var(--gzf-line); flex-shrink: 0; display: grid; place-items: center; font-weight: 900; color: var(--gzf-gold); font-size: 1.3rem; }
+    .gzf-role { min-width: 0; flex: 1; }
+    .gzf-role b { display: block; font-size: 1.25rem; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .gzf-role span { font-size: 0.78rem; color: var(--gzf-sub); }
+    .gzf-chain { display: inline-flex; gap: 3px; margin-left: 6px; vertical-align: middle; }
+    .gzf-chain i { width: 7px; height: 7px; border-radius: 50%; background: #2c3342; display: block; }
+    .gzf-chain i.on { background: var(--gzf-gold); box-shadow: 0 0 6px rgba(229, 192, 123, .6); }
+    .gzf-build { margin-top: 4px; }
+    .gzf-build select { background: #10141c; color: var(--gzf-text); border: 1px solid var(--gzf-line); border-radius: 8px; padding: 3px 8px; font-size: 0.78rem; max-width: 100%; }
+    .gzf-score { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 14px 0 4px; position: relative; z-index: 1; }
+    .gzf-dm { display: block; height: 64px; width: auto; max-width: 62%; }
+    .gzf-dm circle { fill: #232a38; }
+    .gzf-dm circle.on { fill: var(--gzf-dm-c, var(--gzf-gold)); opacity: 0; animation: gzfDotIn .45s ease forwards; }
+    @keyframes gzfDotIn { 0% { opacity: 0; transform: scale(.2); } 70% { opacity: 1; transform: scale(1.25); } 100% { opacity: 1; transform: scale(1); } }
+    .gzf-dm circle { transform-box: fill-box; transform-origin: center; }
+    .gzf-grade { text-align: right; }
+    .gzf-grade .gzf-pill { font-size: 0.95rem; padding: 5px 12px; color: #12141a; }
+    .gzf-grade small { display: block; margin-top: 6px; color: var(--gzf-sub); font-size: 0.75rem; }
+
+    /* 畢業刻度尺 */
+    .gzf-meter { position: relative; margin: 14px 0 6px; z-index: 1; }
+    .gzf-meter-track { position: relative; height: 10px; border-radius: 6px; background: repeating-linear-gradient(90deg, #232a38 0 6px, transparent 6px 8px); overflow: hidden; }
+    .gzf-meter-fill { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 6px; background: repeating-linear-gradient(90deg, var(--gzf-m-c, var(--gzf-gold)) 0 6px, transparent 6px 8px); transition: width 1.1s cubic-bezier(.2, .8, .2, 1); }
+    .gzf-meter-ticks { position: relative; height: 26px; }
+    .gzf-meter-ticks span { position: absolute; top: 4px; transform: translateX(-50%); font-size: 0.68rem; color: var(--gzf-dim); white-space: nowrap; }
+    .gzf-meter-ticks span::before { content: ''; position: absolute; left: 50%; top: -9px; width: 1px; height: 9px; background: rgba(255, 255, 255, .25); }
+    .gzf-meter-ticks span.hit { color: var(--gzf-sub); }
+    .gzf-next { font-size: 0.82rem; color: var(--gzf-sub); position: relative; z-index: 1; }
+    .gzf-next b { color: var(--gzf-text); }
+
+    /* 指標小卡 */
+    .gzf-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; position: relative; z-index: 1; }
+    .gzf-kpi { background: rgba(0, 0, 0, .22); border: 1px solid var(--gzf-line); border-radius: 12px; padding: 9px 10px; min-width: 0; }
+    .gzf-kpi label { display: block; font-size: 0.68rem; color: var(--gzf-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .gzf-kpi b { display: block; font-size: 1.15rem; margin-top: 2px; white-space: nowrap; }
+    .gzf-kpi b small { font-size: 0.7rem; color: var(--gzf-dim); font-weight: 600; }
+    .gzf-mini { display: flex; height: 5px; border-radius: 3px; overflow: hidden; background: #232a38; margin-top: 6px; }
+    .gzf-mini i { display: block; height: 100%; }
+    .gzf-hero-bg { position: absolute; inset: 0; z-index: -1; pointer-events: none;
+        background-image: radial-gradient(circle, rgba(229, 192, 123, .22) 1px, transparent 1.6px); background-size: 12px 12px;
+        -webkit-mask-image: radial-gradient(130% 90% at 100% 0%, #000 0%, transparent 65%); mask-image: radial-gradient(130% 90% at 100% 0%, #000 0%, transparent 65%); }
+
+    /* 如何提升 */
+    .gzf-sugs { display: grid; gap: 8px; }
+    .gzf-sug { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 11px 12px; border-radius: 12px; background: rgba(0, 0, 0, .2); border: 1px solid var(--gzf-line); cursor: pointer; text-align: left; color: inherit; width: 100%; font: inherit; }
+    .gzf-sug:hover { border-color: rgba(229, 192, 123, .45); }
+    .gzf-sug .gzf-n { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-size: 1.05rem; background: rgba(229, 192, 123, .12); }
+    .gzf-sug b { display: block; font-size: 0.9rem; line-height: 1.3; }
+    .gzf-sug span { display: block; font-size: 0.76rem; color: var(--gzf-sub); margin-top: 2px; line-height: 1.35; }
+    .gzf-gain { text-align: right; }
+    .gzf-gain b { color: var(--gzf-mid); font-size: 0.95rem; }
+    .gzf-gain i { display: block; height: 4px; width: 56px; border-radius: 2px; background: #232a38; margin-top: 5px; overflow: hidden; }
+    .gzf-gain i u { display: block; height: 100%; background: var(--gzf-mid); }
+    .gzf-comp { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--gzf-line); }
+    .gzf-comp-h { font-size: 0.75rem; color: var(--gzf-sub); margin-bottom: 8px; display: flex; justify-content: space-between; }
+    .gzf-comp-bar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: #20263a; gap: 2px; }
+    .gzf-comp-bar i { display: block; height: 100%; width: 0; transition: width .9s cubic-bezier(.2, .8, .2, 1); }
+    .gzf-comp-lg { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 8px; font-size: 0.74rem; color: var(--gzf-sub); }
+    .gzf-comp-lg span { display: inline-flex; align-items: center; gap: 5px; }
+    .gzf-comp-lg i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+    .gzf-comp-lg b { color: var(--gzf-text); font-weight: 700; }
+    .gzf-done { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; background: rgba(74, 222, 128, .08); border: 1px solid rgba(74, 222, 128, .25); }
+    .gzf-done b { font-size: 0.95rem; }
+    .gzf-coach { position: relative; }
+    .gzf-coach::after { content: attr(data-coach); position: absolute; right: 46px; top: 14px; background: var(--gzf-gold); color: #12141a; font-size: 0.72rem; font-weight: 800; padding: 3px 9px; border-radius: 999px; animation: gzfBob 1.2s ease-in-out infinite; pointer-events: none; }
+    @keyframes gzfBob { 50% { transform: translateY(-3px); } }
+
+    /* 聲骸條狀圖 */
+    .gzf-echoes { display: grid; gap: 6px; }
+    .gzf-echo { display: grid; grid-template-columns: 30px minmax(0, 1fr) 46px; align-items: center; gap: 10px; padding: 8px 6px; border-radius: 10px; cursor: pointer; background: transparent; border: 0; color: inherit; width: 100%; text-align: left; font: inherit; }
+    .gzf-echo:hover { background: rgba(255, 255, 255, .03); }
+    .gzf-slot { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; font-weight: 900; font-size: 0.8rem; background: #1f2533; color: var(--gzf-sub); }
+    .gzf-echo-mid { min-width: 0; }
+    .gzf-echo-name { display: flex; justify-content: space-between; gap: 8px; font-size: 0.78rem; color: var(--gzf-sub); margin-bottom: 4px; }
+    .gzf-echo-name em { font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .gzf-echo-name small { color: var(--gzf-dim); white-space: nowrap; }
+    .gzf-echo-mid { display: block; }
+    .gzf-bar { display: block; position: relative; height: 10px; border-radius: 5px; background: #20263a; overflow: hidden; }
+    .gzf-bar u { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 5px; transition: width .9s cubic-bezier(.2, .8, .2, 1); }
+    .gzf-bar s { position: absolute; top: -2px; bottom: -2px; width: 1px; background: rgba(255, 255, 255, .3); }
+    .gzf-dots { display: flex; gap: 4px; margin-top: 5px; }
+    .gzf-dots i { width: 9px; height: 9px; border-radius: 50%; display: block; background: #2a3141; }
+    .gzf-dots i.w0 { background: transparent; border: 1.5px solid #3a4253; width: 9px; height: 9px; box-sizing: border-box; }
+    .gzf-pct { text-align: right; font-weight: 900; font-size: 0.95rem; }
+    .gzf-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 0.7rem; color: var(--gzf-dim); margin-top: 8px; }
+    .gzf-legend span { display: inline-flex; align-items: center; gap: 5px; }
+    .gzf-legend i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+    /* 動作列 */
+    .gzf-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .gzf-btn { flex: 1 1 auto; min-height: 42px; padding: 8px 14px; border-radius: 12px; border: 1px solid var(--gzf-line); background: #1b2130; color: var(--gzf-text); font-weight: 800; font-size: 0.85rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+    .gzf-btn:hover { border-color: rgba(229, 192, 123, .5); }
+    .gzf-btn.gold { background: linear-gradient(180deg, #f0cf8c, #d9ae5f); color: #16130c; border-color: transparent; }
+
+    /* 載入中：點陣掃描 */
+    .gzf-busycard { display: none; }
+    body.gzf-busy .gzf-busycard { display: block; }
+    body.gzf-busy .gzf-main { display: none; }
+    .gzf-scan { display: grid; grid-template-columns: repeat(24, 1fr); gap: 5px; padding: 6px 0 12px; }
+    .gzf-scan i { aspect-ratio: 1; border-radius: 50%; background: #232a38; animation: gzfScan 1.6s ease-in-out infinite; }
+    @keyframes gzfScan { 0%, 100% { background: #232a38; } 30% { background: var(--gzf-gold); box-shadow: 0 0 8px rgba(229, 192, 123, .5); } }
+    .gzf-steps { display: flex; gap: 8px; justify-content: space-between; }
+    .gzf-steps span { flex: 1; text-align: center; font-size: 0.75rem; color: var(--gzf-dim); padding: 6px 4px; border-radius: 8px; background: rgba(0, 0, 0, .2); }
+    .gzf-steps span.on { color: var(--gzf-gold); background: rgba(229, 192, 123, .1); }
+
+    #gzf-busyfloat { display: none; position: fixed; left: 50%; transform: translateX(-50%); top: 12px; z-index: 10040; width: min(420px, calc(100vw - 24px));
+        background: rgba(18, 21, 29, .96); border: 1px solid rgba(229, 192, 123, .35); border-radius: 14px; padding: 10px 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, .45); color: var(--gzf-text); font-size: .85rem; font-weight: 700; }
+    body.gzf-busy.gzf-busy-float #gzf-busyfloat { display: block; }
+    body.has-modal-overlay #gzf-busyfloat { display: none !important; }
+    #gzf-busyfloat .gzf-scan { grid-template-columns: repeat(30, 1fr); gap: 3px; padding: 8px 0 0; }
+
+    /* 完整數據開關：預設收起舊版密集表格 */
+    .gzf-legacy-bar { display: none; }
+    body.gzf-has-result .gzf-legacy-bar { display: flex; }
+    body.gzf-has-result:not(.gzf-legacy-open) .result-box > :not(#gzf-report) { display: none !important; }
+    body.gzf-has-result #quick-start-banner { display: none !important; }
+
+    /* 底部抽屜 */
+    #gzf-sheet { position: fixed; inset: 0; z-index: 10050; display: none; }
+    #gzf-sheet.on { display: block; }
+    #gzf-sheet .gzf-scrim { position: absolute; inset: 0; background: rgba(0, 0, 0, .55); backdrop-filter: blur(2px); animation: gzfFade .2s ease; }
+    #gzf-sheet .gzf-panel { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: min(560px, 100%); max-height: 86dvh; overflow: auto; background: #12151d; border: 1px solid var(--gzf-line); border-bottom: 0; border-radius: 20px 20px 0 0; padding: 10px 16px calc(18px + env(safe-area-inset-bottom)); color: var(--gzf-text); animation: gzfUp .25s cubic-bezier(.2, .8, .2, 1); }
+    @media (min-width: 901px) { #gzf-sheet .gzf-panel { bottom: auto; top: 50%; transform: translate(-50%, -50%); border-radius: 20px; border-bottom: 1px solid var(--gzf-line); animation: gzfFade .2s ease; } }
+    #gzf-sheet .gzf-grab { width: 40px; height: 4px; border-radius: 2px; background: #3a4253; margin: 0 auto 10px; }
+    @keyframes gzfUp { from { transform: translate(-50%, 40px); opacity: 0; } }
+    @keyframes gzfFade { from { opacity: 0; } }
+    .gzf-tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    .gzf-tool { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px; border-radius: 14px; background: #1a1f2c; border: 1px solid var(--gzf-line); color: var(--gzf-text); cursor: pointer; font: inherit; font-size: 0.74rem; font-weight: 700; text-align: center; line-height: 1.2; }
+    .gzf-tool span { font-size: 1.35rem; line-height: 1; }
+    .gzf-tool:hover { border-color: rgba(229, 192, 123, .5); }
+    .gzf-subrow { display: grid; grid-template-columns: minmax(0, 1fr) 70px 54px; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--gzf-line); font-size: 0.85rem; }
+    .gzf-subrow:last-child { border-bottom: 0; }
+    .gzf-subrow .gzf-bar { height: 7px; }
+    .gzf-subrow em { font-style: normal; color: var(--gzf-sub); font-size: 0.72rem; margin-left: 6px; }
+
+    /* 手機底部導覽 */
+    #gzf-nav { display: none; }
+    @media (max-width: 900px) {
+        body.gzf-nav-on:not(.is-login-mode) #gzf-nav {
+            display: grid; grid-template-columns: repeat(4, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 9990;
+            height: calc(var(--gzf-nav-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
+            background: rgba(13, 16, 22, .94); backdrop-filter: blur(12px); border-top: 1px solid var(--gzf-line);
+        }
+        #gzf-nav button { background: none; border: 0; color: var(--gzf-sub); font: inherit; font-size: 0.68rem; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; }
+        #gzf-nav button span { font-size: 1.2rem; line-height: 1; }
+        #gzf-nav button.on { color: var(--gzf-gold); }
+        body.gzf-nav-on:not(.is-login-mode) { padding-bottom: calc(var(--gzf-nav-h) + env(safe-area-inset-bottom) + 8px); }
+        body.gzf-nav-on:not(.is-login-mode) .bottom-pill-container { bottom: calc(var(--gzf-nav-h) + env(safe-area-inset-bottom) + 10px) !important; }
+        body.gzf-nav-on:not(.is-login-mode) #mobile-bottom-nav { display: none !important; }
+        body.gzf-nav-on:not(.is-login-mode) .gzb-toasts { bottom: calc(var(--gzf-nav-h) + env(safe-area-inset-bottom) + 10px) !important; }
+
+        /* 有結果時：報告排第一，圖片預覽收起 */
+        body.gzf-has-result .container { display: flex; flex-direction: column; }
+        body.gzf-has-result .result-box { order: -1; }
+        body.gzf-has-result:not(.gzf-img-open) #img-container { display: none !important; }
+        body.gzf-busy #img-container { display: block !important; }
+
+        /* 精簡頂部輸入列：一行完成 */
+        body:not(.is-login-mode) header .input-group { display: grid !important; grid-template-columns: 46px minmax(0, 1fr) auto; gap: 8px; align-items: stretch; }
+        body:not(.is-login-mode) header .input-group > .btn-analyze:first-child { font-size: 0 !important; padding: 0 !important; min-width: 0; width: 46px; }
+        body:not(.is-login-mode) header .input-group > .btn-analyze:first-child::before { content: '📂'; font-size: 18px; }
+        body:not(.is-login-mode) header .input-group #btn-analyze { padding: 0 12px; font-size: 0.8rem; white-space: nowrap; }
+        body:not(.is-login-mode) header #stat-carousel { display: none; }
+
+        .gzf-card { padding: 14px; }
+        .gzf-dm { height: 52px; }
+        .gzf-tools { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    @media (max-width: 380px) {
+        .gzf-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+        .gzf-kpi b { font-size: 1rem; }
+        .gzf-tools { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+
+    /* 首頁：點陣背景與三步驟 */
+    .gzf-landing-dots { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: -1; opacity: .75; border-radius: inherit; }
+    .gzf-has-dots { isolation: isolate; }
+    .gzf-steps3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 14px 0 4px; width: 100%; align-self: stretch; box-sizing: border-box; }
+    .gzf-steps3 div { text-align: center; padding: 10px 6px; border-radius: 12px; background: rgba(0, 0, 0, .22); border: 1px solid var(--gzf-line); }
+    .gzf-steps3 b { display: block; font-size: 1.2rem; line-height: 1.2; }
+    .gzf-steps3 span { display: block; font-size: 0.72rem; color: var(--gzf-sub); margin-top: 4px; line-height: 1.3; }
+
+    @media (prefers-reduced-motion: reduce) {
+        .gzf-dm circle.on, .gzf-scan i, .gzf-coach::after { animation: none !important; opacity: 1 !important; }
+        .gzf-meter-fill, .gzf-bar u { transition: none !important; }
+    }
+    </style>
 </head>
 
 <body class="is-login-mode">
@@ -51547,7 +51777,7 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                     {
                         cost: "4-浮星祛暗", echoName: "角", main1: "暴擊率", main2: "22.0%", score: 98.6, percentage: 98.6, rank: "SSS",
                         subs: [
-                            { name: "暴擊率", val: "10.5%", valid: true },
+                            { name: "暴擊", val: "10.5%", valid: true },
                             { name: "暴擊傷害", val: "21.0%", valid: true },
                             { name: "攻擊百分比", val: "11.6%", valid: true },
                             { name: "共鳴效率", val: "12.4%", valid: true },
@@ -51557,7 +51787,7 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                     {
                         cost: "3-浮星祛暗", echoName: "哀聲鷙", main1: "衍射傷害加成", main2: "30.0%", score: 94.4, percentage: 94.4, rank: "SSS",
                         subs: [
-                            { name: "暴擊率", val: "9.3%", valid: true },
+                            { name: "暴擊", val: "9.3%", valid: true },
                             { name: "暴擊傷害", val: "19.8%", valid: true },
                             { name: "攻擊百分比", val: "10.1%", valid: true },
                             { name: "共鳴技能傷害加成", val: "10.9%", valid: true },
@@ -51567,7 +51797,7 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                     {
                         cost: "3-浮星祛暗", echoName: "磐石守衛", main1: "衍射傷害加成", main2: "30.0%", score: 91.5, percentage: 91.5, rank: "SSS",
                         subs: [
-                            { name: "暴擊率", val: "8.7%", valid: true },
+                            { name: "暴擊", val: "8.7%", valid: true },
                             { name: "暴擊傷害", val: "18.6%", valid: true },
                             { name: "共鳴效率", val: "10.8%", valid: true },
                             { name: "攻擊百分比", val: "9.4%", valid: true },
@@ -51577,7 +51807,7 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                     {
                         cost: "1-浮星祛暗", echoName: "青羽鷺", main1: "攻擊百分比", main2: "18.0%", score: 95.2, percentage: 95.2, rank: "SSS",
                         subs: [
-                            { name: "暴擊率", val: "9.9%", valid: true },
+                            { name: "暴擊", val: "9.9%", valid: true },
                             { name: "暴擊傷害", val: "19.8%", valid: true },
                             { name: "共鳴效率", val: "11.6%", valid: true },
                             { name: "攻擊百分比", val: "10.1%", valid: true },
@@ -51587,7 +51817,7 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                     {
                         cost: "1-浮星祛暗", echoName: "鳴鐘之龜", main1: "攻擊百分比", main2: "18.0%", score: 92.0, percentage: 92.0, rank: "SSS",
                         subs: [
-                            { name: "暴擊率", val: "8.1%", valid: true },
+                            { name: "暴擊", val: "8.1%", valid: true },
                             { name: "暴擊傷害", val: "17.4%", valid: true },
                             { name: "攻擊百分比", val: "8.6%", valid: true },
                             { name: "共鳴技能傷害加成", val: "9.4%", valid: true },
@@ -51609,7 +51839,7 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                     {
                         cost: "4-沉日劫明", echoName: "無冠者", main1: "暴擊率", main2: "22.0%", score: 97.8, percentage: 97.8, rank: "SSS",
                         subs: [
-                            { name: "暴擊率", val: "10.5%", valid: true },
+                            { name: "暴擊", val: "10.5%", valid: true },
                             { name: "暴擊傷害", val: "21.0%", valid: true },
                             { name: "攻擊百分比", val: "10.9%", valid: true },
                             { name: "普攻傷害加成", val: "11.6%", valid: true },
@@ -51619,7 +51849,7 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                     {
                         cost: "3-沉日劫明", echoName: "刺玫菇", main1: "湮滅傷害加成", main2: "30.0%", score: 94.2, percentage: 94.2, rank: "SSS",
                         subs: [
-                            { name: "暴擊率", val: "9.9%", valid: true },
+                            { name: "暴擊", val: "9.9%", valid: true },
                             { name: "暴擊傷害", val: "19.8%", valid: true },
                             { name: "普攻傷害加成", val: "10.9%", valid: true },
                             { name: "攻擊百分比", val: "9.4%", valid: true },
@@ -51629,7 +51859,7 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                     {
                         cost: "3-沉日劫明", echoName: "暗鬃狼", main1: "湮滅傷害加成", main2: "30.0%", score: 93.6, percentage: 93.6, rank: "SSS",
                         subs: [
-                            { name: "暴擊率", val: "9.3%", valid: true },
+                            { name: "暴擊", val: "9.3%", valid: true },
                             { name: "暴擊傷害", val: "20.4%", valid: true },
                             { name: "攻擊百分比", val: "10.1%", valid: true },
                             { name: "普攻傷害加成", val: "9.6%", valid: true },
@@ -51639,7 +51869,7 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                     {
                         cost: "1-沉日劫明", echoName: "晶螯蠍", main1: "攻擊百分比", main2: "18.0%", score: 95.0, percentage: 95.0, rank: "SSS",
                         subs: [
-                            { name: "暴擊率", val: "10.5%", valid: true },
+                            { name: "暴擊", val: "10.5%", valid: true },
                             { name: "暴擊傷害", val: "18.6%", valid: true },
                             { name: "攻擊百分比", val: "11.6%", valid: true },
                             { name: "普攻傷害加成", val: "10.1%", valid: true },
@@ -51649,7 +51879,7 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                     {
                         cost: "1-沉日劫明", echoName: "咕咕企鵝", main1: "攻擊百分比", main2: "18.0%", score: 92.5, percentage: 92.5, rank: "SSS",
                         subs: [
-                            { name: "暴擊率", val: "8.7%", valid: true },
+                            { name: "暴擊", val: "8.7%", valid: true },
                             { name: "暴擊傷害", val: "19.8%", valid: true },
                             { name: "普攻傷害加成", val: "10.1%", valid: true },
                             { name: "攻擊百分比", val: "9.4%", valid: true },
@@ -51671,7 +51901,7 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                     {
                         cost: "4-熔山裂谷", echoName: "燎照之騎", main1: "暴擊傷害", main2: "44.0%", score: 96.0, percentage: 96.0, rank: "SSS",
                         subs: [
-                            { name: "暴擊率", val: "10.5%", valid: true },
+                            { name: "暴擊", val: "10.5%", valid: true },
                             { name: "暴擊傷害", val: "19.8%", valid: true },
                             { name: "共鳴技能傷害加成", val: "11.6%", valid: true },
                             { name: "攻擊百分比", val: "10.1%", valid: true },
@@ -51681,7 +51911,7 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                     {
                         cost: "3-熔山裂谷", echoName: "熱熔蜥", main1: "熱熔傷害加成", main2: "30.0%", score: 93.4, percentage: 93.4, rank: "SSS",
                         subs: [
-                            { name: "暴擊率", val: "9.3%", valid: true },
+                            { name: "暴擊", val: "9.3%", valid: true },
                             { name: "暴擊傷害", val: "18.6%", valid: true },
                             { name: "共鳴技能傷害加成", val: "10.9%", valid: true },
                             { name: "攻擊百分比", val: "9.4%", valid: true },
@@ -51691,7 +51921,7 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                     {
                         cost: "3-熔山裂谷", echoName: "熔岩怪", main1: "熱熔傷害加成", main2: "30.0%", score: 92.5, percentage: 92.5, rank: "SSS",
                         subs: [
-                            { name: "暴擊率", val: "8.7%", valid: true },
+                            { name: "暴擊", val: "8.7%", valid: true },
                             { name: "暴擊傷害", val: "20.4%", valid: true },
                             { name: "共鳴技能傷害加成", val: "9.6%", valid: true },
                             { name: "攻擊百分比", val: "10.1%", valid: true },
@@ -51701,7 +51931,7 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                     {
                         cost: "1-熔山裂谷", echoName: "火鬢狼", main1: "攻擊百分比", main2: "18.0%", score: 94.2, percentage: 94.2, rank: "SSS",
                         subs: [
-                            { name: "暴擊率", val: "9.9%", valid: true },
+                            { name: "暴擊", val: "9.9%", valid: true },
                             { name: "暴擊傷害", val: "19.8%", valid: true },
                             { name: "共鳴技能傷害加成", val: "10.1%", valid: true },
                             { name: "攻擊百分比", val: "11.6%", valid: true },
@@ -51711,7 +51941,7 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
                     {
                         cost: "1-熔山裂谷", echoName: "熔岩幼體", main1: "攻擊百分比", main2: "18.0%", score: 91.8, percentage: 91.8, rank: "SSS",
                         subs: [
-                            { name: "暴擊率", val: "8.1%", valid: true },
+                            { name: "暴擊", val: "8.1%", valid: true },
                             { name: "暴擊傷害", val: "18.6%", valid: true },
                             { name: "共鳴技能傷害加成", val: "9.4%", valid: true },
                             { name: "攻擊百分比", val: "8.6%", valid: true },
@@ -61192,6 +61422,685 @@ html.gz-perf #zh-streamer-bg { display: none !important; }
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
+    </script>
+    <!-- ===== GZF：培養報告 / 手機與電腦介面重構（測試版）===== -->
+    <script id="gzf-focus">
+    (function () {
+        'use strict';
+        const EN = () => (typeof g_lang !== 'undefined' && g_lang === 'en');
+        const T = (zh, en) => (EN() ? en : zh);
+        const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const num = (v) => parseFloat(String(v == null ? '' : v).replace(/[^\d.\-]/g, '')) || 0;
+        const fx = (v, d) => (Math.round(v * Math.pow(10, d)) / Math.pow(10, d)).toFixed(d);
+        const reduceMotion = () => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+        const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+        const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } };
+
+        // ---------- 等級（與原本 getGrading 門檻一致）----------
+        const TIERS = [
+            { min: 90, zh: '傳家寶', en: 'Heirloom', c: 'var(--gzf-heir)', hex: '#ff9f43' },
+            { min: 80, zh: '大畢業', en: 'Graduated', c: 'var(--gzf-grand)', hex: '#f5c542' },
+            { min: 65, zh: '中畢業', en: 'Solid', c: 'var(--gzf-mid)', hex: '#4ade80' },
+            { min: 50, zh: '小畢業', en: 'Usable', c: 'var(--gzf-small)', hex: '#60a5fa' },
+            { min: 0, zh: '未畢業', en: 'Needs work', c: 'var(--gzf-none)', hex: '#94a3b8' }
+        ];
+        const tierOf = (p) => TIERS.find(t => p >= t.min) || TIERS[TIERS.length - 1];
+        const tierName = (t) => T(t.zh, t.en);
+
+        // ---------- 詞條簡稱 ----------
+        const SHORT = {
+            '暴擊': ['暴擊', 'CRIT'], '暴擊率': ['暴擊', 'CRIT'], '暴擊傷害': ['暴傷', 'CRIT DMG'],
+            '攻擊百分比': ['攻擊%', 'ATK%'], '攻擊': ['攻擊', 'ATK'], '生命百分比': ['生命%', 'HP%'], '生命': ['生命', 'HP'],
+            '防禦百分比': ['防禦%', 'DEF%'], '防禦': ['防禦', 'DEF'], '共鳴效率': ['效率', 'Energy'],
+            '普攻傷害加成': ['普攻', 'Basic'], '重擊傷害加成': ['重擊', 'Heavy'], '共鳴技能傷害加成': ['技能', 'Skill'], '共鳴解放傷害加成': ['解放', 'Lib.']
+        };
+        const short = (n) => { const s = SHORT[n]; return s ? (EN() ? s[1] : s[0]) : n; };
+        const ALIAS = { '暴擊率': '暴擊', '暴擊': '暴擊率' };
+        const weightOf = (w, n) => {
+            if (!w) return 0;
+            if (Object.prototype.hasOwnProperty.call(w, n)) return Number(w[n]) || 0;
+            if (ALIAS[n] && Object.prototype.hasOwnProperty.call(w, ALIAS[n])) return Number(w[ALIAS[n]]) || 0;
+            return 0;
+        };
+        const hasWeightKey = (w, n) => !!w && (Object.prototype.hasOwnProperty.call(w, n) || (ALIAS[n] && Object.prototype.hasOwnProperty.call(w, ALIAS[n])));
+
+        // ---------- 資料模型 ----------
+        function buildModel() {
+            if (typeof g_globalData === 'undefined' || !g_globalData || !g_globalData.role) return null;
+            if (typeof calculateEchoScore !== 'function') return null;
+            const role = g_globalData.role;
+            const builds = (typeof g_currentWeights !== 'undefined' && g_currentWeights && g_currentWeights[role]) || [];
+            const bIdx = (typeof g_selectedBuildIdx !== 'undefined' ? g_selectedBuildIdx : 0) || 0;
+            const build = builds[bIdx] || builds[0];
+            if (!build || !build.weights) return { role, noWeights: true };
+            const w = build.weights;
+            const maxW = Math.max(0.0001, ...Object.keys(w).filter(k => !k.startsWith('_')).map(k => Number(w[k]) || 0));
+            const echoes = (typeof g_echoesData !== 'undefined' && Array.isArray(g_echoesData)) ? g_echoesData : [];
+            let tS = 0, tM = 0, cr = 0, cd = 0, eff = 0, subsTotal = 0, er = 0;
+            const list = echoes.map((e, i) => {
+                const out = { i, e, pct: 0, subs: [], res: null };
+                if (!e) return out;
+                try { const cv = getCVInfo(e); cr += num(cv.cr); cd += num(cv.cd); } catch (err) { }
+                if (e.main1 && String(e.main1).includes('共鳴效率')) er += num(e.main2);
+                const r = calculateEchoScore(e, w);
+                if (!r) return out;
+                out.res = r;
+                tS += r.score; tM += r.maxTheoretical;
+                out.pct = Math.min(100, r.percentage * 1.25);
+                out.subs = (r.details || []).map(d => {
+                    const max = (typeof SUB_STAT_MAX_VALUES !== 'undefined' && SUB_STAT_MAX_VALUES[d.name]) || 0;
+                    const v = num(d.val);
+                    if (String(d.name).includes('共鳴效率')) er += v;
+                    return { name: d.name, val: d.val, w: Number(d.weight) || 0, rel: (Number(d.weight) || 0) / maxW, q: max ? Math.max(0, Math.min(1, v / max)) : 0, pts: num(d.score) };
+                });
+                eff += out.subs.filter(s => s.w > 0).length;
+                subsTotal += out.subs.length;
+                return out;
+            });
+            const pct = tM > 0 ? Math.min(100, (tS / tM) * 125) : 0;
+            const desc = String(build.desc || '');
+            const erM = desc.match(/推薦效率\s*[（(]?\s*(\d{2,3})\s*%/);
+            return {
+                role, build, builds, bIdx, w, maxW, list, pct, tS, tM, cr, cd, cv: cr * 2 + cd, eff, subsTotal,
+                er, erTarget: erM ? parseInt(erM[1], 10) : 0,
+                chains: (typeof g_chains !== 'undefined' && Array.isArray(g_chains)) ? g_chains : []
+            };
+        }
+
+        // ---------- 如何提升：依預估提升幅度排序 ----------
+        function buildSuggestions(m) {
+            const out = [];
+            const valid = m.list.filter(x => x.res);
+            if (!valid.length || !m.tM) return out;
+            const effPts = [];
+            valid.forEach(x => x.subs.forEach(s => { if (s.w > 0) effPts.push(s.pts); }));
+            const avgEff = effPts.length ? effPts.reduce((a, b) => a + b, 0) / effPts.length : 0;
+
+            // 1. 最弱的聲骸
+            const sorted = [...valid].sort((a, b) => a.pct - b.pct);
+            const weak = sorted[0];
+            const others = valid.filter(x => x !== weak);
+            const avgOthers = others.length ? others.reduce((a, x) => a + x.pct, 0) / others.length : 80;
+            const target = Math.min(100, Math.max(80, avgOthers));
+            const weakGain = (target - weak.pct) * weak.res.maxTheoretical / m.tM;
+            if (weak.pct < 90 && weakGain >= 0.8) {
+                out.push({
+                    ico: '🔁', echo: weak.i,
+                    title: T(`優先換 ${weak.i + 1} 號聲骸`, `Replace echo #${weak.i + 1} first`),
+                    sub: T(`目前 ${fx(weak.pct, 0)}%，拉到 ${fx(target, 0)}% 左右`, `Now ${fx(weak.pct, 0)}%, aim for ~${fx(target, 0)}%`),
+                    gain: weakGain
+                });
+            }
+            // 2. 無效副詞條最多的聲骸
+            const junk = valid.map(x => ({ x, bad: x.subs.filter(s => s.w <= 0) }))
+                .filter(o => o.bad.length >= 2 && o.x !== (out[0] && valid.find(v => v.i === out[0].echo)))
+                .sort((a, b) => b.bad.length - a.bad.length)[0];
+            if (junk) {
+                const names = [...new Set(junk.bad.map(s => short(s.name)))].slice(0, 3).join('、');
+                out.push({
+                    ico: '🧹', echo: junk.x.i,
+                    title: T(`${junk.x.i + 1} 號有 ${junk.bad.length} 條無效詞條`, `Echo #${junk.x.i + 1}: ${junk.bad.length} useless subs`),
+                    sub: T(`${names} 對此角色沒有分數`, `${names} give no score for this build`),
+                    gain: junk.bad.length * avgEff * 1.25 / m.tM * 100
+                });
+            }
+            // 3. 雙暴比例
+            const wCR = weightOf(m.w, '暴擊'), wCD = weightOf(m.w, '暴擊傷害');
+            if (wCR > 0 && wCD > 0 && m.cr + m.cd > 0) {
+                const ratio = m.cr > 0 ? m.cd / m.cr : 99;
+                if (ratio > 2.6) {
+                    out.push({ ico: '🎯', kind: 'crit', title: T('暴擊偏低', 'Low CRIT Rate'), sub: T(`暴擊 ${fx(m.cr, 1)}%・暴傷 ${fx(m.cd, 1)}%，理想約 1:2`, `CRIT ${fx(m.cr, 1)}% / CRIT DMG ${fx(m.cd, 1)}%, aim ~1:2`), gain: 0 });
+                } else if (ratio < 1.4) {
+                    out.push({ ico: '💥', kind: 'crit', title: T('暴傷偏低', 'Low CRIT DMG'), sub: T(`暴擊 ${fx(m.cr, 1)}%・暴傷 ${fx(m.cd, 1)}%，理想約 1:2`, `CRIT ${fx(m.cr, 1)}% / CRIT DMG ${fx(m.cd, 1)}%, aim ~1:2`), gain: 0 });
+                }
+            }
+            // 4. 主詞條對此角色無效
+            valid.forEach(x => {
+                const main = String(x.e.main1 || '');
+                if (!main || out.some(o => o.echo === x.i && o.kind === 'main')) return;
+                if (hasWeightKey(m.w, main) && weightOf(m.w, main) <= 0) {
+                    out.push({ ico: '⚠️', kind: 'main', echo: x.i, title: T(`${x.i + 1} 號主詞條不合適`, `Echo #${x.i + 1}: wrong main stat`), sub: T(`${short(main)} 對此角色沒有分數`, `${short(main)} gives no score for this build`), gain: 0.01 });
+                }
+            });
+            out.sort((a, b) => (b.gain || 0) - (a.gain || 0));
+            return out.slice(0, 3);
+        }
+
+        // ---------- 點陣數字（5x7）----------
+        const GLYPH = {
+            '0': ['01110', '10001', '10011', '10101', '11001', '10001', '01110'],
+            '1': ['00100', '01100', '00100', '00100', '00100', '00100', '01110'],
+            '2': ['01110', '10001', '00001', '00010', '00100', '01000', '11111'],
+            '3': ['11111', '00010', '00100', '00010', '00001', '10001', '01110'],
+            '4': ['00010', '00110', '01010', '10010', '11111', '00010', '00010'],
+            '5': ['11111', '10000', '11110', '00001', '00001', '10001', '01110'],
+            '6': ['00110', '01000', '10000', '11110', '10001', '10001', '01110'],
+            '7': ['11111', '00001', '00010', '00100', '01000', '01000', '01000'],
+            '8': ['01110', '10001', '10001', '01110', '10001', '10001', '01110'],
+            '9': ['01110', '10001', '10001', '01111', '00001', '00010', '01100'],
+            '%': ['11000', '11001', '00010', '00100', '01000', '10011', '00011'],
+            '.': ['00000', '00000', '00000', '00000', '00000', '01100', '01100']
+        };
+        function dotMatrix(text, color) {
+            const chars = String(text).split('').filter(c => GLYPH[c]);
+            const cell = 4, gap = 2;
+            const W = chars.length * (5 * cell + gap * cell) - gap * cell;
+            const H = 7 * cell;
+            let dots = '', col = 0;
+            chars.forEach((c, ci) => {
+                const g = GLYPH[c];
+                for (let x = 0; x < 5; x++) {
+                    for (let y = 0; y < 7; y++) {
+                        const on = g[y][x] === '1';
+                        const cx = ci * (5 + gap) * cell + x * cell + cell / 2;
+                        const cy = y * cell + cell / 2;
+                        const delay = on ? ((col + x) * 28 + y * 10) : 0;
+                        dots += `<circle cx="${cx}" cy="${cy}" r="1.55"${on ? ` class="on" style="animation-delay:${delay}ms"` : ''}/>`;
+                    }
+                }
+                col += 5 + gap;
+            });
+            return `<svg class="gzf-dm" viewBox="0 0 ${W} ${H}" style="--gzf-dm-c:${color}" role="img" aria-label="${esc(text)}">${dots}</svg>`;
+        }
+
+        // ---------- 版面骨架 ----------
+        let root = null;
+        function ensureRoot() {
+            if (root && root.isConnected) return root;
+            const box = document.querySelector('.result-box');
+            if (!box) return null;
+            root = document.createElement('section');
+            root.id = 'gzf-report';
+            root.setAttribute('aria-live', 'polite');
+            box.insertBefore(root, box.firstChild);
+            return root;
+        }
+
+        function busyHtml() {
+            let dots = '';
+            for (let i = 0; i < 72; i++) dots += `<i style="animation-delay:${((i % 24) * 55 + Math.floor(i / 24) * 120)}ms"></i>`;
+            return `<div class="gzf-busycard gzf-card"><div class="gzf-h"><h3><span class="gzf-ico">◉</span>${T('分析中', 'Analyzing')}</h3></div>
+                <div class="gzf-scan">${dots}</div>
+                <div class="gzf-steps"><span data-s="0">${T('讀取資料', 'Load')}</span><span data-s="1">${T('辨識詞條', 'Read stats')}</span><span data-s="2">${T('計算評分', 'Score')}</span></div></div>`;
+        }
+
+        function heroHtml(m) {
+            const t = tierOf(m.pct);
+            const next = TIERS.slice().reverse().find(x => x.min > m.pct);
+            const ava = (typeof getRoleAvatarUrl === 'function') ? getRoleAvatarUrl(m.role) : '';
+            const chains = (m.chains || []).slice(0, 6);
+            const chainCount = chains.filter(Boolean).length;
+            const chainDots = chains.length ? `<span class="gzf-chain" title="${chainCount}/6">${chains.map(c => `<i class="${c ? 'on' : ''}"></i>`).join('')}</span>` : '';
+            const buildSel = m.builds.length > 1
+                ? `<div class="gzf-build"><select aria-label="${T('配置', 'Build')}" onchange="changeBuild(this.value)">${m.builds.map((b, i) => `<option value="${i}"${i === m.bIdx ? ' selected' : ''}>${esc(b.name)}</option>`).join('')}</select></div>`
+                : `<span>${esc(m.build.name || '')}</span>`;
+            const tickLbl = { 50: T('小畢', 'B'), 65: T('中畢', 'A'), 80: T('大畢', 'S'), 90: T('傳家', 'S+') };
+            const ticks = [50, 65, 80, 90].map(v => `<span class="${m.pct >= v ? 'hit' : ''}" style="left:${v}%">${tickLbl[v]}</span>`).join('');
+            const nextTxt = next
+                ? T(`距離 <b>${tierName(next)}</b> 還差 <b>${fx(next.min - m.pct, 1)}%</b>`, `<b>${fx(next.min - m.pct, 1)}%</b> to <b>${tierName(next)}</b>`)
+                : T('已達最高等級 <b>傳家寶</b>', 'Top tier reached');
+            const crW = m.cv > 0 ? (m.cr * 2 / m.cv * 100) : 0;
+            const cvPct = Math.min(100, m.cv / 210 * 100);
+            const best = m.list.filter(x => x.res).sort((a, b) => b.pct - a.pct)[0];
+            const k3 = m.erTarget
+                ? `<div class="gzf-kpi" title="${T('配置說明的建議共鳴效率；聲骸提供', 'Recommended Energy Regen; echoes give')} +${fx(m.er, 1)}%"><label>${T('建議效率', 'Target ER')}</label><b>${m.erTarget}%</b><div class="gzf-mini"><i style="width:${Math.min(100, m.er / Math.max(1, m.erTarget - 100) * 100)}%;background:#a78bfa"></i></div></div>`
+                : `<div class="gzf-kpi"><label>${T('最佳聲骸', 'Best echo')}</label><b>${best ? `#${best.i + 1} <small>${fx(best.pct, 0)}%</small>` : '—'}</b><div class="gzf-mini"><i style="width:${best ? best.pct : 0}%;background:${best ? tierOf(best.pct).c : '#333'}"></i></div></div>`;
+            return `<div class="gzf-card gzf-hero">
+                <div class="gzf-hero-bg"></div>
+                <div class="gzf-hero-top">
+                    <div class="gzf-ava" style="${ava ? `background-image:url('${esc(ava)}')` : ''}">${ava ? '' : esc(String(m.role).slice(0, 1))}</div>
+                    <div class="gzf-role"><b>${esc(m.role)}${chainDots}</b>${buildSel}</div>
+                    <button type="button" class="gzf-q" data-tip="score" aria-label="${T('評分說明', 'How scoring works')}">?</button>
+                </div>
+                <div class="gzf-tip" data-tip-box="score">${T('評分 = 五個聲骸的有效副詞條，對照這個角色的權重計算，100% 代表詞條幾乎全是最高值的有效詞條。', 'Score = how much of each echo\'s substats are useful for this build, vs. perfect rolls. 100% means near-max useful substats everywhere.')}</div>
+                <div class="gzf-score">
+                    ${dotMatrix(fx(m.pct, 1) + '%', t.hex)}
+                    <div class="gzf-grade"><span class="gzf-pill" style="background:${t.c}">${tierName(t)}</span><small>${fx(m.tS * 1.25, 0)} / ${fx(m.tM, 0)}</small></div>
+                </div>
+                <div class="gzf-meter" style="--gzf-m-c:${t.hex}">
+                    <div class="gzf-meter-track"><div class="gzf-meter-fill" data-w="${fx(m.pct, 1)}"></div></div>
+                    <div class="gzf-meter-ticks">${ticks}</div>
+                </div>
+                <div class="gzf-next">${nextTxt}</div>
+                <div class="gzf-kpis">
+                    <div class="gzf-kpi" title="${T('暴擊×2 + 暴擊傷害', 'CRIT×2 + CRIT DMG')}"><label>${T('雙暴 CV', 'Crit Value')}</label><b>${fx(m.cv, 0)} <small>/210</small></b><div class="gzf-mini" style="width:100%"><i style="width:${cvPct * crW / 100}%;background:var(--gzf-cr)"></i><i style="width:${cvPct * (100 - crW) / 100}%;background:var(--gzf-cd)"></i></div></div>
+                    <div class="gzf-kpi"><label>${T('有效詞條', 'Useful subs')}</label><b>${m.eff} <small>/${m.subsTotal || 25}</small></b><div class="gzf-mini"><i style="width:${m.subsTotal ? m.eff / m.subsTotal * 100 : 0}%;background:var(--gzf-gold)"></i></div></div>
+                    ${k3}
+                </div>
+            </div>`;
+        }
+
+        const STAT_COLOR = {
+            '暴擊': '#f87171', '暴擊率': '#f87171', '暴擊傷害': '#fbbf24', '攻擊百分比': '#fb923c', '攻擊': '#fdba74',
+            '共鳴效率': '#a78bfa', '共鳴技能傷害加成': '#60a5fa', '共鳴解放傷害加成': '#34d399', '普攻傷害加成': '#f472b6',
+            '重擊傷害加成': '#e879f9', '生命百分比': '#4ade80', '生命': '#86efac', '防禦百分比': '#94a3b8', '防禦': '#cbd5e1'
+        };
+        function compHtml(m) {
+            const agg = {};
+            m.list.forEach(x => x.subs.forEach(s => { if (s.w > 0 && s.pts > 0) { const k = s.name === '暴擊率' ? '暴擊' : s.name; agg[k] = (agg[k] || 0) + s.pts; } }));
+            const total = Object.values(agg).reduce((a, b) => a + b, 0);
+            if (!total) return '';
+            const parts = Object.entries(agg).sort((a, b) => b[1] - a[1]);
+            const bar = parts.map(([k, v]) => `<i data-w="${fx(v / total * 100, 1)}" style="background:${STAT_COLOR[k] || '#64748b'}" title="${esc(short(k))} ${fx(v / total * 100, 0)}%"></i>`).join('');
+            const lg = parts.slice(0, 6).map(([k, v]) => `<span><i style="background:${STAT_COLOR[k] || '#64748b'}"></i>${esc(short(k))} <b>${fx(v / total * 100, 0)}%</b></span>`).join('');
+            return `<div class="gzf-comp"><div class="gzf-comp-h"><span>${T('得分來源', 'Where your score comes from')}</span></div>
+                <div class="gzf-comp-bar">${bar}</div><div class="gzf-comp-lg">${lg}</div></div>`;
+        }
+
+        function sugHtml(m, sugs) {
+            const maxGain = Math.max(1, ...sugs.map(s => s.gain || 0));
+            const coach = !lsGet('gzf_coach_v1');
+            const body = sugs.length
+                ? `<div class="gzf-sugs">${sugs.map((s, i) => `<button type="button" class="gzf-sug" data-sug="${i}">
+                        <span class="gzf-n">${s.ico}</span>
+                        <span><b>${esc(s.title)}</b><span>${esc(s.sub)}</span></span>
+                        <span class="gzf-gain">${s.gain >= 0.1 ? `<b>+${fx(s.gain, 1)}%</b><i><u style="width:${Math.max(8, s.gain / maxGain * 100)}%"></u></i>` : `<b style="color:var(--gzf-sub);font-size:.75rem">${T('建議', 'Tip')}</b>`}</span>
+                    </button>`).join('')}</div>`
+                : `<div class="gzf-done"><span style="font-size:1.6rem">🏆</span><div><b>${T('配置很完整', 'Build looks great')}</b><div style="font-size:.78rem;color:var(--gzf-sub)">${T('沒有明顯短板，維持即可', 'No obvious weak spots')}</div></div></div>`;
+            return `<div class="gzf-card${coach && sugs.length ? ' gzf-coach' : ''}" data-coach="${T('先看這裡 👇', 'Start here 👇')}">
+                <div class="gzf-h"><h3><span class="gzf-ico">⬆</span>${T('如何提升', 'How to improve')}</h3>
+                <button type="button" class="gzf-q" data-tip="sug" aria-label="?">?</button></div>
+                <div class="gzf-tip" data-tip-box="sug">${T('依「預估總分提升」排序，越上面越值得先做。綠色數字是做完後總分大約能加多少。', 'Sorted by estimated score gain. Green numbers show roughly how much your total would rise.')}</div>
+                ${body}
+                ${compHtml(m)}
+            </div>`;
+        }
+
+        function dotColor(s) {
+            if (s.w <= 0) return '';
+            const base = s.rel >= 0.5 ? 1 : s.rel >= 0.2 ? 0.62 : 0.35;
+            const a = base * (0.45 + 0.55 * s.q);
+            return `background:rgba(229,192,123,${fx(a, 2)})`;
+        }
+
+        function echoesHtml(m) {
+            const rows = m.list.map(x => {
+                const e = x.e || {};
+                const cost = String(e.cost || '').split('-')[0] || '';
+                const name = e.echoName || String(e.cost || '').split('-').slice(1).join('-') || '';
+                const main = e.main1 ? `${short(e.main1)} ${esc(e.main2 || '')}` : '';
+                const t = tierOf(x.pct);
+                const dots = (x.subs.length ? x.subs : [{}, {}, {}, {}, {}]).slice(0, 5).map(s => `<i class="${s.name && s.w <= 0 ? 'w0' : ''}" style="${s.name ? dotColor(s) : ''}"></i>`).join('');
+                return `<button type="button" class="gzf-echo" data-echo="${x.i}" aria-label="${T('聲骸', 'Echo')} ${x.i + 1} ${fx(x.pct, 0)}%">
+                    <span class="gzf-slot">${cost ? cost + 'C' : '#' + (x.i + 1)}</span>
+                    <span class="gzf-echo-mid">
+                        <span class="gzf-echo-name"><em>${x.i + 1}. ${esc(name)}</em><small>${main}</small></span>
+                        <span class="gzf-bar"><u data-w="${fx(x.pct, 1)}" style="background:${t.c}"></u><s style="left:80%"></s></span>
+                        <span class="gzf-dots">${dots}</span>
+                    </span>
+                    <span class="gzf-pct" style="color:${t.c}">${x.res ? fx(x.pct, 0) + '%' : '—'}</span>
+                </button>`;
+            }).join('');
+            return `<div class="gzf-card" style="margin-top:12px">
+                <div class="gzf-h"><h3><span class="gzf-ico">▥</span>${T('聲骸評分', 'Echo scores')}</h3><span style="font-size:.72rem;color:var(--gzf-dim)">${T('點擊看詳情', 'Tap for details')}</span></div>
+                <div class="gzf-echoes">${rows}</div>
+                <div class="gzf-legend">
+                    <span><i style="background:rgba(229,192,123,1)"></i>${T('高價值詞條', 'Key stat')}</span>
+                    <span><i style="background:rgba(229,192,123,.4)"></i>${T('低價值', 'Minor')}</span>
+                    <span><i style="border:1.5px solid #3a4253;box-sizing:border-box"></i>${T('無效', 'Useless')}</span>
+                    <span><i style="width:1px;height:10px;border-radius:0;background:rgba(255,255,255,.4)"></i>${T('畢業線 80%', '80% line')}</span>
+                </div>
+            </div>`;
+        }
+
+        function actionsHtml() {
+            const legacyOpen = document.body.classList.contains('gzf-legacy-open');
+            return `<div class="gzf-actions gzf-legacy-bar">
+                <button type="button" class="gzf-btn gold" data-act="share">📷 ${T('分享圖片', 'Share')}</button>
+                <button type="button" class="gzf-btn" data-act="legacy">${legacyOpen ? '▲ ' + T('收起完整數據', 'Hide details') : '📋 ' + T('完整數據', 'Full details')}</button>
+                <button type="button" class="gzf-btn" data-act="tools">🧰 ${T('更多工具', 'More tools')}</button>
+            </div>`;
+        }
+
+        // ---------- 主渲染 ----------
+        let lastModel = null, lastSugs = [];
+        function render() {
+            const r = ensureRoot();
+            if (!r) return;
+            const m = buildModel();
+            lastModel = m;
+            if (!m || m.noWeights || !m.list.length) {
+                document.body.classList.remove('gzf-has-result');
+                r.innerHTML = busyHtml();
+                return;
+            }
+            lastSugs = buildSuggestions(m);
+            r.innerHTML = busyHtml() + `<div class="gzf-main">
+                <div class="gzf-grid gzf-top">${heroHtml(m)}${sugHtml(m, lastSugs)}</div>
+                ${echoesHtml(m)}
+                ${actionsHtml()}
+            </div>`;
+            document.body.classList.add('gzf-has-result', 'gzf-nav-on');
+            if (typeof g_editMode !== 'undefined' && g_editMode) document.body.classList.add('gzf-legacy-open');
+            // 進場動畫：條狀圖長出來
+            const grow = () => r.querySelectorAll('[data-w]').forEach(el => { el.style.width = el.getAttribute('data-w') + '%'; });
+            if (reduceMotion()) grow(); else requestAnimationFrame(() => requestAnimationFrame(grow));
+        }
+
+        // ---------- 事件 ----------
+        function onReportClick(ev) {
+            const tipBtn = ev.target.closest('[data-tip]');
+            if (tipBtn) { const box = root.querySelector(`[data-tip-box="${tipBtn.getAttribute('data-tip')}"]`); if (box) box.classList.toggle('on'); return; }
+            const echoBtn = ev.target.closest('[data-echo]');
+            if (echoBtn) { openEcho(parseInt(echoBtn.getAttribute('data-echo'), 10)); return; }
+            const sugBtn = ev.target.closest('[data-sug]');
+            if (sugBtn) {
+                lsSet('gzf_coach_v1', '1');
+                const card = sugBtn.closest('.gzf-coach'); if (card) card.classList.remove('gzf-coach');
+                const s = lastSugs[parseInt(sugBtn.getAttribute('data-sug'), 10)];
+                if (s && s.echo != null) openEcho(s.echo);
+                else if (s && s.kind === 'crit') openCritSheet();
+                return;
+            }
+            const act = ev.target.closest('[data-act]');
+            if (act) doAction(act.getAttribute('data-act'));
+        }
+
+        function doAction(a) {
+            if (a === 'share') { if (typeof generateShareImage === 'function') generateShareImage(); }
+            else if (a === 'legacy') toggleLegacy();
+            else if (a === 'tools') openTools();
+        }
+
+        let legacyTemp = false; // 由「工具」暫時打開的分頁（排行 / 聲骸庫…），回到報告時自動收起
+        function toggleLegacy(force, temp) {
+            const was = document.body.classList.contains('gzf-legacy-open');
+            const on = force != null ? force : !was;
+            document.body.classList.toggle('gzf-legacy-open', on);
+            if (temp) { if (on && !was) legacyTemp = true; }
+            else { legacyTemp = false; lsSet('gzf_legacy_open', on ? '1' : '0'); }
+            if (!on && was && typeof switchTab === 'function') {
+                const act = document.querySelector('.result-box .tab-content.active');
+                if (act && act.id !== 'tab-analysis') switchTab('tab-analysis');
+            }
+            const bar = root && root.querySelector('.gzf-legacy-bar');
+            if (bar) bar.outerHTML = actionsHtml();
+            if (on) {
+                const tabs = document.querySelector('.result-box .tab-container');
+                if (tabs) setTimeout(() => tabs.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+            }
+        }
+
+        function openLegacyTab(tabId) {
+            toggleLegacy(true, true);
+            if (typeof switchTab === 'function') switchTab(tabId);
+        }
+
+        // ---------- 抽屜 ----------
+        let sheet = null;
+        function ensureSheet() {
+            if (sheet && sheet.isConnected) return sheet;
+            sheet = document.createElement('div');
+            sheet.id = 'gzf-sheet';
+            sheet.setAttribute('role', 'dialog');
+            sheet.setAttribute('aria-modal', 'true');
+            sheet.innerHTML = '<div class="gzf-scrim" data-close></div><div class="gzf-panel"><div class="gzf-grab"></div><div class="gzf-sheet-body"></div></div>';
+            sheet.addEventListener('click', (ev) => {
+                if (ev.target.closest('[data-close]')) { closeSheet(); return; }
+                const tool = ev.target.closest('[data-tool]');
+                if (tool) { const fn = TOOL_FNS[tool.getAttribute('data-tool')]; closeSheet(); if (fn) setTimeout(fn, 30); return; }
+                const act = ev.target.closest('[data-act]');
+                if (act) {
+                    const a = act.getAttribute('data-act');
+                    closeSheet();
+                    if (a === 'table') setTimeout(() => { toggleLegacy(true); }, 30);
+                }
+            });
+            document.body.appendChild(sheet);
+            return sheet;
+        }
+        function openSheet(html) {
+            const s = ensureSheet();
+            s.querySelector('.gzf-sheet-body').innerHTML = html;
+            s.classList.add('on');
+            document.body.classList.add('gzb-modal-open');
+        }
+        function closeSheet() {
+            if (!sheet) return;
+            sheet.classList.remove('on');
+            document.body.classList.remove('gzb-modal-open');
+        }
+        document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && sheet && sheet.classList.contains('on')) closeSheet(); });
+
+        const sheetHead = (title) => `<div class="gzf-h"><h3>${title}</h3><button type="button" class="gzf-q" data-close aria-label="${T('關閉', 'Close')}" style="width:30px;height:30px;font-size:1rem">✕</button></div>`;
+
+        function openEcho(i) {
+            const m = lastModel; if (!m) return;
+            const x = m.list[i]; if (!x) return;
+            const e = x.e || {};
+            const t = tierOf(x.pct);
+            const name = e.echoName || String(e.cost || '').split('-').slice(1).join('-') || '';
+            const stars = (s) => s.w <= 0 ? `<em style="color:#6b7280">${T('無效', 'useless')}</em>` : `<em style="color:var(--gzf-gold)">${'★'.repeat(s.rel >= 0.5 ? 3 : s.rel >= 0.2 ? 2 : 1)}</em>`;
+            const rows = x.subs.map(s => `<div class="gzf-subrow">
+                    <span>${esc(short(s.name))}${stars(s)}</span>
+                    <span class="gzf-bar" title="${T('詞條數值 / 最高值', 'Roll / max roll')}"><u style="width:${fx(s.q * 100, 0)}%;background:${s.w > 0 ? 'var(--gzf-gold)' : '#4b5563'}"></u></span>
+                    <b style="text-align:right">${esc(s.val)}</b>
+                </div>`).join('');
+            const bad = x.subs.filter(s => s.w <= 0).length;
+            const weakest = x.subs.filter(s => s.w > 0).sort((a, b) => a.q - b.q)[0];
+            const hint = bad >= 2 ? T(`${bad} 條無效詞條，適合重新調諧或替換`, `${bad} useless substats: reroll or replace`)
+                : x.pct >= 80 ? T('這個聲骸已達畢業，不用動', 'Already graduated: keep it')
+                    : weakest ? T(`${short(weakest.name)} 數值偏低，換一顆同主詞條的會更好`, `${short(weakest.name)} rolled low; a better copy would help`) : '';
+            openSheet(`${sheetHead(`${x.i + 1} 號 · ${esc(name)}`)}
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px">
+                    <div style="font-size:.82rem;color:var(--gzf-sub)">${e.main1 ? `${T('主詞條', 'Main')}：<b style="color:var(--gzf-text)">${esc(short(e.main1))} ${esc(e.main2 || '')}</b>` : ''}</div>
+                    <span class="gzf-pill" style="background:${t.c};color:#12141a">${fx(x.pct, 0)}% · ${tierName(t)}</span>
+                </div>
+                <div>${rows || `<div style="color:var(--gzf-sub);font-size:.85rem">${T('沒有可辨識的副詞條', 'No substats found')}</div>`}</div>
+                ${hint ? `<div class="gzf-tip on" style="margin-top:12px">💡 ${hint}</div>` : ''}
+                <div class="gzf-actions"><button type="button" class="gzf-btn" data-act="table">📋 ${T('在完整數據查看', 'Open full details')}</button></div>`);
+        }
+
+        function openCritSheet() {
+            const m = lastModel; if (!m) return;
+            const tot = Math.max(1, m.cr * 2 + m.cd);
+            openSheet(`${sheetHead(T('雙暴比例', 'Crit balance'))}
+                <div class="gzf-mini" style="height:14px;border-radius:7px"><i style="width:${m.cr * 2 / tot * 100}%;background:var(--gzf-cr)"></i><i style="width:${m.cd / tot * 100}%;background:var(--gzf-cd)"></i></div>
+                <div style="display:flex;justify-content:space-between;margin-top:8px;font-size:.85rem"><span style="color:var(--gzf-cr)">● ${T('暴擊', 'CRIT')} ${fx(m.cr, 1)}% ×2</span><span style="color:var(--gzf-cd)">● ${T('暴傷', 'CRIT DMG')} ${fx(m.cd, 1)}%</span></div>
+                <div class="gzf-tip on" style="margin-top:12px">💡 ${T('聲骸上的暴擊：暴傷 約 1:2 時傷害期望最高。偏哪邊，就優先找另一邊的詞條。', 'Echo CRIT : CRIT DMG around 1:2 gives the best damage. Prioritise whichever side is short.')}</div>`);
+        }
+
+        // ---------- 工具抽屜 ----------
+        const call = (name, ...args) => () => { const f = window[name] || (typeof globalThis[name] === 'function' ? globalThis[name] : null); if (typeof f === 'function') f(...args); };
+        const TOOL_FNS = {
+            graduation: call('openGraduationPanel', 'custom'),
+            imitate: call('openImitateModal'),
+            echoStats: call('quickStartEchoStats'),
+            prob: call('openOfficialProbModal'),
+            db: call('showWeightsModal'),
+            share: call('generateShareImage'),
+            charts: () => openLegacyTab('tab-charts'),
+            library: () => openLegacyTab('tab-echo-library'),
+            rank: () => openLegacyTab('tab-rank'),
+            dps: () => openLegacyTab('tab-dps'),
+            addRole: call('openRolePickerForCustomRole'),
+            edit: () => { toggleLegacy(true); call('toggleEditMode')(); },
+            offline: call('toggleOfflineEdit'),
+            feedback: call('openFeedbackModal'),
+            survey: call('openSurveyModal'),
+            menu: call('openFeatureList')
+        };
+        function openTools() {
+            const has = document.body.classList.contains('gzf-has-result');
+            const items = [
+                ['graduation', '🧩', T('矩陣編隊', 'Teams')], ['imitate', '⚒️', T('模擬開詞條', 'Simulator')],
+                ['echoStats', '📊', T('聲骸統計', 'Echo stats')], ['prob', '🎲', T('官方機率', 'Odds')],
+                ['db', '📖', T('ZH資料庫', 'Database')], ['addRole', '➕', T('新增角色', 'Add role')]
+            ];
+            if (has) items.push(
+                ['share', '📷', T('分享圖片', 'Share')], ['charts', '📈', T('圖表分析', 'Charts')],
+                ['library', '🗃️', T('聲骸庫', 'Library')], ['rank', '🏆', T('排行資料', 'Rankings')],
+                ['dps', '⚔️', T('DPS計算', 'DPS')], ['edit', '✏️', T('修改模式', 'Edit')]
+            );
+            items.push(['offline', '🖊️', T('離線編輯', 'Offline')], ['feedback', '💬', T('問題回報', 'Report')], ['survey', '🎁', T('問卷', 'Survey')]);
+            if (typeof window.openFeatureList === 'function') items.push(['menu', '📋', T('全部功能', 'All features')]);
+            openSheet(`${sheetHead('🧰 ' + T('工具', 'Tools'))}<div class="gzf-tools">${items.map(([k, i, l]) => `<button type="button" class="gzf-tool" data-tool="${k}"><span>${i}</span>${l}</button>`).join('')}</div>`);
+        }
+
+        // 與原本的手機分區（歷史 / 結果 / 排行 / 聲骸庫）同步
+        function setSection(sec) {
+            try {
+                if (typeof g_currentUserUid !== 'undefined' && g_currentUserUid && typeof setMobileNavSection === 'function') setMobileNavSection(sec);
+            } catch (e) { console.warn('[gzf] section', e); }
+        }
+
+        // ---------- 手機底部導覽 ----------
+        function ensureNav() {
+            if (document.getElementById('gzf-nav')) return;
+            const nav = document.createElement('nav');
+            nav.id = 'gzf-nav';
+            nav.setAttribute('aria-label', T('主要導覽', 'Main navigation'));
+            nav.innerHTML = `<button type="button" data-nav="new"><span>🔍</span>${T('新分析', 'New')}</button>
+                <button type="button" data-nav="report"><span>📊</span>${T('報告', 'Report')}</button>
+                <button type="button" data-nav="history"><span>🗂️</span>${T('紀錄', 'History')}</button>
+                <button type="button" data-nav="tools"><span>🧰</span>${T('工具', 'Tools')}</button>`;
+            nav.addEventListener('click', (ev) => {
+                const b = ev.target.closest('[data-nav]'); if (!b) return;
+                nav.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+                const k = b.getAttribute('data-nav');
+                if (k === 'new') {
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                    const inp = document.getElementById('url-input');
+                    if (inp) setTimeout(() => { try { inp.focus({ preventScroll: true }); } catch (e) { inp.focus(); } }, 250);
+                } else if (k === 'report') {
+                    if (!document.body.classList.contains('gzf-has-result')) {
+                        if (typeof showMsg === 'function') showMsg(T('先輸入 UID 或上傳截圖，就會產生報告', 'Enter a UID or upload a screenshot first'));
+                        return;
+                    }
+                    if (legacyTemp) {
+                        document.body.classList.remove('gzf-legacy-open'); legacyTemp = false;
+                        const bar = root && root.querySelector('.gzf-legacy-bar'); if (bar) bar.outerHTML = actionsHtml();
+                        if (typeof switchTab === 'function') switchTab('tab-analysis');
+                    }
+                    setSection('results');
+                    const r = document.getElementById('gzf-report');
+                    if (r) setTimeout(() => r.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
+                } else if (k === 'history') {
+                    setSection('history');
+                    const h = document.querySelector('.history-panel');
+                    if (h) setTimeout(() => h.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
+                } else if (k === 'tools') openTools();
+            });
+            document.body.appendChild(nav);
+        }
+
+        // ---------- 分析中狀態 ----------
+        let busyTimers = [], busyCount = 0;
+        function setBusy(on) {
+            busyCount = Math.max(0, busyCount + (on ? 1 : -1));
+            if (on && busyCount > 1) return;
+            if (!on && busyCount > 0) return;
+            busyTimers.forEach(clearTimeout); busyTimers = [];
+            const r = ensureRoot();
+            if (on) {
+                if (r && !r.querySelector('.gzf-busycard')) r.innerHTML = busyHtml();
+                document.body.classList.add('gzf-busy', 'gzf-nav-on');
+                const step = (n) => { const els = r ? r.querySelectorAll('.gzf-steps span') : []; els.forEach((el, i) => el.classList.toggle('on', i <= n)); };
+                step(0);
+                busyTimers.push(setTimeout(() => step(1), 1200), setTimeout(() => step(2), 3200));
+                let fl = document.getElementById('gzf-busyfloat');
+                if (!fl) {
+                    fl = document.createElement('div'); fl.id = 'gzf-busyfloat'; fl.setAttribute('role', 'status');
+                    let d = ''; for (let i = 0; i < 30; i++) d += `<i style="animation-delay:${i * 50}ms"></i>`;
+                    fl.innerHTML = `<span>◉ ${T('載入中…', 'Loading…')}</span><div class="gzf-scan">${d}</div>`;
+                    document.body.appendChild(fl);
+                }
+                // 報告區被原本的分區隱藏時（例如停在「歷史」），改用浮動提示
+                setTimeout(() => { document.body.classList.toggle('gzf-busy-float', !r || r.offsetParent === null); }, 60);
+                if (r && r.offsetParent !== null && window.innerWidth <= 900) r.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            } else {
+                document.body.classList.remove('gzf-busy', 'gzf-busy-float');
+            }
+        }
+        function wrapAsync(name) {
+            const orig = window[name];
+            if (typeof orig !== 'function' || orig.__gzf) return;
+            const wrapped = async function () {
+                setBusy(true);
+                try { return await orig.apply(this, arguments); }
+                finally { setBusy(false); }
+            };
+            wrapped.__gzf = true;
+            try { window[name] = wrapped; } catch (e) { }
+        }
+
+        // ---------- 首頁：點陣波紋背景 + 三步驟 ----------
+        function setupLanding() {
+            const wrap = document.querySelector('#welcome-panels .ios-entry-wrapper');
+            if (!wrap || wrap.querySelector('.gzf-landing-dots')) return;
+            wrap.classList.add('gzf-has-dots');
+            try { if (getComputedStyle(wrap).position === 'static') wrap.style.position = 'relative'; } catch (e) { }
+            const cv = document.createElement('canvas');
+            cv.className = 'gzf-landing-dots';
+            cv.setAttribute('aria-hidden', 'true');
+            wrap.insertBefore(cv, wrap.firstChild);
+            const inp = wrap.querySelector('input');
+            let anchor = inp ? inp.closest('.ios-entry-wrapper > *') : null;
+            if (anchor && !wrap.querySelector('.gzf-steps3')) {
+                const steps = document.createElement('div');
+                steps.className = 'gzf-steps3';
+                steps.innerHTML = `<div><b>⌨️</b><span>${T('輸入 UID<br>或貼網址', 'Enter UID<br>or paste link')}</span></div>
+                    <div><b>🔍</b><span>${T('自動辨識<br>聲骸詞條', 'Auto-read<br>your echoes')}</span></div>
+                    <div><b>📈</b><span>${T('看評分<br>與提升建議', 'See score<br>& next steps')}</span></div>`;
+                anchor.insertAdjacentElement('afterend', steps);
+            }
+            const ctx = cv.getContext('2d');
+            let w = 0, h = 0, dpr = 1, t0 = performance.now(), px = -999, py = -999;
+            const resize = () => { const r = wrap.getBoundingClientRect(); dpr = Math.min(2, window.devicePixelRatio || 1); w = r.width; h = r.height; cv.width = Math.max(1, w * dpr); cv.height = Math.max(1, h * dpr); };
+            const draw = (now) => {
+                if (!cv.isConnected) return;
+                if (cv.offsetParent !== null && !document.hidden) {
+                    if (cv.width !== Math.round(wrap.getBoundingClientRect().width * dpr)) resize();
+                    const t = (now - t0) / 1000;
+                    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                    ctx.clearRect(0, 0, w, h);
+                    const gap = 14;
+                    for (let y = gap / 2; y < h; y += gap) {
+                        for (let x = gap / 2; x < w; x += gap) {
+                            const wave = Math.sin(x * 0.035 + y * 0.02 - t * 1.6) * 0.5 + 0.5;
+                            const d = Math.hypot(x - px, y - py);
+                            const ripple = d < 120 ? (1 - d / 120) * 0.9 : 0;
+                            const a = 0.05 + wave * wave * 0.22 + ripple * 0.5;
+                            ctx.fillStyle = `rgba(229,192,123,${a.toFixed(3)})`;
+                            ctx.beginPath(); ctx.arc(x, y, 1.1 + wave * 0.5 + ripple * 1.2, 0, Math.PI * 2); ctx.fill();
+                        }
+                    }
+                }
+                if (!reduceMotion()) requestAnimationFrame(draw);
+            };
+            const move = (ev) => { const r = cv.getBoundingClientRect(); const p = ev.touches ? ev.touches[0] : ev; px = p.clientX - r.left; py = p.clientY - r.top; };
+            wrap.addEventListener('pointermove', move, { passive: true });
+            wrap.addEventListener('pointerleave', () => { px = py = -999; });
+            window.addEventListener('resize', resize);
+            resize();
+            requestAnimationFrame(draw);
+        }
+
+        // ---------- 掛勾：每次原本的結果更新後，同步重畫報告 ----------
+        function hook(name, after) {
+            const orig = window[name];
+            if (typeof orig !== 'function' || orig.__gzfHook) return;
+            const wrapped = function () { const r = orig.apply(this, arguments); try { after(); } catch (e) { console.error('[gzf]', e); } return r; };
+            wrapped.__gzfHook = true;
+            try { window[name] = wrapped; } catch (e) { }
+        }
+
+        function init() {
+            ensureRoot();
+            ensureNav();
+            if (lsGet('gzf_legacy_open') === '1') document.body.classList.add('gzf-legacy-open');
+            root && root.addEventListener('click', onReportClick);
+            hook('renderTable', render);
+            hook('setLanguage', () => { render(); const n = document.getElementById('gzf-nav'); if (n) { n.remove(); ensureNav(); } });
+            wrapAsync('startProcess');
+            wrapAsync('handleProfileSwitch');
+            setupLanding();
+            if (typeof g_globalData !== 'undefined' && g_globalData && g_globalData.role) render();
+            window.gzfRender = render;
+            window.gzfOpenTools = openTools;
+        }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+    })();
     </script>
 </body>
 
