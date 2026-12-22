@@ -1,0 +1,162 @@
+/* 資料層：權重、圖示、歷史紀錄、上傳、本機備份。localStorage 的鍵名和格式與正式版相同，兩邊可以互用。 */
+(function () {
+  'use strict';
+  const read = (key, fallback) => { try { const v = JSON.parse(localStorage.getItem(key)); return v == null ? fallback : v; } catch (e) { return fallback; } };
+  const write = (key, value) => { try { localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value)); return true; } catch (e) { return false; } };
+  const T = (zh, en) => (g_lang === 'en' ? en : zh);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const api = (action, query = '') => buildApiActionUrl(getMainApiUrl(), action) + query;
+
+  async function getJson(url, timeout) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeout);
+    try {
+      const res = await fetch(url, { signal: ctrl.signal });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const json = await res.json();
+      if (json.result !== 'success') throw new Error(json.error || json.message || 'API error');
+      return json;
+    } catch (e) {
+      throw e.name === 'AbortError' ? new Error(T('連線逾時', 'Connection timed out')) : e;
+    } finally { clearTimeout(timer); }
+  }
+
+  /* 先用快取立刻開畫面，過期再背景更新；伺服器忙線時自動重試，還是不行就沿用 7 天內的舊資料 */
+  const FRESH = 1800e3, STALE = 7 * 864e5;
+  async function cached(key, field, load, apply) {
+    const hit = read(key, null);
+    const age = hit && hit[field] ? Date.now() - hit.ts : Infinity;
+    if (age < STALE) apply(hit[field]);
+    if (age < FRESH) return;
+    const fetchNew = async () => {
+      for (let i = 0; ; i++) {
+        try { const data = await load(); write(key, { ts: Date.now(), [field]: data }); return apply(data); }
+        catch (e) { if (i >= 2) throw e; await sleep((/rate_limited/.test(e.message) ? 6000 : 1500) * (i + 1)); }
+      }
+    };
+    if (age < STALE) fetchNew().then(() => GZ.hooks.refresh && GZ.hooks.refresh()).catch(() => {}); else await fetchNew();
+  }
+  let weightsJob = null, iconsJob = null;
+  const once = (get, set, run) => get() || set(run().catch((e) => { set(null); throw e; }));
+  const loadWeights = () => once(() => weightsJob, (v) => (weightsJob = v), () => cached('ww_wc', 'd', () => getJson(api('getWeights'), 25e3), (json) => processWeightsData(json)));
+  const SHEETS = ['角色 Characters', '武器 Weapons', '聲骸 Echoes', '套裝 Echo Sets', '固有技能∕命座', '圖示索引 Icons'];
+  const loadIcons = () => once(() => iconsJob, (v) => (iconsJob = v), () => cached('ww_zh_db_cache', 'data', async () => {
+    const json = await getJson(api('getZHDataBatch', '&sheets=' + encodeURIComponent(SHEETS.join(','))), 30e3);
+    const out = {};
+    for (const name of SHEETS) { const rows = json.data[name]; if (rows && rows.length) out[name] = { headers: rows[0], rows: rows.slice(1) }; }
+    return out;
+  }, (data) => { g_zhDbSheetsData = data; syncProfilePicturesFromZHDatabase(); }));
+
+  /* ---- 紀錄 ---- */
+  const isLocal = (item) => !!(item.isCustomRole || item.uploadStatus === 'custom_local');
+  function history() {
+    const list = read('ww_history', []);
+    return (Array.isArray(list) ? list : []).filter((h) => h && h.global && h.global.role && Array.isArray(h.echoes));
+  }
+  const timeOf = (item) => { const t = Date.parse(item.ts); return t || (+item.id > 1e12 ? +item.id : 0); };
+  /* 每個角色最新一筆；本機試算稿另外列 */
+  function roster(uid) {
+    const seen = new Map();
+    for (const item of history().filter((h) => !isLocal(h) && (!uid || !h.global.uid || String(h.global.uid) === uid)).sort((a, b) => (+b.id || 0) - (+a.id || 0)))
+      if (!seen.has(item.global.role)) seen.set(item.global.role, item);
+    return [...seen.values()];
+  }
+  function save(item) {
+    const list = read('ww_history', []);
+    const i = list.findIndex((h) => String(h.id) === String(item.id));
+    if (i >= 0) list[i] = item; else list.unshift(item);
+    if (!write('ww_history', list)) throw new Error(T('瀏覽器儲存空間已滿，請先匯出備份再清理', 'Browser storage is full'));
+    return item;
+  }
+  const remove = (id) => write('ww_history', read('ww_history', []).filter((h) => String(h.id) !== String(id)));
+
+  function fromRow(row) {
+    const main = (v) => { const [a, ...rest] = String(v || '').split(','); return { main1: v ? fixMainStatName(a) : '', main2: rest[0] || '' }; };
+    const notes = String(row[22] || '').split(',');
+    return {
+      id: row[0], dbId: row[0], ts: new Date(row[1]).toLocaleString(), url: row[23] || '',
+      global: { uid: String(row[2]).replace("'", ''), player: row[3], role: row[4], weapon: row[5] },
+      chains: Array.from({ length: 6 }, (_, i) => i < parseInt(row[6] || 0, 10)), uploadStatus: 'success', hasUnsavedNote: false,
+      echoes: [7, 10, 13, 16, 19].map((c, i) => ({ cost: row[c], ...main(row[c + 1]), subs: parseCloudSubs(row[c + 2]), note: notes[i] || '' })),
+    };
+  }
+  /* 雲端紀錄覆蓋同一個 UID 的舊快取，但保留所有還沒上傳的和本機試算稿 */
+  async function syncUid(uid) {
+    const json = await getJson(api('getHistory', `&uid=${encodeURIComponent(uid)}&mode=all`), 20e3);
+    const cloud = (json.data || []).map(fromRow);
+    const ids = new Set(cloud.map((h) => String(h.dbId)));
+    const keep = history().filter((h) => !ids.has(String(h.dbId || h.id)) && (isLocal(h) || !['success', 'duplicate'].includes(h.uploadStatus)));
+    if (cloud.length || keep.length) { write('ww_history', [...keep, ...cloud]); write('ww_history_ts_' + uid, String(Date.now())); }
+    return cloud.length;
+  }
+  async function upload(item) {
+    const g = item.global;
+    const payload = {
+      oldId: item.dbId || '', uid: g.uid, player: g.player, role: g.role, weapon: g.weapon, chain: item.chains.filter(Boolean).length,
+      notes: item.echoes.map((e) => (e.note || '').replace(/,/g, ' ')).join(','), imageUrl: item.url,
+    };
+    item.echoes.forEach((e, i) => {
+      payload[`e${i + 1}c`] = e.cost;
+      payload[`e${i + 1}m`] = e.main2 ? `${e.main1},${e.main2}` : e.main1;
+      payload[`e${i + 1}s`] = (e.subs || []).map((s) => s.name + s.val).join(',');
+    });
+    try {
+      const json = await (await fetch(getMainApiUrl(), { method: 'POST', body: JSON.stringify(payload) })).json();
+      if (json.result !== 'success' && json.result !== 'duplicate') throw new Error(json.error || json.message || 'API error');
+      if (json.dbId) item.dbId = json.dbId;
+      item.uploadStatus = json.result;
+    } catch (e) { item.uploadStatus = 'error'; save(item); throw e; }
+    return save(item);
+  }
+
+  /* ---- 每日備份（沿用舊測試版的資料庫，之前的備份還在） ---- */
+  const SKIP = /^(ww_wc$|ww_zh_db_cache|ww_matrix_seasons_cache|gzbeta_)/i;
+  function store(mode, run) {
+    return new Promise((resolve, reject) => {
+      const open = indexedDB.open('gamezh-beta', 1);
+      open.onupgradeneeded = () => open.result.createObjectStore('snapshots', { keyPath: 'id' });
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const tx = open.result.transaction('snapshots', mode), req = run(tx.objectStore('snapshots'));
+        tx.oncomplete = () => { open.result.close(); resolve(req && req.result); };
+        tx.onerror = tx.onabort = () => { open.result.close(); reject(tx.error); };
+      };
+    });
+  }
+  function dump() {
+    const data = {};
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!SKIP.test(k)) data[k] = localStorage.getItem(k); }
+    return data;
+  }
+  const backups = async () => (await store('readonly', (s) => s.getAll())).sort((a, b) => b.ts - a.ts);
+  async function backup(reason) {
+    const data = dump(), keys = Object.keys(data);
+    const snap = { id: 's' + Date.now(), ts: Date.now(), reason, keys: keys.length, size: keys.reduce((n, k) => n + 2 * (k.length + data[k].length), 0), data, from: 'beta' };
+    await store('readwrite', (s) => s.put(snap));
+    const all = await backups(), auto = all.filter((s) => s.reason === 'auto').slice(3), other = all.filter((s) => s.reason !== 'auto').slice(5);
+    if (auto.length + other.length) await store('readwrite', (s) => { [...auto, ...other].forEach((x) => s.delete(x.id)); });
+    return snap;
+  }
+  function apply(data) {
+    for (const k of Object.keys(dump())) if (!(k in data)) localStorage.removeItem(k);
+    for (const k in data) localStorage.setItem(k, data[k]);
+  }
+  async function restore(id) {
+    const snap = await store('readonly', (s) => s.get(id));
+    if (!snap) throw new Error(T('找不到這份備份', 'Backup not found'));
+    await backup('before-restore');
+    apply(snap.data);
+  }
+  async function importFile(text) {
+    const parsed = JSON.parse(text), data = parsed.data;
+    if (parsed.app !== 'gamezh' || !data || typeof data !== 'object' || Object.values(data).some((v) => typeof v !== 'string')) throw new Error(T('這不是 GAMEZH 的備份檔', 'Not a GAMEZH backup file'));
+    await backup('before-restore');
+    apply(data);
+  }
+  function dailyBackup() {
+    if (Date.now() - read('gzbeta_snap_last', 0) < 20 * 36e5 || !localStorage.getItem('ww_history')) return;
+    backup('auto').then(() => write('gzbeta_snap_last', Date.now())).catch(() => {});
+  }
+
+  Object.assign(GZ, { T, read, write, sleep, api, loadWeights, loadIcons, history, roster, isLocal, timeOf, save, remove, fromRow, syncUid, upload, backups, backup, restore, importFile, dump, dailyBackup });
+})();

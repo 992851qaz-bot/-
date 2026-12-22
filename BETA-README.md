@@ -1,67 +1,45 @@
 # 聲骸分析儀 測試版（beta.html）說明
 
-## 這次放進 repo 的檔案
-
-| 檔案 | 做什麼 | 正式版受影響嗎 |
-|---|---|---|
-| `beta.html` | A 路線的測試版（新增） | 不影響，是獨立的新頁面 |
-| `index.html` | 首頁 A 路線卡片多一個「BETA 搶先試用測試版」連結 | 只多一行連結和 4 行樣式 |
-| `20260828.html` | **沒有改** | — |
-
-上傳方式：把 `beta.html`、`index.html` 放到 `copilot/20260828` 分支的根目錄（和 `20260828.html` 同一層）推上去，GitHub Pages 和 Cloudflare 會照原本的流程自動部署。
+測試版是重新寫的介面與架構，**正式版 `20260828.html` 完全沒動，也不要為了測試版去改它**。
 網址：`https://992851qaz-bot.github.io/-/beta.html`
 
-## 測試版和正式版的關係
+## 檔案
 
-- 兩個頁面在同一個網域，**共用同一份 localStorage**（歷史紀錄、權重、設定）。
-  測試版每天第一次開啟會自動把這些資料備份到 IndexedDB，左側「β」面板可以一鍵還原。
-- 測試版有 `noindex`，canonical 指向正式版，不會被 Google 收錄去搶正式版的排名。
-- 測試版的功能都包在 `id="gz-early"`、`id="gzb-style"`、`id="gzb-enhancements"` 三個區塊裡，
-  原本的程式只改了報告附錄列出的修正，大部分旁邊都有「測試版」註解。
+| 檔案 | 做什麼 |
+|---|---|
+| `beta.html` | 外殼，只有版面骨架和載入順序 |
+| `assets/beta/core.js` | 計算核心：評分、圖片辨識、名稱修正。**自動產生，不要手改** |
+| `assets/beta/core-host.js` | 核心會用到的畫面物件替身 |
+| `assets/beta/data.js` | 權重、圖示、歷史紀錄、上傳、每日備份 |
+| `assets/beta/rank.js` | 全服資料：背景執行緒下載、壓縮、存 IndexedDB、算排名與統計 |
+| `assets/beta/ui.js` | 圖示、對話框、提示等共用元件 |
+| `assets/beta/report.js` | 單一角色：診斷、比較、傷害 |
+| `assets/beta/pages.js` | 我的角色、排行、聲骸庫、更多 |
+| `assets/beta/app.js` | 換頁、辨識流程、修改試算、Ctrl K 搜尋 |
+| `assets/beta/app.css` | 樣式 |
 
-## 改 Tailwind class 之後要做的事（重要）
+傷害表直接用正式版同一份 `assets/damage/`，改那裡兩邊會一起變。
 
-測試版拿掉了 `cdn.tailwindcss.com`（官方說明這個只適合開發用），改成把用到的 class 預先編譯成
-`<style id="gz-tailwind">`。目前只有問卷區塊在用 Tailwind。
-
-如果之後在問卷裡**新增了以前沒用過的 Tailwind class**（例如 `mt-7`、`bg-rose-500`），要重新產生一次：
+## 正式版的評分或辨識規則有更新時
 
 ```bash
-npm i -D tailwindcss@3
-npx tailwindcss -c tw.config.js -i tw.in.css -o tw.css --minify
+node tools/build_beta_core.mjs <acorn 資料夾>
 ```
 
-`tw.config.js`：
+它會把需要的函式逐字從 `20260828.html` 抽到 `core.js`，所以兩邊分數一定相同。
+沒有 acorn 的話先 `npm i acorn`，資料夾就是 `node_modules/acorn`。
+改了 `assets/beta/` 任何檔案後，把 `beta.html` 裡的 `?v=` 加 1，使用者才會拿到新檔。
 
-```js
-module.exports = {
-  content: ['./beta.html'],
-  corePlugins: { preflight: false, container: false },
-  darkMode: 'class',
-  theme: { extend: { colors: { brand: {
-    gold: '#E5C07B', 'gold-hover': '#F3D494', surface: '#07080B', card: '#11141C', cardHover: '#181C26',
-    border: 'rgba(255, 255, 255, 0.12)', borderFocus: '#E5C07B', muted: '#A0AEC0' } } } }
-};
-```
+## 和正式版的關係
 
-`tw.in.css`：
+- 共用同一份 localStorage 紀錄（`ww_history` 等），在哪邊分析都看得到。
+- 測試版自己的設定用 `gzbeta_` 開頭；備份在 IndexedDB `gamezh-beta`，全服資料在 `gamezh-beta-rank`。
+- 每天第一次開啟會自動備份，在「更多」可以還原、匯出、匯入。舊測試版做的備份也還在。
+- 有 `noindex`，canonical 指向正式版，不會搶搜尋排名。
+- 還留在正式版的工具：DPS 模擬、矩陣編隊、分享圖片、問卷與留言（「更多」頁有連結）。
 
-```css
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
-```
+## 轉成正式版之前
 
-再把 `tw.css` 的內容貼進 `beta.html` 的 `<style id="gz-tailwind">…</style>` 裡。
-
-> 來不及重新編譯時的臨時做法：在 `<head>` 加回 `<script src="https://cdn.tailwindcss.com"></script>`，功能一樣，只是比較慢。
-
-## 測試版轉正式版的檢查清單
-
-1. 用手機和電腦各跑一次：輸入 UID、貼 WuWaBot 網址、上傳截圖 OCR、生成圖片、排行榜、DPS、矩陣編隊、問卷。
-2. 打開左側「β」→ 問題回報，確認錯誤數是 0（或都看過、知道原因）。
-3. 確認沒問題後，把 `beta.html` 複製成 `20260828.html`，並把 `<head>` 裡這三處改回正式版：
-   - `<title>` 拿掉「【測試版】」
-   - 刪掉 `<meta name="robots" content="noindex, nofollow">`
-   - canonical 保持 `https://992851qaz-bot.github.io/-/20260828.html`（這是正確的，正式版原本指到首頁反而是錯的）
-4. 「β」分頁和測試版面板可以保留（改名為「工具」），或刪掉 `id="gzb-enhancements"` 區塊裡的 `mountTab()` 呼叫。
+1. 補上或決定不要上面那幾個留在正式版的工具。
+2. 拿掉 `noindex`，canonical 改成新網址，補 og 標籤與統計碼。
+3. 用幾個真實 UID 對照兩邊的分數與名次。
