@@ -7573,6 +7573,8 @@
         }
 
         .tab-btn {
+            flex-shrink: 0;
+            white-space: nowrap;
             background: #1e1e24;
             border: 1px solid transparent;
             color: #888;
@@ -8796,6 +8798,9 @@
             max-width: none;
             /* Show full text */
             text-overflow: clip;
+            /* 頁籤列放不下時換行，不要擠壓頁籤或被切掉 */
+            min-width: 0;
+            white-space: normal;
         }
 
         .quote-box.mobile-quote {
@@ -13698,6 +13703,16 @@
                         <div class="feature-card-action"><button class="quick-btn" data-lang-zh="前往"
                                 data-lang-en="Go">前往</button></div>
                     </div>
+                    <div class="feature-card" onclick="closeAllModals();switchTab('tab-damage')">
+                        <div class="feature-card-icon-box">💥</div>
+                        <div class="feature-card-main">
+                            <div class="feature-card-title" data-lang-zh="傷害表" data-lang-en="Damage Table">傷害表</div>
+                            <div class="feature-card-desc" data-lang-zh="與電腦版同款，看哪招最痛、下一步該練什麼"
+                                data-lang-en="Same as the PC HUD: strongest skill and best next upgrade">與電腦版同款，看哪招最痛、下一步該練什麼</div>
+                        </div>
+                        <div class="feature-card-action"><button class="quick-btn" data-lang-zh="前往"
+                                data-lang-en="Go">前往</button></div>
+                    </div>
                     <div class="feature-card" onclick="closeAllModals();switchTab('tab-dps')">
                         <div class="feature-card-icon-box">⚡</div>
                         <div class="feature-card-main">
@@ -15660,17 +15675,19 @@
             </div>
 
             <div class="tab-container">
-                <div style="display:flex;gap:5px;align-items:center;flex:1;">
-                    <button class="tab-btn active" onclick="switchTab('tab-analysis')" data-lang-zh="分析結果"
-                        data-lang-en="Analysis">分析結果</button>
-                    <button class="tab-btn" onclick="switchTab('tab-charts')" data-lang-zh="圖表分析"
-                        data-lang-en="Charts">圖表分析</button>
-                    <button class="tab-btn" onclick="switchTab('tab-echo-library')" data-lang-zh="聲骸庫"
-                        data-lang-en="Echo Library">聲骸庫</button>
-                    <button class="tab-btn" onclick="switchTab('tab-rank')" data-lang-zh="排行資料"
-                        data-lang-en="Rankings">排行資料</button>
-                    <button class="tab-btn" onclick="switchTab('tab-dps')" data-lang-zh="DPS計算"
-                        data-lang-en="DPS Calc">DPS計算</button>
+                <div style="display:flex;gap:5px;align-items:center;flex:1;min-width:0;">
+                    <button class="tab-btn active" onclick="switchTab('tab-analysis')" data-lang-zh="總攬"
+                        data-lang-en="Overview">總攬</button>
+                    <button class="tab-btn" onclick="switchTab('tab-charts')" data-lang-zh="圖表"
+                        data-lang-en="Charts">圖表</button>
+                    <button class="tab-btn" onclick="switchTab('tab-echo-library')" data-lang-zh="聲骸"
+                        data-lang-en="Echoes">聲骸</button>
+                    <button class="tab-btn" onclick="switchTab('tab-rank')" data-lang-zh="排行"
+                        data-lang-en="Ranks">排行</button>
+                    <button class="tab-btn" onclick="switchTab('tab-dps')" data-lang-zh="DPS"
+                        data-lang-en="DPS">DPS</button>
+                    <button class="tab-btn" onclick="switchTab('tab-damage')" data-lang-zh="傷害"
+                        data-lang-en="Damage">傷害</button>
 
                     <!-- Dynamic Rank Display (Back to original position) -->
                     <div id="tab-rank-display"
@@ -16148,6 +16165,9 @@
                     </div>
                 </div>
             </div>
+
+            <!-- 傷害表：與電腦版 HUD 同款，計算引擎與數據來自 WWUID（assets/damage/） -->
+            <div id="tab-damage" class="tab-content"><div id="damage-table-root"></div></div>
 
             <div id="tab-dps" class="tab-content" style="position:relative; z-index:1; height:100%; overflow:hidden;">
                 <!-- VIP Lock Overlay for DPS -->
@@ -31212,6 +31232,31 @@
             }
         }
 
+        // 傷害表的程式與計算引擎第一次點開分頁才下載
+        let g_damageTableLoading = null;
+        function openDamageTable() {
+            const root = document.getElementById('damage-table-root');
+            if (!g_damageTableLoading) {
+                root.textContent = '傷害表載入中…';
+                g_damageTableLoading = new Promise((resolve, reject) => {
+                    const css = document.createElement('link');
+                    css.rel = 'stylesheet';
+                    css.href = 'assets/damage/damage.css?v=3';
+                    const js = document.createElement('script');
+                    js.src = 'assets/damage/damage.js?v=3';
+                    js.onload = resolve;
+                    js.onerror = reject;
+                    document.head.append(css, js);
+                });
+            }
+            g_damageTableLoading.then(() => window.GZDamage.open(root)).catch((error) => {
+                g_damageTableLoading = null;
+                root.textContent = error instanceof Error ? `傷害表無法啟動：${error.message}` 
+                    : /^(https?|file):$/.test(location.protocol) ? '傷害表載入失敗，請檢查網路後再點一次分頁。'
+                    : '這個預覽視窗讀不到傷害表的檔案，請改用瀏覽器開啟這一頁。';
+            });
+        }
+
         function switchTab(tabId) {
             const target = document.getElementById(tabId);
             if (!target) return;
@@ -31236,6 +31281,8 @@
                 renderEchoLibrary();
             } else if (tabId === 'tab-dps') {
                 dps_syncFromAnalysis();
+            } else if (tabId === 'tab-damage') {
+                openDamageTable();
             }
 
             if (typeof rank_updateJumpButtonVisibility === 'function') {
