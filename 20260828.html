@@ -20024,46 +20024,80 @@
             document.addEventListener('click', (e) => { if (g_lockedTarget && !e.target.closest('td') && !e.target.closest('#cv-overlay') && !e.target.closest('.total-score-badge')) unlockPreview() })
         });
         function populateSubEditSelect() { subEditName.innerHTML = ''; Object.keys(SUB_STAT_MAX_VALUES).forEach(k => { let op = document.createElement('option'); op.value = k; op.innerText = k; subEditName.appendChild(op) }) }
+        // ===== 防「伺服器維護中」機制 =====
+        // 權重資料還沒載入完成時（用戶操作太快、後端回應慢、短暫被限流），
+        // 不再直接蓋上維護頁，而是：等待 → 自動重試（逐步拉長間隔）→ 改用本機舊快取 → 最後才顯示「重試」對話框。
+        const _GZ_LOAD_RETRY_DELAYS = [1500, 4000, 8000];
+        let _gzEnsurePromise = null;
+        function _gzSleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+        function _gzSetLoadingHint(text) {
+            try {
+                if (typeof weightStatus !== 'undefined' && weightStatus) {
+                    weightStatus.innerText = text;
+                    weightStatus.style.color = 'var(--accent, #e5c07b)';
+                }
+            } catch (e) { }
+        }
+        function _gzShowLoadRetryPrompt() {
+            const isEN = (typeof g_lang !== 'undefined' && g_lang === 'en');
+            const text = isEN
+                ? 'The server is busy or the connection is slow, so data has not finished loading.\nYour data is safe. Tap Confirm to try again.'
+                : '伺服器忙碌或網路較慢，資料尚未載入完成。\n您的資料不會遺失，請按「確定」重新連線。';
+            if (typeof showConfirm === 'function' && document.getElementById('confirm-prompt-modal')) {
+                showConfirm(text, () => { ensureWeightsLoaded(); });
+            } else if (typeof showMsg === 'function') {
+                showMsg(text);
+            }
+        }
         async function ensureWeightsLoaded() {
             if (g_weightsLoaded) return true;
+            // 連點或多個按鈕同時觸發時，共用同一個等待流程，不重複發請求
+            if (_gzEnsurePromise) return _gzEnsurePromise;
+            _gzEnsurePromise = _gzEnsureWeightsLoadedCore().finally(() => { _gzEnsurePromise = null; });
+            return _gzEnsurePromise;
+        }
+        async function _gzEnsureWeightsLoadedCore() {
             const inlineLoader = document.getElementById('inline-loader');
             const inputGroup = document.querySelector('.input-group');
-            // Show loading animation
-            if (inlineLoader) inlineLoader.classList.add('active');
-            if (inputGroup) inputGroup.style.display = 'none'; // Hide input during strict wait
-
-            const _startFresh = () => {
+            const showLoading = (on) => {
+                if (inlineLoader) inlineLoader.classList.toggle('active', on);
+                if (inputGroup) inputGroup.style.display = on ? 'none' : 'flex';
+            };
+            showLoading(true);
+            const startFresh = () => {
                 g_weightsPromise = loadWeightsBackground(getMainApiUrl());
                 g_weightsPromise.catch(() => { });
                 return g_weightsPromise;
             };
+            let lastErr = null;
             try {
-                try {
-                    await (g_weightsPromise || _startFresh());
-                } catch (firstErr) {
-                    // 先前的請求失敗（例如網路不穩）：丟棄失敗的 promise 並重試一次
-                    if (g_weightsLoaded) throw firstErr;
-                    console.warn('Weights load failed, retrying once...', firstErr);
-                    await new Promise(r => setTimeout(r, 800));
-                    await _startFresh();
+                for (let attempt = 0; attempt <= _GZ_LOAD_RETRY_DELAYS.length; attempt++) {
+                    try {
+                        // 第一次沿用頁面開啟時已在跑的背景載入（用戶操作太快時就是在這裡等它完成）
+                        await (attempt === 0 && g_weightsPromise ? g_weightsPromise : startFresh());
+                    } catch (err) {
+                        lastErr = err;
+                    }
+                    if (g_weightsLoaded) return true;
+                    g_weightsPromise = null;
+                    if (attempt < _GZ_LOAD_RETRY_DELAYS.length) {
+                        let wait = _GZ_LOAD_RETRY_DELAYS[attempt];
+                        if (lastErr && /rate_limited/.test(String(lastErr.message || lastErr))) wait += 5000;
+                        console.warn('[weights] load attempt ' + (attempt + 1) + ' failed, retrying in ' + wait + 'ms', lastErr);
+                        _gzSetLoadingHint((typeof g_lang !== 'undefined' && g_lang === 'en')
+                            ? 'Connecting to server… (retry ' + (attempt + 1) + ')'
+                            : '正在連線伺服器…（第 ' + (attempt + 1) + ' 次重試）');
+                        await _gzSleep(wait);
+                        if (g_weightsLoaded) return true;
+                    }
                 }
-                if (!g_weightsLoaded) throw new Error('weights_not_loaded');
-                if (inlineLoader) inlineLoader.classList.remove('active');
-                if (inputGroup) inputGroup.style.display = 'flex';
-                return true;
-            } catch (e) {
-                console.error(e);
-                // 清除失敗的 promise，下次呼叫時才會重新發出請求，而不是永遠卡在維護頁
-                g_weightsPromise = null;
-                if (g_weightsLoaded) {
-                    if (inlineLoader) inlineLoader.classList.remove('active');
-                    if (inputGroup) inputGroup.style.display = 'flex';
-                    return true;
-                }
-                showMaintenancePage();
-                if (inlineLoader) inlineLoader.classList.remove('active');
-                if (inputGroup) inputGroup.style.display = 'flex';
+                // 全部重試失敗：改用本機舊快取（即使已過期），讓用戶可以先使用
+                if (_gzLoadStaleWeightsCache()) return true;
+                console.error('[weights] all attempts failed', lastErr);
+                _gzShowLoadRetryPrompt();
                 return false;
+            } finally {
+                showLoading(false);
             }
         }
 
@@ -21059,7 +21093,61 @@
             const ov = document.getElementById('analyze-loading-overlay');
             if (ov) ov.style.display = 'none';
         }
-        async function loadWeightsBackground(url) {
+        // 同一時間只會有一個權重請求；重複呼叫時回傳同一個進行中的 promise（避免回傳 undefined 被誤判為載入完成或失敗）
+        let _gzWeightsInflight = null;
+        function loadWeightsBackground(url) {
+            if (_gzWeightsInflight) return _gzWeightsInflight;
+            _gzWeightsInflight = _gzLoadWeightsBackgroundCore(url).finally(() => { _gzWeightsInflight = null; });
+            return _gzWeightsInflight;
+        }
+        // 請求逾時：Apps Script 偶爾會卡住很久，超過時間就中止並交給重試流程
+        const _GZ_WEIGHTS_TIMEOUT_MS = 25000;
+        async function _gzFetchJsonWithTimeout(fullUrl, timeoutMs) {
+            const ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
+            const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+            try {
+                const res = await fetch(fullUrl, ctrl ? { signal: ctrl.signal } : undefined);
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                return await res.json();
+            } catch (e) {
+                if (e && e.name === 'AbortError') throw new Error('timeout');
+                throw e;
+            } finally {
+                if (timer) clearTimeout(timer);
+            }
+        }
+        // 套用權重資料：核心解析失敗才算失敗；其餘附屬步驟（範例隊伍、定位表、表格、角色格）出錯只記錄，不影響主功能
+        function _gzApplyWeightsPayload(json) {
+            g_weightsRawData = json;
+            processWeightsData(json);
+            const safe = (name, fn) => { try { fn(); } catch (e) { console.error('[weights] ' + name + ' failed', e); } };
+            safe('syncExampleTeams', () => syncExampleTeamsFromWeightPayload(json));
+            safe('syncRolePositionTable', () => syncRolePositionTableFromWeightPayload(json));
+            safe('syncGamezhTeams', () => syncGamezhTeamsFromWeightPayload(json));
+            g_weightsLoaded = true;
+        }
+        // 讀取本機舊快取（最長 7 天），在伺服器連不上時先頂著用
+        const _GZ_STALE_CACHE_MAX_MS = 7 * 24 * 3600 * 1000;
+        function _gzLoadStaleWeightsCache() {
+            try {
+                const _c = localStorage.getItem(_WC_KEY);
+                if (!_c) return false;
+                const _p = JSON.parse(_c);
+                if (!_p || !_p.d || _p.d.result !== 'success' || (Date.now() - _p.ts) > _GZ_STALE_CACHE_MAX_MS) return false;
+                _gzApplyWeightsPayload(_p.d);
+                try { if (g_activeZhDbTab === 'weights') renderWeightsTable(); else renderActiveZhDbTab(); } catch (e) { }
+                try { initRoleGrid(); } catch (e) { }
+                if (typeof weightStatus !== 'undefined' && weightStatus) {
+                    weightStatus.innerText = (typeof g_lang !== 'undefined' && g_lang === 'en') ? 'Using cached data (will update automatically)' : '使用本機快取資料（稍後自動更新）';
+                    weightStatus.style.color = 'var(--ok)';
+                }
+                console.warn('[weights] using stale cache from ' + new Date(_p.ts).toLocaleString());
+                // 背景再試一次抓最新資料
+                setTimeout(() => { try { _gzLoadWeightsBackgroundCore(getMainApiUrl()).catch(() => { }); } catch (e) { } }, 30000);
+                return true;
+            } catch (e) { return false; }
+        }
+        async function _gzLoadWeightsBackgroundCore(url) {
             window.__hasHighQualityGuideTeams = false;
             if (_g_fetchingWeights) return;
             _g_fetchingWeights = true;
@@ -21069,13 +21157,7 @@
                 if (_c) {
                     const _p = JSON.parse(_c);
                     if (_p && _p.d && (Date.now() - _p.ts < _WC_TTL)) {
-                        const json = _p.d;
-                        g_weightsRawData = json;
-                        processWeightsData(json);
-                        syncExampleTeamsFromWeightPayload(json);
-                        syncRolePositionTableFromWeightPayload(json);
-                        syncGamezhTeamsFromWeightPayload(json);
-                        g_weightsLoaded = true;
+                        _gzApplyWeightsPayload(_p.d);
                         if (typeof weightStatus !== 'undefined' && weightStatus) {
                             weightStatus.innerText = '系統資料已就緒';
                             weightStatus.style.color = 'var(--ok)';
@@ -21099,39 +21181,39 @@
                 let json;
                 try { const _c = localStorage.getItem(_WC_KEY); if (_c) { const _p = JSON.parse(_c); if (Date.now() - _p.ts < _WC_TTL) { json = _p.d; } } } catch (e) { }
                 if (!json) {
-                    const res = await fetch(buildApiActionUrl(url, 'getWeights'));
-                    json = await res.json();
+                    json = await _gzFetchJsonWithTimeout(buildApiActionUrl(url, 'getWeights'), _GZ_WEIGHTS_TIMEOUT_MS);
                     if (json.result === 'error' && json.error === 'rate_limited') {
-                        showMsg(g_lang === 'en' ? "Too many requests. Please try again later." : "短時間內請求次數過於頻繁，請稍後再試。");
+                        // 不再跳訊息打斷用戶；交給 ensureWeightsLoaded 自動等待後重試
                         throw new Error("rate_limited");
                     }
                     if (json.result === 'success') { try { localStorage.setItem(_WC_KEY, JSON.stringify({ ts: Date.now(), d: json })); } catch (e) { } }
                 }
                 if (json && json.result === 'success') {
-                    g_weightsRawData = json;
-                    processWeightsData(json);
-                    syncExampleTeamsFromWeightPayload(json);
-                    syncRolePositionTableFromWeightPayload(json);
-                    syncGamezhTeamsFromWeightPayload(json);
-                    if (g_activeZhDbTab === 'weights') {
-                        renderWeightsTable();
-                    } else {
-                        renderActiveZhDbTab();
-                    }
-                    g_weightsLoaded = true;
+                    _gzApplyWeightsPayload(json);
+                    try {
+                        if (g_activeZhDbTab === 'weights') {
+                            renderWeightsTable();
+                        } else {
+                            renderActiveZhDbTab();
+                        }
+                    } catch (e) { console.error('[weights] render table failed', e); }
                     weightStatus.innerText = '系統資料已就緒';
                     weightStatus.style.color = 'var(--ok)';
                     _hideAnalyzeOverlay();
-                    initRoleGrid();
-                    if (typeof grad_renderQuickStartBanner === 'function') grad_renderQuickStartBanner();
+                    try { initRoleGrid(); } catch (e) { console.error('[weights] initRoleGrid failed', e); }
+                    try { if (typeof grad_renderQuickStartBanner === 'function') grad_renderQuickStartBanner(); } catch (e) { }
                 } else {
                     throw new Error(json.message || 'Failed');
                 }
             } catch (e) {
                 console.error(e);
-                weightStatus.innerText = '資料載入失敗';
-                weightStatus.style.color = 'var(--error)';
+                // 已經有資料（例如剛用快取載入）就不要把狀態改成失敗
+                if (!g_weightsLoaded) {
+                    weightStatus.innerText = (typeof g_lang !== 'undefined' && g_lang === 'en') ? 'Connecting to server…' : '正在連線伺服器…';
+                    weightStatus.style.color = 'var(--accent, #e5c07b)';
+                }
                 _hideAnalyzeOverlay();
+                if (g_weightsLoaded) return; // 有資料可用，不算失敗
                 throw e; // Propagate for ensureWeightsLoaded
             } finally {
                 _g_fetchingWeights = false;
