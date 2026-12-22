@@ -23,7 +23,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/flow-nav.css?v=20261117h">
+<link rel="stylesheet" href="assets/hud3d/hud3d.css?v=21">
 <link rel="alternate" hreflang="zh-Hant" href="https://992851qaz-bot.github.io/-/exe.html?lang=zh">
 <link rel="alternate" hreflang="en" href="https://992851qaz-bot.github.io/-/exe.html?lang=en">
 <script src="assets/i18n.js?v=20261123a"></script>
@@ -34,7 +34,7 @@
   "name": "GameZH 聲骸評分 HUD",
   "applicationCategory": "GameApplication",
   "operatingSystem": "Windows, macOS",
-  "softwareVersion": "4.0.19",
+  "softwareVersion": "4.1.5",
   "inLanguage": "zh-Hant-TW",
   "description": "鳴潮（Wuthering Waves）PC 聲骸評分懸浮工具：點一下聲骸即顯示評分、止損建議與開滿落點。",
   "downloadUrl": "https://apps.microsoft.com/detail/9N19LCKX2NSW",
@@ -42,766 +42,94 @@
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "TWD" }
 }
 </script>
-<style>
-:root {
-  --bg: #0b0e17;
-  --bg-2: #10152a;
-  --panel: #131a2e;
-  --line: rgba(232, 214, 170, .16);
-  --line-2: rgba(232, 214, 170, .32);
-  --gold: #e3cd9a;
-  --gold-2: #c9ad6f;
-  --text: #f1eee6;
-  --muted: #a3a6b6;
-  --dim: #6f7386;
-  --cyan: #5cc8ff;
-  --mark: #ffd23f;
-  --green: #3fd28c;
-  --red: #ff6b6b;
-  --serif: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
-  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
-  --gutter: max(20px, env(safe-area-inset-left));
-  --gutter-r: max(20px, env(safe-area-inset-right));
-}
-* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 72px; }
-body {
-  background: var(--bg);
-  color: var(--text);
-  font: 16px/1.7 var(--sans);
-  overflow-x: hidden;
-}
-img { display: block; max-width: 100%; height: auto; }
-a { color: inherit; text-decoration: none; }
-.wrap { max-width: 1180px; margin: 0 auto; padding: 0 var(--gutter-r) 0 var(--gutter); }
-
-/* ---------- header ---------- */
-.hd {
-  position: sticky; top: 0; z-index: 50;
-  background: rgba(11, 14, 23, .86);
-  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-  border-bottom: 1px solid var(--line);
-  padding-top: env(safe-area-inset-top);
-}
-.hd .wrap { display: flex; align-items: center; gap: 24px; height: 64px; }
-.logo { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.logo img { width: 34px; height: 34px; border-radius: 9px; }
-.logo b { display: block; font-size: 15px; letter-spacing: .14em; }
-.logo small { display: block; font-size: 10.5px; letter-spacing: .18em; color: var(--gold-2); line-height: 1.2; }
-.nav { display: flex; gap: 26px; margin-left: auto; font-size: 14px; color: var(--muted); }
-.nav a:hover { color: var(--text); }
-.btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  min-height: 44px; padding: 0 20px; border: 1px solid var(--line-2);
-  font: 600 15px/1 var(--sans); color: var(--text); background: transparent; cursor: pointer;
-  transition: background .2s, color .2s, border-color .2s;
-}
-.btn:hover { border-color: var(--gold); }
-.btn.gold {
-  background: var(--gold); border-color: var(--gold); color: #1a1508;
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
-}
-.btn.gold:hover { background: #f1dfb2; }
-.btn svg { width: 17px; height: 17px; flex: none; }
-.btn[hidden] { display: none; }
-.dl-btn { min-height: 54px; padding: 8px 22px; line-height: 1.25; text-align: left; }
-.dl-btn svg { width: 20px; height: 20px; }
-.dl-txt b { display: block; font-size: 16px; }
-.dl-txt small { display: block; font-size: 11.5px; font-weight: 500; opacity: .72; word-break: break-all; }
-.hd .btn { min-height: 38px; padding: 0 16px; font-size: 14px; margin-left: 0; }
-@media (max-width: 860px) { .nav { display: none; } .hd .btn { margin-left: auto; } }
-
-/* ---------- shared ---------- */
-.eyebrow {
-  display: flex; align-items: center; gap: 12px;
-  font-size: 12px; letter-spacing: .22em; color: var(--gold-2); text-transform: uppercase;
-}
-.eyebrow::before { content: ""; width: 32px; height: 1px; background: var(--gold-2); }
-h1, h2, h3.serif { font-family: var(--serif); font-weight: 900; letter-spacing: .02em; }
-.lead { color: var(--muted); font-size: 17px; max-width: 34em; }
-.hl { color: var(--mark); font-weight: 700; }
-.sec { padding: 96px 0; border-top: 1px solid var(--line); position: relative; }
-.sec-head { display: grid; gap: 14px; margin-bottom: 44px; max-width: 760px; }
-.sec-head .num { font: 600 13px/1 var(--sans); letter-spacing: .2em; color: var(--dim); }
-.sec-head h2 { font-size: clamp(28px, 4.6vw, 46px); line-height: 1.25; }
-.sec-head p { color: var(--muted); font-size: 16.5px; }
-.shot {
-  position: relative; border: 1px solid var(--line-2); background: #06080f; cursor: zoom-in;
-  box-shadow: 0 30px 80px rgba(0, 0, 0, .55);
-}
-.shot::after { /* corner ticks */
-  content: ""; position: absolute; inset: -6px; pointer-events: none;
-  background:
-    linear-gradient(var(--gold), var(--gold)) left top / 14px 1px no-repeat,
-    linear-gradient(var(--gold), var(--gold)) left top / 1px 14px no-repeat,
-    linear-gradient(var(--gold), var(--gold)) right bottom / 14px 1px no-repeat,
-    linear-gradient(var(--gold), var(--gold)) right bottom / 1px 14px no-repeat;
-}
-.cap { margin-top: 12px; font-size: 13px; color: var(--dim); }
-.zoom-hint { display: none; }
-@media (hover: none) { .zoom-hint { display: inline; } }
-
-/* ---------- hero ---------- */
-.hero { position: relative; padding: 72px 0 88px; overflow: hidden; }
-.hero::before {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background:
-    radial-gradient(60% 70% at 85% 30%, rgba(92, 200, 255, .13), transparent 70%),
-    radial-gradient(50% 60% at 10% 90%, rgba(227, 205, 154, .08), transparent 70%);
-}
-.hero .wrap { position: relative; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 56px; align-items: center; }
-.hero h1 { font-size: clamp(32px, 4.2vw, 54px); line-height: 1.2; margin: 22px 0 20px; }
-.hero h1 span { display: block; color: var(--gold); }
-.hero .lead { margin-bottom: 30px; }
-.cta { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; }
-.cta .link { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 15px; min-height: 44px; }
-.cta .link:hover { color: var(--text); }
-.meta { display: flex; flex-wrap: wrap; gap: 6px 0; margin-top: 26px; font-size: 13px; color: var(--muted); }
-.meta span + span::before { content: ""; display: inline-block; width: 1px; height: 11px; background: var(--line-2); margin: 0 14px; vertical-align: -1px; }
-.hero-visual { position: relative; padding-bottom: 60px; }
-.hero-visual .panel {
-  position: absolute; right: -18px; bottom: 0; width: 44%;
-  border: 1px solid var(--mark); box-shadow: 0 24px 60px rgba(0, 0, 0, .7); background: #0d111b; cursor: zoom-in;
-}
-.hero-visual .tag {
-  position: absolute; left: 0; bottom: 18px; font-size: 13px; color: var(--muted);
-  display: flex; align-items: center; gap: 8px;
-}
-.hero-visual .tag::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px var(--green); flex: none; }
-.phone-note {
-  display: none; margin-top: 22px; padding: 14px 16px; gap: 10px;
-  border: 1px solid rgba(255, 210, 63, .35); background: rgba(255, 210, 63, .07); color: #f6e3a6; font-size: 14.5px; line-height: 1.6;
-}
-.phone-note b { color: #fff; }
-.phone-note u { text-underline-offset: 3px; }
-@media (hover: none) and (pointer: coarse), (max-width: 760px) { .phone-note { display: flex; } }
-
-/* ---------- stats ---------- */
-.stats { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.stats div { padding: 26px 20px; border-left: 1px solid var(--line); }
-.stats div:first-child { border-left: 0; }
-.stats b { display: block; font: 900 clamp(26px, 3.6vw, 38px)/1.1 var(--serif); color: var(--gold); }
-.stats span { font-size: 13.5px; color: var(--muted); }
-
-/* ---------- split rows ---------- */
-.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: center; }
-.split.rev > :first-child { order: 2; }
-.points { list-style: none; display: grid; gap: 22px; counter-reset: p; }
-.points li { display: grid; grid-template-columns: 36px 1fr; gap: 14px; counter-increment: p; }
-.points li::before {
-  content: counter(p); width: 32px; height: 32px; border-radius: 50%;
-  display: grid; place-items: center; background: var(--mark); color: #111; font-weight: 800; font-size: 15px;
-}
-.points b { display: block; font-size: 17.5px; margin-bottom: 2px; }
-.points span { color: var(--muted); font-size: 15px; }
-.tiers { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 30px; }
-.tiers div { border: 1px solid var(--line); padding: 10px 6px; text-align: center; background: var(--bg-2); }
-.tiers b { display: block; font: 900 20px/1.2 var(--serif); }
-.tiers small { display: block; font-size: 12px; color: var(--muted); line-height: 1.45; }
-.t-sss b { color: #ffd23f; } .t-s b { color: #c08bff; } .t-a b { color: var(--cyan); } .t-b b { color: var(--green); } .t-c b { color: var(--dim); }
-
-.cases { margin-top: 56px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
-.case { margin: 0; }
-.case .shot { box-shadow: 0 18px 40px rgba(0, 0, 0, .45); }
-.case figcaption { margin-top: 14px; }
-.case figcaption b { display: block; font-size: 17px; }
-.case figcaption span { font-size: 14.5px; }
-.c-go { color: var(--green); } .c-mid { color: #ffb84d; } .c-stop { color: var(--red); }
-
-/* ---------- feature grid ---------- */
-.feat { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
-.card { border: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; }
-.card .shot { border: 0; border-bottom: 1px solid var(--line); box-shadow: none; }
-.card .shot::after { display: none; }
-.card .body { padding: 20px 22px 24px; }
-.card h3 { font-size: 19px; margin-bottom: 6px; display: flex; gap: 10px; align-items: baseline; }
-.card h3 i { font-style: normal; font: 600 12px/1 var(--sans); letter-spacing: .12em; color: var(--gold-2); }
-.card p { color: var(--muted); font-size: 15px; }
-.card.wide { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
-.card.wide .shot { border-bottom: 0; border-right: 1px solid var(--line); }
-.card.wide .body { align-self: center; padding: 28px; }
-.tips { list-style: none; display: grid; gap: 14px; }
-.tips b { display: block; color: var(--cyan); font-size: 15.5px; }
-.tips span { color: var(--muted); font-size: 14.5px; }
-
-/* ---------- steps ---------- */
-.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border: 1px solid var(--line); }
-.step { padding: 28px 26px; border-left: 1px solid var(--line); position: relative; }
-.step:first-child { border-left: 0; }
-.step .n { font: 900 40px/1 var(--serif); color: var(--gold); opacity: .9; }
-.step b { display: block; font-size: 18px; margin: 14px 0 6px; }
-.step p { color: var(--muted); font-size: 15px; }
-.step code { font-family: inherit; color: var(--mark); background: rgba(255, 210, 63, .1); padding: 1px 6px; }
-.step a { color: var(--cyan); text-decoration: underline; text-underline-offset: 3px; }
-.note-line { margin-top: 18px; color: var(--muted); font-size: 14.5px; }
-
-/* ---------- safety ---------- */
-.safe { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; }
-.safe div { border-top: 1px solid var(--line-2); padding-top: 18px; }
-.safe b { display: block; font-size: 17px; margin-bottom: 4px; }
-.safe span { color: var(--muted); font-size: 14.5px; }
-
-/* ---------- dev note ---------- */
-.quote { max-width: 820px; }
-.quote blockquote { font: 600 clamp(20px, 2.8vw, 28px)/1.6 var(--serif); color: var(--text); }
-.quote blockquote::before { content: "“"; display: block; font-size: 64px; line-height: .6; color: var(--gold); margin-bottom: 18px; }
-.quote p { margin-top: 20px; color: var(--muted); font-size: 15.5px; }
-.quote a { color: var(--cyan); text-decoration: underline; text-underline-offset: 3px; }
-
-/* ---------- final cta ---------- */
-.final { text-align: center; }
-.final h2 { font-size: clamp(30px, 5vw, 52px); line-height: 1.25; margin: 18px 0 14px; }
-.final .lead { margin: 0 auto 30px; }
-.final .cta { justify-content: center; }
-.final .eyebrow { justify-content: center; }
-.final .eyebrow::after { content: ""; width: 32px; height: 1px; background: var(--gold-2); }
-
-footer { border-top: 1px solid var(--line); padding: 32px 0 calc(32px + env(safe-area-inset-bottom)); color: var(--dim); font-size: 13px; }
-footer .wrap { display: grid; gap: 10px; }
-footer a { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
-
-/* ---------- lightbox ---------- */
-.lb { position: fixed; inset: 0; z-index: 100; background: rgba(4, 6, 12, .94); display: none; overflow: auto; padding: calc(56px + env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom)); }
-.lb.open { display: block; }
-.lb img { margin: 0 auto; max-width: min(100%, 1600px); }
-.lb button { position: fixed; top: calc(10px + env(safe-area-inset-top)); right: 12px; width: 44px; height: 44px; border: 1px solid var(--line-2); background: var(--bg); color: var(--text); font-size: 20px; cursor: pointer; }
-body.lock { overflow: hidden; }
-
-/* ---------- gold waves ---------- */
-.gz-waves { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none;
-  -webkit-mask-image: radial-gradient(ellipse 55% 42% at 50% 46%, rgba(0,0,0,.35), #000 80%);
-          mask-image: radial-gradient(ellipse 55% 42% at 50% 46%, rgba(0,0,0,.35), #000 80%); }
-main, footer { position: relative; z-index: 1; }
-.card, .steps, .tiers div { background-color: rgba(19, 26, 46, .88); }
-
-/* ---------- guide ---------- */
-.guide { list-style: none; counter-reset: g; display: grid; gap: 18px; }
-.guide > li { counter-increment: g; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 26px 26px 26px 88px; position: relative; border: 1px solid var(--line); background: rgba(19, 26, 46, .88); }
-.guide > li:has(.g-img) { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: center; }
-.guide > li::before { content: counter(g, decimal-leading-zero); position: absolute; left: 26px; top: 22px; font: 900 34px/1 var(--serif); color: var(--gold); }
-.g-txt b { display: block; font-size: 19px; margin-bottom: 6px; }
-.g-txt p { color: var(--muted); font-size: 15.5px; }
-.g-txt p + p { margin-top: 8px; }
-.g-txt a { color: var(--cyan); text-decoration: underline; text-underline-offset: 3px; }
-.g-txt code { font-family: inherit; color: var(--mark); background: rgba(255, 210, 63, .1); padding: 1px 6px; }
-.g-tip { padding: 8px 12px; border-left: 2px solid var(--gold-2); background: rgba(227, 205, 154, .06); font-size: 14px !important; }
-.g-list { list-style: none; margin-top: 8px; display: grid; gap: 6px; color: var(--muted); font-size: 15px; }
-.g-list b { display: inline; font-size: inherit; color: var(--text); margin: 0; }
-.g-img { box-shadow: none; }
-.g-img img { width: 100%; max-height: 360px; object-fit: contain; background: #06080f; }
-
-/* ---------- faq ---------- */
-.faq { border-top: 1px solid var(--line); }
-.faq details { border-bottom: 1px solid var(--line); }
-.faq summary { list-style: none; cursor: pointer; padding: 20px 44px 20px 0; position: relative; font-size: 17px; font-weight: 600; }
-.faq summary::-webkit-details-marker { display: none; }
-.faq summary::after { content: "+"; position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 24px; font-weight: 300; color: var(--gold); transition: transform .2s; }
-.faq details[open] summary::after { transform: translateY(-50%) rotate(45deg); }
-.faq summary:hover { color: var(--gold); }
-.faq summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-.faq details p { padding: 0 0 22px; color: var(--muted); font-size: 15.5px; max-width: 60em; }
-.faq a { color: var(--cyan); text-decoration: underline; text-underline-offset: 3px; }
-
-/* ---------- rules ---------- */
-.rules { margin-top: 36px; padding: 26px 28px; border: 1px solid var(--line-2); background: linear-gradient(120deg, rgba(63, 210, 140, .07), transparent 60%), rgba(19, 26, 46, .88); }
-.rules h3 { font: 900 22px/1.4 var(--serif); margin-bottom: 10px; }
-.rules p { color: var(--muted); font-size: 15.5px; }
-.rules p + p { margin-top: 10px; }
-.rules .fine { font-size: 13.5px; color: var(--dim); }
-
-@media (max-width: 760px) {
-  .guide > li, .guide > li:has(.g-img) { grid-template-columns: minmax(0, 1fr); padding: 64px 18px 20px; }
-  .guide > li::before { left: 18px; top: 18px; font-size: 30px; }
-  .faq summary { font-size: 16px; padding: 18px 40px 18px 0; }
-  .rules { padding: 22px 18px; }
-}
-
-/* ---------- video ---------- */
-.video-sec { padding-top: 72px; }
-.yt { position: relative; aspect-ratio: 16 / 9; background: #06080f center / cover no-repeat; border: 1px solid var(--line-2); box-shadow: 0 30px 80px rgba(0, 0, 0, .55); overflow: hidden; cursor: pointer; }
-.yt iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-.yt-play { position: absolute; inset: 0; display: grid; place-items: center; width: 100%; border: 0; background: linear-gradient(180deg, rgba(0,0,0,.05), rgba(0,0,0,.45)); cursor: pointer; color: #1a1508; }
-.yt-play span { width: 84px; height: 84px; border-radius: 50%; background: var(--gold); display: grid; place-items: center; box-shadow: 0 0 0 10px rgba(227, 205, 154, .18), 0 18px 40px rgba(0,0,0,.6); transition: transform .2s; }
-.yt-play svg { width: 34px; height: 34px; margin-left: 5px; }
-.yt:hover .yt-play span { transform: scale(1.08); }
-.yt-play:focus-visible span { outline: 2px solid #fff; outline-offset: 4px; }
-.yt-label { position: absolute; left: 16px; bottom: 14px; font-size: 13.5px; color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.8); pointer-events: none; }
-@media (max-width: 640px) { .yt-play span { width: 64px; height: 64px; } .yt-play svg { width: 26px; height: 26px; } }
-
-/* ---------- responsive ---------- */
-@media (max-width: 980px) {
-  .hero .wrap, .split { grid-template-columns: minmax(0, 1fr); gap: 40px; }
-  .split.rev > :first-child { order: 0; }
-  .feat { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .card.wide { grid-template-columns: minmax(0, 1fr); }
-  .card.wide .shot { border-right: 0; border-bottom: 1px solid var(--line); }
-  .safe { grid-template-columns: repeat(2, 1fr); }
-}
-@media (max-width: 640px) {
-  .br-d { display: none; }
-  body { font-size: 15.5px; }
-  .hero { padding: 40px 0 56px; }
-  .hero h1 { margin: 16px 0 14px; }
-  .lead { font-size: 16px; }
-  .cta .btn { width: 100%; min-height: 52px; font-size: 16px; }
-  .cta .link { width: 100%; justify-content: center; }
-  .hero-visual { padding-bottom: 76px; }
-  .hero-visual .panel { right: -6px; width: 52%; }
-  .hero-visual .tag { bottom: 6px; font-size: 12px; max-width: 46%; line-height: 1.4; }
-  .stats { grid-template-columns: repeat(2, 1fr); }
-  .stats div:nth-child(3) { border-left: 0; }
-  .stats div:nth-child(n+3) { border-top: 1px solid var(--line); }
-  .stats div { padding: 18px 16px; }
-  .sec { padding: 64px 0; }
-  .sec-head { margin-bottom: 30px; }
-  .tiers { gap: 4px; }
-  .tiers b { font-size: 17px; }
-  .tiers small { font-size: 11px; }
-  .cases { grid-template-columns: minmax(0, 1fr); gap: 26px; margin-top: 40px; }
-  .feat { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .steps { grid-template-columns: minmax(0, 1fr); }
-  .step { border-left: 0; border-top: 1px solid var(--line); padding: 22px 20px; }
-  .step:first-child { border-top: 0; }
-  .safe { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-}
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
-</style>
 </head>
 <body>
-<canvas class="gz-waves" aria-hidden="true"></canvas>
-<nav data-en-aria-label="Page sections" class="flow-nav" aria-label="頁面導覽">
-    <a href="#intro"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3M15 12h.01M18 13h.01"/></svg><span data-en="Intro" class="fn-label">簡介</span></a>
-    <a href="#score"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg><span data-en="Features" class="fn-label">功能</span></a>
-    <a href="#guide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4z"/><path d="M20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z"/></svg><span data-en="Guide" class="fn-label">教學</span></a>
-    <a href="#faq"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17h.01"/></svg><span data-en="FAQ" class="fn-label">問答</span></a>
-    <a href="#download"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><span data-en="Get it" class="fn-label">下載</span></a>
-  </nav>
-
-<header class="hd">
-  <div class="wrap">
-    <a data-en-aria-label="Back to the GAMEZH Wuthering Waves toolbox home" class="logo" href="./" aria-label="回到 GAMEZH 鳴潮工具箱首頁">
-      <img src="icons/logo.png" alt="" width="34" height="34">
-      <span><b>GAMEZH</b><small data-en="Echo Score HUD">聲骸評分 HUD</small></span>
-    </a>
-    <nav data-en-aria-label="Page sections" class="nav" aria-label="頁面導覽">
-      <a data-en="Video" href="#video">影片</a>
-      <a data-en="Scoring" href="#score">評分</a>
-      <a data-en="Max-level forecast" href="#forecast">開滿落點</a>
-      <a data-en="Features" href="#features">功能</a>
-      <a data-en="Guide" href="#guide">使用教學</a>
-      <a data-en="FAQ" href="#faq">常見問題</a>
-      <a data-en="Safety" href="#safe">安全性</a>
-    </nav>
-    <a class="btn gold" data-dl href="https://github.com/992851qaz-bot/-/releases/latest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><span data-only="zh">立即下載</span><span data-only="en" data-cheer-label data-cheer-short>Cheer</span></a>
-    <button type="button" class="lang-toggle" data-lang-toggle>EN</button>
-  </div>
-</header>
-
+<canvas id="sky" aria-hidden="true"></canvas>
+<header class="hd"><a class="logo" href="./" aria-label="回到 GAMEZH 鳴潮工具箱首頁"><img src="icons/logo.png" alt=""><span>GameZH<i> HUD</i></span></a>
+<nav aria-label="頁面導覽"><a href="#all" data-en="All features">功能總覽</a><a href="#guide" data-en="Install">安裝</a><a href="#faq" data-en="FAQ">常見問題</a></nav>
+<a class="btn gold" data-dl href="https://github.com/992851qaz-bot/-/releases/latest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><span data-only="zh">立即下載</span><span data-only="en" data-cheer-label data-cheer-short>Cheer</span></a><button class="lang-toggle" type="button" data-lang-toggle></button></header>
+<div class="dots" role="navigation" aria-label="場景"></div><div class="hint" data-en="Scroll to fly in">往下滑，飛進去</div>
 <main>
-  <!-- HERO -->
-  <section class="hero" id="intro">
-    <div class="wrap">
-      <div>
-        <div data-en="Wuthering Waves PC Echo scoring overlay · English version coming soon" class="eyebrow">鳴潮 PC 聲骸評分懸浮工具 · <span data-latest-ver>v4.0.19</span></div>
-        <h1 data-en="Keep leveling that Echo?&lt;span&gt;One click tells you.&lt;/span&gt;">聲骸該不該<br class="br-d">繼續開？<span>點一下就有答案。</span></h1>
-        <p data-en="No more Alt + Tab to a calculator while farming Echoes. Keep the game open, click an Echo, and its &lt;span class=&#x27;hl&#x27;&gt;score, a stop-or-continue tip and where it lands when maxed&lt;/span&gt; float right beside the game." class="lead">刷聲骸不用再 Alt + Tab 切視窗算分數。開著遊戲點一下聲骸，<span class="hl">評分、止損建議、開滿會落在哪</span>，直接浮在畫面旁邊。</p>
-        <div class="cta">
-          <a class="btn gold dl-btn" data-dl data-tool="hud" href="https://github.com/992851qaz-bot/-/releases/latest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><span class="dl-txt"><b data-only="zh">立即下載</b><b data-only="en" data-cheer-label>Cheer for English</b><small data-only="zh"><span data-dl-name>GameZH HUD 安裝檔</span> · <span data-dl-size>Windows</span></small><small data-only="en">English version in development</small></span></a>
-          <a class="btn" data-only="zh" href="https://apps.microsoft.com/detail/9N19LCKX2NSW" target="_blank" rel="noopener">
+<div id="fly"><div id="stage">
+<div id="mood" aria-hidden="true"></div>
+<section class="sc " data-id="intro" data-name="開場" data-name-en="Intro" data-len="0.35">
+<div class="cap"><h1 data-en="Keep leveling that Echo?&lt;br&gt;&lt;em&gt;One click tells you.&lt;/em&gt;">聲骸該不該<br>繼續開？<br><em>點一下就有答案。</em></h1><p data-en="Scores appear right beside your Echo in game. Scroll to try every feature.">開著鳴潮，分數就長在聲骸旁邊。<br>往下滑，每個功能都能玩。</p><div class="row"><a class="btn gold dl-btn" data-dl data-tool="hud" href="https://github.com/992851qaz-bot/-/releases/latest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><span class="dl-txt"><b data-only="zh">立即下載</b><b data-only="en" data-cheer-label>Cheer for English</b><small data-only="zh"><span data-dl-name>GameZH HUD 安裝檔</span> · <span data-dl-size>Windows</span></small><small data-only="en">English version in development</small></span></a><a class="btn" data-only="zh" href="https://apps.microsoft.com/detail/9N19LCKX2NSW" target="_blank" rel="noopener">
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3h8.5v8.5H3zM12.5 3H21v8.5h-8.5zM3 12.5h8.5V21H3zM12.5 12.5H21V21h-8.5z"/></svg>
             Microsoft Store
-          </a>
-          <a data-en="▶ Watch the demo →" class="link" href="#video">▶ 先看影片演示 →</a>
-        </div>
-        <div data-en="&lt;span&gt;Free&lt;/span&gt;&lt;span&gt;Fan-made&lt;/span&gt;&lt;span&gt;Windows / Mac&lt;/span&gt;&lt;span&gt;Never touches game files&lt;/span&gt;" class="meta"><span>免費</span><span>玩家自製</span><span>Windows / Mac</span><span>不改遊戲檔案</span></div>
-        <a class="phone-note" href="20260828.html">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" style="flex:none;margin-top:2px"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>
-          <span data-en="&lt;b&gt;On your phone?&lt;/b&gt; This is a PC tool, so bookmark it for later. Want a score right now? Try the &lt;u&gt;web Echo Analyzer&lt;/u&gt; (Chinese UI) with a screenshot →"><b>用手機在看？</b>這是電腦用的工具，手機先收藏起來，回電腦再下載。想現在就評分，可以用<u>網頁版聲骸分析儀</u>上傳截圖 →</span>
-        </a>
-      </div>
-      <div class="hero-visual">
-        <figure class="shot" data-full="img/hud-overview.webp">
-          <img data-en-alt="Wuthering Waves inventory with the GameZH HUD floating beside the Echo list" width="1124" height="635" src="img/hud-ingame.webp" alt="鳴潮背包畫面，GameZH HUD 懸浮在聲骸列表旁邊" fetchpriority="high">
-        </figure>
-        <img data-en-alt="HUD close-up: Echo scored 96.2 (S), with each sub-stat score and a verdict" width="586" height="710" class="panel" src="img/hud-panel.webp" alt="HUD 放大：聲骸 96.2 分 S，各副詞條分數與畢業建議" data-full="img/hud-panel.webp">
-        <div data-en="Real in-game screen, HUD floating beside it" class="tag">實際遊戲畫面，HUD 就浮在旁邊</div>
-      </div>
-    </div>
-  </section>
-
-  <div class="wrap">
-    <div class="stats">
-      <div data-en="&lt;b&gt;70K&lt;/b&gt;&lt;span&gt;Echo records published&lt;/span&gt;"><b>7 萬筆</b><span>聲骸數據公開</span></div>
-      <div data-en="&lt;b&gt;1 year&lt;/b&gt;&lt;span&gt;of steady updates&lt;/span&gt;"><b>1 年</b><span>持續開發改版</span></div>
-      <div data-en="&lt;b&gt;14&lt;/b&gt;&lt;span&gt;one-click share card styles&lt;/span&gt;"><b>14 款</b><span>分享圖一鍵匯出</span></div>
-      <div data-en="&lt;b&gt;0&lt;/b&gt;&lt;span&gt;game files modified&lt;/span&gt;"><b>0</b><span>修改遊戲檔案</span></div>
-    </div>
-  </div>
-
-  <!-- VIDEO -->
-  <section class="sec video-sec" id="video">
-    <div class="wrap">
-      <div class="sec-head">
-        <span data-en="Video" class="num">影片介紹</span>
-        <h2 data-en="See it in action first">先看影片，<br>實際用起來長這樣</h2>
-        <p data-en="Clicking an Echo, reading the score, the max-level forecast: the real thing, start to finish. (Video in Chinese.)">從點聲骸、看分數到開滿落點圖，實機操作一次看完。</p>
-      </div>
-      <div class="yt" data-yt="FVb-5iigbaM" style="background-image:url(https://i.ytimg.com/vi/FVb-5iigbaM/maxresdefault.jpg), url(https://i.ytimg.com/vi/FVb-5iigbaM/hqdefault.jpg)">
-        <button data-en-aria-label="Play the GameZH Echo Score HUD video" type="button" class="yt-play" aria-label="播放 GameZH 聲骸評分 HUD 介紹影片"><span><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4l15 8-15 8z"/></svg></span></button>
-        <span data-en="▶ GameZH Echo Score HUD live demo" class="yt-label">▶ GameZH 聲骸評分 HUD 實機演示</span>
-      </div>
-      <p class="cap"><span data-en="Video won't play?">影片無法播放？</span><a data-en="Watch on YouTube →" href="https://www.youtube.com/watch?v=FVb-5iigbaM" target="_blank" rel="noopener" style="color:var(--cyan);text-decoration:underline;text-underline-offset:3px">到 YouTube 觀看 →</a></p>
-    </div>
-  </section>
-
-  <!-- 01 SCORE -->
-  <section class="sec" id="score">
-    <div class="wrap split">
-      <div>
-        <div class="sec-head">
-          <span data-en="01 / Instant score" class="num">01 / 即時評分</span>
-          <h2 data-en="Click an Echo,&lt;br&gt;know if it&#x27;s worth it">點一隻聲骸，<br>馬上知道值不值得</h2>
-          <p data-en="Works before it&#x27;s maxed, too. The HUD lays out the current score, what&#x27;s still on the table and what&#x27;s already lost.">還沒開滿也能看。HUD 會把現在的分數、還能拿多少、已經虧掉多少，一次攤開給你。</p>
-        </div>
-        <ul class="points">
-          <li data-en="&lt;div&gt;&lt;b&gt;Expected score&lt;/b&gt;&lt;span&gt;Not maxed yet? You see the expected score at max level.&lt;/span&gt;&lt;/div&gt;"><div><b>期望評分</b><span>沒開滿時，直接顯示開滿後的期望分數。</span></div></li>
-          <li data-en="&lt;div&gt;&lt;b&gt;Earned / Still possible / Lost&lt;/b&gt;&lt;span&gt;Points you have, the most you can still gain, and what&#x27;s gone for good.&lt;/span&gt;&lt;/div&gt;"><div><b>已得／還可得／已損失</b><span>現在幾分、最多還能拿幾分、已經拿不回來幾分。</span></div></li>
-          <li data-en="&lt;div&gt;&lt;b&gt;Every sub-stat&lt;/b&gt;&lt;span&gt;Roll tier and points contributed, at a glance.&lt;/span&gt;&lt;/div&gt;"><div><b>每條副詞條</b><span>檔位高低、貢獻幾分，一眼看完。</span></div></li>
-          <li data-en="&lt;div&gt;&lt;b&gt;Stop-or-continue tip&lt;/b&gt;&lt;span&gt;Tells you straight up: keep leveling, or cut your losses and farm a new one.&lt;/span&gt;&lt;/div&gt;"><div><b>止損建議</b><span>直接告訴你要繼續開，還是該停手換胚。</span></div></li>
-        </ul>
-        <div data-en-aria-label="Grade thresholds" class="tiers" aria-label="評級標準">
-          <div class="t-sss"><b>SSS</b><small data-en="106.3+&lt;br&gt;Perfect">106.3↑<br>完美畢業</small></div>
-          <div class="t-s"><b>S</b><small data-en="87.5+&lt;br&gt;Endgame">87.5↑<br>大畢業</small></div>
-          <div class="t-a"><b>A</b><small data-en="68.8+&lt;br&gt;Good">68.8↑<br>小畢業</small></div>
-          <div class="t-b"><b>B</b><small data-en="50+&lt;br&gt;Interim">50↑<br>過渡</small></div>
-          <div class="t-c"><b>C</b><small data-en="Under 50&lt;br&gt;Replace">50↓<br>換胚</small></div>
-        </div>
-      </div>
-      <div>
-        <figure class="shot" data-full="img/hud-score.webp">
-          <img data-en-alt="HUD score view: expected 67.6 (B), with earned, possible, lost and a stop tip" width="509" height="698" src="img/hud-score.webp" alt="HUD 評分畫面：期望 67.6 分 B，已得、還可得、已損失與止損建議" loading="lazy">
-        </figure>
-        <p data-en="▲ Sample Echo at +15: expected 67.6, verdict is stop here&lt;span class=&#x27;zoom-hint&#x27;&gt; (tap to zoom)&lt;/span&gt;" class="cap">▲ 開到 +15 的示範聲骸：期望 67.6，建議不要繼續<span class="zoom-hint">（點圖放大）</span></p>
-      </div>
-    </div>
-  </section>
-
-  <!-- 02 FORECAST -->
-  <section class="sec" id="forecast">
-    <div class="wrap">
-      <div class="split rev">
-        <div>
-          <div class="sec-head">
-            <span data-en="02 / Max-level forecast" class="num">02 / 開滿落點圖</span>
-            <h2 data-en="See where it lands&lt;br&gt;before you max it">還沒開滿，<br>就看得到它開滿會落在哪</h2>
-            <p data-en="GameZH&#x27;s max-level forecast: every remaining slot is computed from the official published odds, so one chart tells you whether this Echo is worth leveling.">GameZH 首創的開滿落點圖：每一孔都照官方公開機率計算，一張圖看出這顆胚子值不值得開。</p>
-          </div>
-          <ul class="points">
-            <li data-en="&lt;div&gt;&lt;b&gt;Verdict first&lt;/b&gt;&lt;span&gt;Keep going, your call, or replace it, with the expected grade and odds at max.&lt;/span&gt;&lt;/div&gt;"><div><b>結論先講</b><span>繼續開、可開可不開、換胚，附開滿後的等級與機率。</span></div></li>
-            <li data-en="&lt;div&gt;&lt;b&gt;Score distribution&lt;/b&gt;&lt;span&gt;Solid line: this Echo at max. Dashed line: a random fresh Echo.&lt;/span&gt;&lt;/div&gt;"><div><b>分數分布</b><span>實線是這顆開滿的分數分布，虛線是隨便開一顆新胚子。</span></div></li>
-            <li data-en="&lt;div&gt;&lt;b&gt;Odds per grade&lt;/b&gt;&lt;span&gt;Wider band, likelier outcome. See how hard an S really is.&lt;/span&gt;&lt;/div&gt;"><div><b>各等級機率</b><span>色塊越寬越可能，一眼看出拚 S 有多難。</span></div></li>
-          </ul>
-        </div>
-        <div>
-          <figure class="shot" data-full="img/hud-forecast-full.webp">
-            <img data-en-alt="Forecast chart: keep going, 77.9% chance of A, expected 79.7 at max" width="973" height="682" src="img/hud-forecast.webp" alt="開滿落點圖：繼續開，達到 A 77.9%，開滿期望 79.7" loading="lazy">
-          </figure>
-          <p data-en="▲ Now 69.7, expected 79.7 at max, 77.9% chance to reach A" class="cap">▲ 目前 69.7 分，開滿期望 79.7，達到 A 的機率 77.9%</p>
-        </div>
-      </div>
-      <div class="cases">
-        <figure class="case">
-          <div class="shot" data-full="img/hud-case-1.webp"><img src="img/hud-case-1.webp" width="580" height="372" alt="雙暴開局的開滿落點圖：繼續開，開滿期望 79.7" loading="lazy"></div>
-          <figcaption data-en="&lt;b&gt;Double crit start&lt;/b&gt;&lt;span class=&#x27;c-go&#x27;&gt;Curve sits to the right: keep going&lt;/span&gt;"><b>雙暴開局</b><span class="c-go">曲線擠在右邊：放心繼續開</span></figcaption>
-        </figure>
-        <figure class="case">
-          <div class="shot" data-full="img/hud-case-2.webp"><img src="img/hud-case-2.webp" width="580" height="372" alt="普通開局的開滿落點圖：繼續開，開滿期望 40.1" loading="lazy"></div>
-          <figcaption data-en="&lt;b&gt;Average start&lt;/b&gt;&lt;span class=&#x27;c-mid&#x27;&gt;Curve leans left with a long tail: fine, but a high score is unlikely&lt;/span&gt;"><b>普通開局</b><span class="c-mid">曲線偏左、尾巴長：能開，但拚高分機會小</span></figcaption>
-        </figure>
-        <figure class="case">
-          <div class="shot" data-full="img/hud-case-3.webp"><img src="img/hud-case-3.webp" width="580" height="372" alt="三條白詞條的開滿落點圖：建議換胚，開滿期望 19.4" loading="lazy"></div>
-          <figcaption data-en="&lt;b&gt;Three dead sub-stats&lt;/b&gt;&lt;span class=&#x27;c-stop&#x27;&gt;Curve hugs the left: replace it&lt;/span&gt;"><b>三條白詞條</b><span class="c-stop">曲線貼在左邊：直接換胚</span></figcaption>
-        </figure>
-      </div>
-    </div>
-  </section>
-
-  <!-- 03 FEATURES -->
-  <section class="sec" id="features">
-    <div class="wrap">
-      <div class="sec-head">
-        <span data-en="03 / More features" class="num">03 / 更多功能</span>
-        <h2 data-en="Every Echo-farming headache,&lt;br&gt;already handled">養聲骸會卡住的地方，<br>都幫你想好了</h2>
-        <p data-en="All screenshots below are the real interface.">以下都是實際介面截圖。</p>
-      </div>
-      <div class="feat">
-        <article class="card">
-          <figure class="shot" data-full="img/hud-f-odds.webp"><img data-en-alt="Odds preview before tuning" width="439" height="457" src="img/hud-f-odds.webp" alt="開孔前的機率試算畫面" loading="lazy"></figure>
-          <div data-en="&lt;h3&gt;&lt;i&gt;01&lt;/i&gt;Check odds before tuning&lt;/h3&gt;&lt;p&gt;If even a maxed roll &lt;span class=&#x27;hl&#x27;&gt;can&#x27;t beat what you wear&lt;/span&gt;, save your materials.&lt;/p&gt;" class="body"><h3><i>01</i>開孔前先看機率</h3><p>如果開滿也<span class="hl">贏不過現裝</span>，就先把資源留著。</p></div>
-        </article>
-        <article class="card">
-          <figure class="shot" data-full="img/hud-f-compare.webp"><img data-en-alt="Gear compare: candidate Echo scores 13.4 higher" width="436" height="457" src="img/hud-f-compare.webp" alt="換裝比較：待選聲骸評分高 13.4" loading="lazy"></figure>
-          <div data-en="&lt;h3&gt;&lt;i&gt;02&lt;/i&gt;Auto compare on swap&lt;/h3&gt;&lt;p&gt;Open the gear compare and &lt;span class=&#x27;hl&#x27;&gt;see the point gap instantly&lt;/span&gt;, no manual math.&lt;/p&gt;" class="body"><h3><i>02</i>換裝自動比分</h3><p>打開換裝比較，<span class="hl">馬上知道差幾分</span>，不用自己對數字。</p></div>
-        </article>
-        <article class="card">
-          <figure class="shot" data-full="img/hud-f-panel.webp"><img data-en-alt="Character stat analysis, shortfalls in red" width="433" height="457" src="img/hud-f-panel.webp" alt="角色面板分析，紅色標出不足的屬性" loading="lazy"></figure>
-          <div data-en="&lt;h3&gt;&lt;i&gt;03&lt;/i&gt;See what your stats lack&lt;/h3&gt;&lt;p&gt;Red means short. However fine-tuned your Echoes are, the character sheet is what counts.&lt;/p&gt;" class="body"><h3><i>03</i>面板缺什麼一眼看</h3><p>紅色就是不夠。聲骸算得再細，最後還是要回到角色的總面板。</p></div>
-        </article>
-        <article class="card">
-          <figure class="shot" data-full="img/hud-f-slots.webp"><img data-en-alt="Saved loadout for all five slots" width="439" height="457" src="img/hud-f-slots.webp" alt="五個號位的配裝紀錄" loading="lazy"></figure>
-          <div data-en="&lt;h3&gt;&lt;i&gt;04&lt;/i&gt;All five slots saved&lt;/h3&gt;&lt;p&gt;Echoes showing &quot;Unequip&quot; at bottom right get saved to the loadout, so you see the whole set at once.&lt;/p&gt;" class="body"><h3><i>04</i>五個號位自動存</h3><p>右下角是「卸下」的聲骸，才會存進配裝，整套練度一次看。</p></div>
-        </article>
-        <article class="card">
-          <figure class="shot" data-full="img/hud-f-edit.webp"><img data-en-alt="Manually correcting a misread value" width="436" height="457" src="img/hud-f-edit.webp" alt="手動修正辨識結果的畫面" loading="lazy"></figure>
-          <div data-en="&lt;h3&gt;&lt;i&gt;05&lt;/i&gt;Misread? Pause and fix&lt;/h3&gt;&lt;p&gt;If recognition is off, pause and edit the numbers; &lt;span class=&#x27;hl&#x27;&gt;the score updates live&lt;/span&gt;.&lt;/p&gt;" class="body"><h3><i>05</i>認錯就按暫停</h3><p>辨識不對就暫停手動改數值，<span class="hl">評分即時更新</span>。</p></div>
-        </article>
-        <article class="card">
-          <div class="body">
-            <h3 data-en="&lt;i&gt;TIPS&lt;/i&gt;Handy tricks"><i>TIPS</i>常用小技巧</h3>
-            <ul class="tips" style="margin-top:12px;">
-              <li data-en="&lt;b&gt;Track your luck&lt;/b&gt;&lt;span&gt;Scan before and after tuning; stats are logged for you.&lt;/span&gt;"><b>想知道自己手氣</b><span>開孔前後各掃一次，自動幫你統計。</span></li>
-              <li data-en="&lt;b&gt;Screen changed but no update?&lt;/b&gt;&lt;span&gt;Hit &quot;Rescan&quot; in the More menu.&lt;/span&gt;"><b>畫面變了沒更新</b><span>更多選單按「重新掃描」。</span></li>
-              <li data-en="&lt;b&gt;Recording or streaming?&lt;/b&gt;&lt;span&gt;Turn on &quot;Stealth mode&quot; in Settings.&lt;/span&gt;"><b>要錄影或直播</b><span>到設定開「隱形模式」。</span></li>
-              <li data-en="&lt;b&gt;Game feels laggy?&lt;/b&gt;&lt;span&gt;Set OCR priority to &quot;Power saving&quot;.&lt;/span&gt;"><b>遊戲變卡</b><span>把 OCR 優先權改成「省電」。</span></li>
-            </ul>
-          </div>
-        </article>
-        <article class="card wide">
-          <figure class="shot" data-full="img/hud-f-share.webp"><img data-en-alt="Example of an exported character share card" width="1374" height="301" src="img/hud-f-share.webp" alt="一鍵匯出的角色分享圖範例" loading="lazy"></figure>
-          <div data-en="&lt;h3&gt;&lt;i&gt;06&lt;/i&gt;One-click share cards&lt;/h3&gt;&lt;p&gt;&lt;span class=&#x27;hl&#x27;&gt;14&lt;/span&gt; card styles for one or all characters, plus Excel export. Built a character? Drop it in your group chat.&lt;/p&gt;" class="body"><h3><i>06</i>一鍵匯出分享圖</h3><p>單角色、全角色共 <span class="hl">14 款</span>分享圖，也能匯出 Excel 自己整理。練完直接丟群組分享。</p></div>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <!-- 04 GUIDE -->
-  <section class="sec" id="guide">
-    <div class="wrap">
-      <div class="sec-head">
-        <span data-en="04 / Guide" class="num">04 / 使用教學</span>
-        <h2 data-en="First time? Five steps">第一次用？照著做五步就好</h2>
-        <p data-en="From install to reading your first score in about five minutes. (Steps describe the current Chinese version.)">從下載到看懂分數，大約五分鐘。</p>
-      </div>
-      <ol class="guide">
-        <li>
-          <div data-en="&lt;b&gt;Install it&lt;/b&gt;
-            &lt;p&gt;The English build isn&#x27;t out yet; hit &lt;span class=&#x27;hl&#x27;&gt;Cheer for English&lt;/span&gt; so we know you want it. The Chinese version installs from the &lt;span class=&#x27;hl&#x27;&gt;Microsoft Store&lt;/span&gt; (reviewed by Microsoft, auto-updates) or as a direct installer.&lt;/p&gt;
-            &lt;p class=&#x27;g-tip&#x27;&gt;If Windows shows &quot;Windows protected your PC&quot;, click &quot;More info&quot; then &quot;Run anyway&quot;, or use the Microsoft Store version to avoid the prompt.&lt;/p&gt;" class="g-txt">
-            <b>下載並安裝</b>
-            <p>按「立即下載」，選一個下載方式：推薦 <span class="hl">Microsoft Store</span>，經微軟審核、之後會自動更新；也可以直接下載安裝檔；前兩個連不上再用 Google 雲端。</p>
-            <p class="g-tip">如果 Windows 跳出「Windows 已保護您的電腦」，按「其他資訊」→「仍要執行」。不想看到這個提示，可以改用 Microsoft Store 版本。</p>
-          </div>
-        </li>
-        <li>
-          <div data-en="&lt;b&gt;Get a license code on Discord&lt;/b&gt;
-            &lt;p&gt;Join the &lt;a href=&#x27;https://discord.gg/WWewHKwMwa&#x27; target=&#x27;_blank&#x27; rel=&#x27;noopener&#x27;&gt;ZHDC community&lt;/a&gt;, type &lt;code&gt;/授權碼&lt;/code&gt; in any channel, paste the code into the HUD, and every character&#x27;s scoring weights are ready to use.&lt;/p&gt;
-            &lt;p class=&#x27;g-tip&#x27;&gt;Don&#x27;t want to sign in? Choose &quot;Guest mode&quot; and set the weights yourself.&lt;/p&gt;" class="g-txt">
-            <b>到 Discord 領授權碼</b>
-            <p>加入 <a href="https://discord.gg/WWewHKwMwa" target="_blank" rel="noopener">ZHDC 社群</a>，在任一頻道輸入 <code>/授權碼</code>，打開 HUD 貼上就登入完成，所有角色的評分權重都能直接用。</p>
-            <p class="g-tip">不想登入也可以按「訪客模式」，只是權重要自己設定。</p>
-          </div>
-        </li>
-        <li>
-          <div data-en="&lt;b&gt;Open the game, place the window&lt;/b&gt;
-            &lt;p&gt;Start Wuthering Waves first, then the HUD. Drag the score window to the &lt;span class=&#x27;hl&#x27;&gt;left or center-left&lt;/span&gt; so it doesn&#x27;t cover the Echo card on the right.&lt;/p&gt;" class="g-txt">
-            <b>開遊戲，把小視窗擺好</b>
-            <p>先開鳴潮，再開 HUD。把評分小視窗拖到畫面<span class="hl">左邊或中間偏左</span>，不要擋到右邊的聲骸卡片。</p>
-          </div>
-          <figure class="shot g-img" data-full="img/hud-overview.webp"><img data-en-alt="HUD placed on the left of the game screen, clear of the Echo card" src="img/hud-ingame.webp" width="1124" height="635" alt="HUD 擺在遊戲畫面左側、不擋到聲骸卡片的位置" loading="lazy"></figure>
-        </li>
-        <li>
-          <div data-en="&lt;b&gt;Click an Echo, read the score&lt;/b&gt;
-            &lt;p&gt;Click any Echo in your bag or upgrade screen and the HUD shows:&lt;/p&gt;
-            &lt;ul class=&#x27;g-list&#x27;&gt;
-              &lt;li&gt;&lt;b&gt;The big circle&lt;/b&gt;: score and grade (SSS / S / A / B / C). Before max level, it&#x27;s the expected score at max.&lt;/li&gt;
-              &lt;li&gt;&lt;b&gt;Earned / Still possible / Lost&lt;/b&gt;: points you have, the most you can still gain, and what&#x27;s gone for good.&lt;/li&gt;
-              &lt;li&gt;&lt;b&gt;The bottom line&lt;/b&gt;: the stop-or-continue tip.&lt;/li&gt;
-            &lt;/ul&gt;" class="g-txt">
-            <b>點一下聲骸，看分數</b>
-            <p>在背包或培養畫面點一下聲骸，HUD 會馬上顯示：</p>
-            <ul class="g-list">
-              <li><b>大圓圈</b>：分數和評級（SSS / S / A / B / C）。沒開滿時是開滿後的期望分數。</li>
-              <li><b>已得／還可得／已損失</b>：現在幾分、最多還能拿幾分、已經拿不回來幾分。</li>
-              <li><b>最下面那行</b>：止損建議，直接告訴你繼續開還是換胚。</li>
-            </ul>
-          </div>
-          <figure class="shot g-img" data-full="img/hud-score.webp"><img data-en-alt="Sections of the HUD score view" src="img/hud-score.webp" width="509" height="698" alt="HUD 評分畫面的各個區塊" loading="lazy"></figure>
-        </li>
-        <li>
-          <div data-en="&lt;b&gt;Pro move: check before tuning or swapping&lt;/b&gt;
-            &lt;p&gt;For an Echo that isn&#x27;t maxed, open the max-level forecast; if the curve sits right, keep going. Swapping gear? Open the compare view to see the gap. Done with a character? Export a share card.&lt;/p&gt;
-            &lt;p class=&#x27;g-tip&#x27;&gt;Before recording or streaming, turn on Stealth mode; if the game lags, set OCR priority to &quot;Power saving&quot;.&lt;/p&gt;" class="g-txt">
-            <b>進階：開孔前、換裝前先看一眼</b>
-            <p>還沒開滿的聲骸看「開滿落點圖」，曲線在右邊就放心開；要換聲骸時打開「換裝比較」，直接看差幾分；練完一隻角色，用「匯出分享圖」存起來。</p>
-            <p class="g-tip">錄影或直播前，到設定開「隱形模式」；遊戲變卡就把 OCR 優先權改成「省電」。</p>
-          </div>
-        </li>
-      </ol>
-    </div>
-  </section>
-
-  <!-- 05 FAQ -->
-  <section class="sec" id="faq">
-    <div class="wrap">
-      <div class="sec-head">
-        <span data-en="05 / FAQ" class="num">05 / 常見問題</span>
-        <h2 data-en="Frequently asked questions">常見問題</h2>
-      </div>
-      <div class="faq">
-        <details open>
-          <summary data-en="Can this get me banned? Does it follow the game rules?">用這個會被封號嗎？符合遊戲規範嗎？</summary>
-          <p data-en="GameZH HUD works like a screenshot, a screen recorder or OBS capture: it only reads what&#x27;s visible in the screen area you allow. It doesn&#x27;t modify game files, read or write game memory, inject code or intercept network traffic, and there&#x27;s no auto-clicking or macros; you press every button yourself. We&#x27;ve checked it against the official terms and it does none of the prohibited things, but it is still a third-party tool and the official interpretation is final, so please judge for yourself. See &lt;a href=&#x27;#safe&#x27;&gt;Safety&lt;/a&gt; below.">GameZH HUD 的運作方式和截圖、錄影、OBS 擷取畫面一樣，只看螢幕上看得到的畫面：不修改遊戲檔案、不讀寫遊戲記憶體、不注入程式、不攔截封包，也沒有自動點擊或巨集，所有操作都是你自己按。它不會替你玩遊戲，也不會改變遊戲裡的任何數值。詳細請看下方的<a href="#safe">安全性說明</a>。</p>
-        </details>
-        <details>
-          <summary data-en="Does it cost anything?">要錢嗎？</summary>
-          <p data-en="No, it&#x27;s completely free. License codes are free on Discord too.">完全免費。授權碼也是免費到 Discord 領。</p>
-        </details>
-        <details>
-          <summary data-en="Do I need a license code?">一定要授權碼嗎？</summary>
-          <p data-en="No. Without one you can use Guest mode and set each character&#x27;s weights yourself; with one you get the community&#x27;s ready-made weights.">不一定。沒有授權碼可以用「訪客模式」，只是每個角色的評分權重要自己設定；有授權碼就能直接用社群整理好的權重。</p>
-        </details>
-        <details>
-          <summary data-en="Windows or my antivirus blocked the download?">下載或安裝時被 Windows、防毒軟體擋住？</summary>
-          <p data-en="If you see &quot;Windows protected your PC&quot;, click &quot;More info&quot; then &quot;Run anyway&quot;. If your antivirus quarantines it, use the Microsoft Store version or add the install folder to its exceptions.">出現「Windows 已保護您的電腦」時，按「其他資訊」→「仍要執行」。被防毒軟體隔離的話，可以改用 Microsoft Store 版本，或把安裝資料夾加入防毒的例外清單。</p>
-        </details>
-        <details>
-          <summary data-en="I click an Echo and nothing shows up?">點聲骸沒反應、分數沒出來？</summary>
-          <p data-en="Try in order: 1) make sure the window isn&#x27;t covering the Echo card on the right; 2) hit &quot;Rescan&quot; in the More menu; 3) close the HUD, right-click it and choose &quot;Run as administrator&quot;. Still stuck? Report it on Discord with a screenshot.">依序試試：① 確認小視窗沒有擋到右邊的聲骸卡片；② 在更多選單按「重新掃描」；③ 關掉 HUD，對程式按右鍵選「以系統管理員身分執行」再開一次。還是不行就到 Discord 回報，附上截圖。</p>
-        </details>
-        <details>
-          <summary data-en="The score or a stat was misread?">分數或詞條辨識錯了怎麼辦？</summary>
-          <p data-en="Press pause on the HUD and correct the value; the score recalculates instantly. Screenshots of misreads help us improve recognition.">按 HUD 上的暫停，手動把數值改正，評分會馬上重算。也歡迎截圖回報，我們會拿來改善辨識。</p>
-        </details>
-        <details>
-          <summary data-en="Will the HUD slow my game down?">開著 HUD 遊戲會卡嗎？</summary>
-          <p data-en="The HUD gives the game priority and idles when the screen isn&#x27;t changing. If it still feels slow, set OCR priority to &quot;Power saving&quot; in Settings.">HUD 會讓遊戲優先使用電腦資源，畫面沒變化時也會自動休息。覺得卡的話，到設定把 OCR 優先權改成「省電」。</p>
-        </details>
-        <details>
-          <summary data-en="Will the HUD show up in recordings or streams?">錄影、直播時 HUD 會被拍進去嗎？</summary>
-          <p data-en="Turn on Stealth mode in Settings: capture software can&#x27;t see the HUD, but you still can.">到設定開「隱形模式」，錄影和直播軟體就拍不到 HUD，自己還是看得到。</p>
-        </details>
-        <details>
-          <summary data-en="Does it work on phones?">手機可以用嗎？</summary>
-          <p data-en="The HUD is a PC app. A mobile version is in closed testing. Right now, the &lt;a href=&#x27;20260828.html&#x27;&gt;web Echo Analyzer&lt;/a&gt; (Chinese UI) works on phones: upload a character card to get scores.">HUD 是電腦程式。手機版正在封閉測試，可以按「立即下載」→ 選手機選項留下 Email 申請；現在就想用的話，<a href="20260828.html">網頁版聲骸分析儀</a>手機也能用，上傳角色資訊卡就能評分。</p>
-        </details>
-        <details>
-          <summary data-en="How is this different from the web Echo Analyzer?">跟網頁版聲骸分析儀有什麼不一樣？</summary>
-          <p data-en="The HUD is for while you farm: click one Echo, get a keep-or-replace call. The web analyzer is for after a character is built: upload the character card for a full check-up and rankings. They work well together.">HUD 是「刷聲骸的當下」用：點一顆看一顆，告訴你要不要繼續開。網頁版分析儀是「角色練完」用：上傳角色資訊卡，整隻角色健檢、看排行。兩個可以搭配著用。</p>
-        </details>
-        <details>
-          <summary data-en="Where do I report problems?">遇到問題要去哪裡回報？</summary>
-          <p data-en="On our &lt;a href=&#x27;https://discord.gg/WWewHKwMwa&#x27; target=&#x27;_blank&#x27; rel=&#x27;noopener&#x27;&gt;Discord&lt;/a&gt;, or via &lt;a href=&#x27;./#report&#x27;&gt;Report a problem&lt;/a&gt; on the home page. Including the character name and a screenshot helps a lot.">到 <a href="https://discord.gg/WWewHKwMwa" target="_blank" rel="noopener">Discord 群組</a>，或在<a href="./#report">首頁的回報問題</a>直接寫。附上角色名稱和截圖會比較快找到問題。</p>
-        </details>
-      </div>
-    </div>
-  </section>
-
-  <!-- 05 SAFE -->
-  <section class="sec" id="safe">
-    <div class="wrap">
-      <div class="sec-head">
-        <span data-en="06 / Safety and game rules" class="num">06 / 安全性與遊戲規範</span>
-        <h2 data-en="Simple by design:&lt;br&gt;it reads the screen and does the math">原理很單純：<br>就是幫你看畫面、算分數</h2>
-        <p data-en="Like a Discord overlay or OBS capture, it reads text from the screen area you allow and shows the result in its own window. The game runs as usual; the HUD never touches the game itself.">就像開 Discord 懸浮窗或 OBS 擷取畫面一樣，透過畫面辨識文字，再把計算結果顯示在視窗上。遊戲照常跑，HUD 不碰遊戲本身的任何東西。</p>
-      </div>
-      <div class="safe">
-        <div data-en="&lt;b&gt;No game file changes&lt;/b&gt;&lt;span&gt;Never touches the game install.&lt;/span&gt;"><b>不改遊戲檔案</b><span>不動任何遊戲安裝檔。</span></div>
-        <div data-en="&lt;b&gt;No memory access&lt;/b&gt;&lt;span&gt;Only sees what&#x27;s on screen.&lt;/span&gt;"><b>不讀寫記憶體</b><span>只看螢幕上看得到的畫面。</span></div>
-        <div data-en="&lt;b&gt;No auto-clicking&lt;/b&gt;&lt;span&gt;No macros; you press every button.&lt;/span&gt;"><b>沒有自動點擊</b><span>沒有巨集，所有操作都是你自己按。</span></div>
-        <div data-en="&lt;b&gt;Stealth mode&lt;/b&gt;&lt;span&gt;Hide it from recordings and streams.&lt;/span&gt;"><b>有隱形模式</b><span>要錄影、直播時可以開。</span></div>
-      </div>
-      <div class="rules">
-        <h3 data-en="Built to follow the game rules">設計上遵守遊戲規範</h3>
-        <p data-en="Game terms typically prohibit modifying game files or memory, injecting code, intercepting or tampering with network traffic, and cheats or automation (scripts, macros). GameZH HUD is designed to do none of these. It only &quot;looks at the screen&quot; like a screenshot or recording, and every in-game action is yours.">遊戲條款通常禁止的是：修改遊戲檔案或記憶體、注入程式、攔截或竄改封包、外掛與自動化操作（腳本、巨集）。GameZH HUD 從設計上就不做這些事，只做和截圖、錄影一樣的「看畫面」，所有遊戲操作都由玩家自己完成。</p>
-        <p data-en="GameZH is a fan-made third-party tool with no affiliation to Kuro Games, and the official interpretation of the rules is final. We follow official announcements and will adjust the tool and tell everyone right away if the rules change; if the official side explicitly prohibits tools like this, we will stop." class="fine">GameZH 是玩家自製的第三方工具，與庫洛遊戲無關，遊戲規範的最終解釋權屬於官方。我們會持續注意官方公告，如果規範有變動會第一時間調整工具並通知大家。</p>
-      </div>
-    </div>
-  </section>
-
-  <!-- DEV NOTE -->
-  <section class="sec">
-    <div class="wrap quote">
-      <div data-en="A note from the developer" class="eyebrow" style="margin-bottom:26px;">開發者的話</div>
-      <blockquote data-en="A score is a helper, not a way to rank who&#x27;s stronger. All I ever wanted from this tool was to save everyone a few wasted materials while building Echoes.">分數只是輔助，不是拿來比較誰比較強。我做這個工具的初心，一直都只是希望大家養聲骸的時候，可以少走一點冤枉路。</blockquote>
-      <p data-en="If something&#x27;s miscalculated or awkward, tell me which character and where, and I&#x27;ll take a real look. If it helped you, a quick note means a lot and keeps me going.&lt;br&gt;&lt;a href=&#x27;https://forum.gamer.com.tw/Co.php?bsn=74934&amp;amp;sn=147850&#x27; target=&#x27;_blank&#x27; rel=&#x27;noopener&#x27;&gt;Read the full introduction on Bahamut (Chinese) →&lt;/a&gt;">覺得哪裡算錯、哪裡不好用，直接告訴我是哪個角色、哪個地方，我會認真看。如果它有幫到你，留句話跟我說一聲，就是繼續做下去的動力。<br><a href="https://forum.gamer.com.tw/Co.php?bsn=74934&amp;sn=147850" target="_blank" rel="noopener">看巴哈姆特完整介紹文 →</a></p>
-    </div>
-  </section>
-
-  <!-- FINAL CTA -->
-  <section class="sec final" id="download">
-    <div class="wrap">
-      <div data-en="Free · Fan-made" class="eyebrow">免費 · 玩家自製</div>
-      <h2 data-en="Before you level your next Echo,&lt;br&gt;let it take a look">下次開聲骸前，<br>先讓它幫你看一眼</h2>
-      <p data-en="The English version is in development. Cheer for it and we&#x27;ll prioritize it; join Discord to hear when it launches." class="lead">裝好、領授權碼，回遊戲點一下聲骸就能用。</p>
-      <div class="cta">
-        <a class="btn gold dl-btn" data-dl data-tool="hud" href="https://github.com/992851qaz-bot/-/releases/latest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><span class="dl-txt"><b data-only="zh">立即下載</b><b data-only="en" data-cheer-label>Cheer for English</b><small data-only="zh"><span data-dl-name>GameZH HUD 安裝檔</span> · <span data-dl-size>Windows</span></small><small data-only="en">English version in development</small></span></a>
-        <a class="btn" data-only="zh" href="https://apps.microsoft.com/detail/9N19LCKX2NSW" target="_blank" rel="noopener">
+          </a></div><p class="free" data-en="Free · Fan-made · Windows · Never modifies game files">免費 · 玩家自製 · Windows · 不改遊戲檔案</p></div>
+<div class="rig duo"><img class="game fade" src="img/hud3d/game6c.webp" alt="鳴潮聲骸強化畫面，HUD 的分數與建議浮在前方"><i class="pane"></i><img class="hud fade" src="img/hud3d/hud6c.webp?v=2" alt=""></div>
+</section>
+<section class="sc wide" data-id="immersive" data-name="沉浸模式" data-name-en="Immersive" data-per="0.6">
+<div class="cap"><h2 data-en="It lives inside the game">字，直接長在遊戲裡</h2><p data-en="No window in the way. The answer sits next to the number.">沒有視窗擋畫面，數值旁邊就是答案。</p><div class="pills"><button type="button" aria-pressed="false" data-en="Leveling">強化</button><button type="button" aria-pressed="false" data-en="Inventory">背包</button><button type="button" aria-pressed="false" data-en="Character">角色面板</button></div></div>
+<div class="rig duo"><img class="game fade" data-src="img/hud3d/game6c.webp" alt="沉浸模式：HUD 文字直接顯示在遊戲畫面上"><i class="pane"></i><img class="hud fade" data-src="img/hud3d/hud6c.webp?v=2" alt=""></div>
+</section>
+<section class="sc right" data-id="forge" data-name="開孔" data-name-en="Leveling" data-per="0.55">
+<div class="cap"><h2>先開一孔，<br><em>看看手氣</em></h2><p data-en="Scroll to open each slot. It has an answer every time.">同一顆聲骸，從 +0 開到 +25。</p><div class="pills"><button type="button" aria-pressed="false" data-en="+0">+0</button><button type="button" aria-pressed="false" data-en="+5">+5</button><button type="button" aria-pressed="false" data-en="+10">+10</button><button type="button" aria-pressed="false" data-en="+15">+15</button><button type="button" aria-pressed="false" data-en="+20">+20</button><button type="button" aria-pressed="false" data-en="+25">+25</button></div><p class="say" aria-live="polite"></p><button class="snd" type="button" aria-pressed="false"></button></div>
+<div class="rig forge"><div class="shot fade a echo"><header>解形煞<b id="lvl">+0</b></header><ol id="slots"></ol></div><div class="shot fade b"><img src="img/hud3d/e0.webp" alt="HUD 當下的判斷"></div></div>
+</section>
+<section class="sc " data-id="forecast" data-name="開滿落點" data-name-en="Forecast" data-per="0.42">
+<div class="cap"><h2 data-en="Watch the grade &lt;em&gt;climb&lt;/em&gt;">等級，<br><em>一孔一孔往上爬</em></h2><p data-en="A luckier one. The curve moves right, the grade goes up. Drag to rotate.">換一顆運氣好的。曲線往右，等級就往上，可以拖著轉。</p><div class="pills"><button type="button" aria-pressed="false" data-en="+0">+0</button><button type="button" aria-pressed="false" data-en="+5">+5</button><button type="button" aria-pressed="false" data-en="+10">+10</button><button type="button" aria-pressed="false" data-en="+15">+15</button><button type="button" aria-pressed="false" data-en="+20">+20</button><button type="button" aria-pressed="false" data-en="+25">+25</button></div><div class="nums"><div><b id="nE">–</b><span data-en="expected">開滿期望</span></div><div><b id="nA">–</b><span data-en="chance of A+">達到 A</span></div><div class="g"><b id="nS">–</b><span data-en="chance of S+">達到 S</span></div></div></div>
+<div class="rig fade"><canvas id="ridge" role="img" aria-label="開滿後分數的機率分布，等級從 C 一路升到 SSS"></canvas><b id="tier" aria-hidden="true">C</b></div>
+</section>
+<section class="sc right" data-id="damage" data-name="傷害表" data-name-en="Damage" data-per="0.6">
+<div class="cap"><h2 data-en="Before you pull, &lt;em&gt;see the difference&lt;/em&gt;">抽之前，<br><em>先看差多少</em></h2><p data-en="Key sequences, weapon swaps, enemy resistance. Click and it recalculates.">哪一鏈關鍵、換武器少多少，<br>點一下就重算。</p><div class="pills"><button type="button" aria-pressed="false" data-en="Sequences">關鍵鏈</button><button type="button" aria-pressed="false" data-en="Weapons">換武器</button><button type="button" aria-pressed="false" data-en="Advanced">進階調整</button></div></div>
+<div class="rig deck"><div class="shot fade"><video data-src="img/hud3d/dmg-chain.mp4" poster="img/hud3d/dmg-chain.webp" muted loop playsinline preload="metadata" aria-label="傷害表切換鏈數的操作錄影"></video></div><div class="shot fade"><video data-src="img/hud3d/dmg-weapon.mp4" poster="img/hud3d/dmg-weapon.webp" muted loop playsinline preload="metadata" aria-label="傷害表切換武器的操作錄影"></video></div><div class="shot fade"><video data-src="img/hud3d/dmg-pro.mp4" poster="img/hud3d/dmg-pro.webp" muted loop playsinline preload="metadata" aria-label="進階模式調整怪物抗性與增益的操作錄影"></video></div></div>
+</section>
+<section class="sc " data-id="tune" data-name="開調統計" data-name-en="Tuning stats" data-per="0.6">
+<div class="cap"><h2 data-en="It remembers &lt;em&gt;every slot you open&lt;/em&gt;">你開的每一孔，<br><em>它都記得</em></h2><p data-en="184 real slots replayed: luck, useful rate and crit rate, updated live.">184 孔真實紀錄重播：手氣、有效率、雙暴率邊開邊算。</p><div class="pills"><button type="button" aria-pressed="false" data-en="My record">個人紀錄</button><button type="button" aria-pressed="false" data-en="Stat values">詞條數值</button><button type="button" aria-pressed="false" data-en="Badges">成就</button></div></div>
+<div class="rig tune"><div class="shot fade "><video data-src="img/hud3d/v-tune.mp4" poster="img/hud3d/v-tune.webp" muted loop playsinline preload="metadata" data-seg="0,11.5;11.95,17.7;17.95,19.35" aria-label="開調統計隨著每一孔即時更新的操作錄影"></video></div><div class="drops fade" aria-hidden="true"></div></div>
+</section>
+<section class="sc wide" data-id="gacha" data-name="抽卡海報" data-name-en="Pull posters" data-per="0.36">
+<div class="cap"><h2 data-en="Pull posters that move">抽卡紀錄，匯出就會動</h2><p data-en="Exported straight from the tool. Scroll for the next style, or drag.">都是程式直接匯出的動圖。往下滑換款，也能左右拖。</p><div class="pills"><button type="button" aria-pressed="false" data-en="Slash">斜切</button><button type="button" aria-pressed="false" data-en="Hero">主角</button><button type="button" aria-pressed="false" data-en="Blocks">方塊</button><button type="button" aria-pressed="false" data-en="Cover">封面</button><button type="button" aria-pressed="false" data-en="Wave">聲紋</button><button type="button" aria-pressed="false" data-en="Trend">走勢</button></div></div>
+<div class="rig ring"><div class="spin"><div class="shot fade "><video data-src="img/hud3d/ga-slash.mp4" poster="img/hud3d/ga-slash.webp" muted loop playsinline preload="metadata" aria-label="斜切版抽卡動圖"></video></div><div class="shot fade "><video data-src="img/hud3d/ga-hero.mp4" poster="img/hud3d/ga-hero.webp" muted loop playsinline preload="metadata" aria-label="主角版抽卡動圖"></video></div><div class="shot fade "><video data-src="img/hud3d/ga-block.mp4" poster="img/hud3d/ga-block.webp" muted loop playsinline preload="metadata" aria-label="方塊版抽卡動圖"></video></div><div class="shot fade "><video data-src="img/hud3d/ga-cover.mp4" poster="img/hud3d/ga-cover.webp" muted loop playsinline preload="metadata" aria-label="封面版抽卡動圖"></video></div><div class="shot fade "><video data-src="img/hud3d/ga-wave.mp4" poster="img/hud3d/ga-wave.webp" muted loop playsinline preload="metadata" aria-label="聲紋版抽卡動圖"></video></div><div class="shot fade "><video data-src="img/hud3d/ga-chart.mp4" poster="img/hud3d/ga-chart.webp" muted loop playsinline preload="metadata" aria-label="走勢圖版抽卡動圖"></video></div></div></div>
+</section>
+<section class="sc right" data-id="planner" data-name="星聲計算" data-name-en="Astrite planner" data-per="0.65">
+<div class="cap"><h2 data-en="Is what you have &lt;em&gt;enough?&lt;/em&gt;">手上這些，<br><em>夠不夠抽到？</em></h2><p data-en="Type in your Astrite and see the odds. It can also build a top-up combo for you.">星聲填進去，機率馬上出來。<br>累充想拿哪一階，也能自動湊。</p><div class="pills"><button type="button" aria-pressed="false" data-en="Pulls">抽數規劃</button><button type="button" aria-pressed="false" data-en="Top-up">累充規劃</button></div></div>
+<div class="rig one"><div class="shot fade "><video data-src="img/hud3d/v-plan.mp4" poster="img/hud3d/v-plan.webp" muted loop playsinline preload="metadata" data-seg="0,7.55;7.75,12.05" aria-label="星聲計算的操作錄影"></video></div></div>
+</section>
+<section class="sc " data-id="teams" data-name="編隊與排行" data-name-en="Teams & rank" data-per="0.6">
+<div class="cap"><h2 data-en="Teams in a few clicks, &lt;em&gt;and your rank&lt;/em&gt;">點一點就排好隊，<br><em>還知道排第幾</em></h2><p data-en="Double-click to place, auto-fill the rest, then see how far #1 is.">雙擊放人、智能配對補滿；再看自己和第一名差在哪。</p><div class="pills"><button type="button" aria-pressed="false" data-en="Teams">矩陣編隊</button><button type="button" aria-pressed="false" data-en="Ranking">全服排行</button><button type="button" aria-pressed="false" data-en="vs. #1">和第一名比</button></div></div>
+<div class="rig deck"><div class="shot fade "><video data-src="img/hud3d/v-matrix.mp4" poster="img/hud3d/v-matrix.webp" muted loop playsinline preload="metadata" aria-label="矩陣編隊放入角色並智能配對的操作錄影"></video></div><div class="shot fade "><video data-src="img/hud3d/v-rank.mp4" poster="img/hud3d/v-rank.webp" muted loop playsinline preload="metadata" data-seg="0,7.3" aria-label="全服排行切換角色的操作錄影"></video></div><div class="shot fade "><video data-src="img/hud3d/v-rank.mp4" poster="img/hud3d/v-rank.webp" muted loop playsinline preload="metadata" data-seg="7.75,11.8" aria-label="和第一名逐條比較的操作錄影"></video></div></div>
+</section>
+<section class="sc wide" data-id="results" data-name="全角色成果" data-name-en="Full roster" data-per="0.5">
+<div class="cap"><h2 data-en="Your whole roster at once">全角色，一次攤開</h2><p data-en="Sync everyone from the official guide site, then export one image.">從官方攻略站一次帶進來，再匯出成一張圖。</p><div class="pills"><button type="button" aria-pressed="false" data-en="Sync">攻略站同步</button><button type="button" aria-pressed="false" data-en="Everything">全資訊一覽</button><button type="button" aria-pressed="false" data-en="Showcase">展示牆</button><button type="button" aria-pressed="false" data-en="Slot grid">配裝矩陣</button><button type="button" aria-pressed="false" data-en="All Echoes">聲骸總表</button></div></div>
+<div class="rig sheet"><div class="sync fade"><b data-en="Official guide site">官方攻略站</b><i style="--n:0;--c:0;--r:0"></i><i style="--n:1;--c:1;--r:0"></i><i style="--n:2;--c:2;--r:0"></i><i style="--n:3;--c:3;--r:0"></i><i style="--n:4;--c:4;--r:0"></i><i style="--n:5;--c:5;--r:0"></i><i style="--n:6;--c:0;--r:1"></i><i style="--n:7;--c:1;--r:1"></i><i style="--n:8;--c:2;--r:1"></i><i style="--n:9;--c:3;--r:1"></i><i style="--n:10;--c:4;--r:1"></i><i style="--n:11;--c:5;--r:1"></i><i style="--n:12;--c:0;--r:2"></i><i style="--n:13;--c:1;--r:2"></i><i style="--n:14;--c:2;--r:2"></i><i style="--n:15;--c:3;--r:2"></i><i style="--n:16;--c:4;--r:2"></i><i style="--n:17;--c:5;--r:2"></i><i style="--n:18;--c:0;--r:3"></i><i style="--n:19;--c:1;--r:3"></i><i style="--n:20;--c:2;--r:3"></i><i style="--n:21;--c:3;--r:3"></i><i style="--n:22;--c:4;--r:3"></i><i style="--n:23;--c:5;--r:3"></i></div><div class="shot fade "><img data-src="img/hud3d/all-info.webp" alt="全角色全資訊一覽"></div><div class="shot fade "><img data-src="img/hud3d/all-wall.webp" alt="全角色展示牆"></div><div class="shot fade "><img data-src="img/hud3d/all-slots.webp" alt="全角色配裝矩陣"></div><div class="shot fade "><img data-src="img/hud3d/all-echo.webp" alt="全角色聲骸總表"></div></div>
+</section>
+<section class="sc " data-id="export" data-name="自訂匯出" data-name-en="Custom export" data-per="0.5">
+<div class="cap"><h2 data-en="Same build, &lt;em&gt;your background&lt;/em&gt;">同一套配裝，<br><em>換你的背景</em></h2><p data-en="Use your own image, pick an accent color, and save it as an animation.">放自己的圖、挑主題色，長條和數字會動，直接存成動態圖。</p><div class="pills"><button type="button" aria-pressed="false" data-en="Default">預設</button><button type="button" aria-pressed="false" data-en="Lily">莉莉</button><button type="button" aria-pressed="false" data-en="Lucilla">洛瑟菈</button><button type="button" aria-pressed="false" data-en="Hsin">心</button></div></div>
+<div class="rig deck flip"><div class="shot fade "><video data-src="img/hud3d/x1.mp4" poster="img/hud3d/x1.webp" muted loop playsinline preload="metadata" aria-label="換上不同背景的配裝動圖"></video></div><div class="shot fade "><video data-src="img/hud3d/x2.mp4" poster="img/hud3d/x2.webp" muted loop playsinline preload="metadata" aria-label="換上不同背景的配裝動圖"></video></div><div class="shot fade "><video data-src="img/hud3d/x3.mp4" poster="img/hud3d/x3.webp" muted loop playsinline preload="metadata" aria-label="換上不同背景的配裝動圖"></video></div><div class="shot fade "><video data-src="img/hud3d/x4.mp4" poster="img/hud3d/x4.webp" muted loop playsinline preload="metadata" aria-label="換上不同背景的配裝動圖"></video></div></div>
+</section>
+<section class="sc wide hallsc" data-id="share" data-name="分享圖" data-name-en="Share cards" data-len="1.6">
+<div class="cap"><h2 data-en="Built it? Show it off">練好了，就該被看見</h2><p data-en="Stat cards, radar, receipts, team sheets. One click to save.">戰力卡、雷達卡、收據、編隊圖，按一下就存。</p></div>
+<div class="rig hall"><div class="shot fade"><img class="" data-src="img/hud3d/s3.webp" alt="全帳精選看板"></div><div class="shot fade"><img class="" data-src="img/hud3d/s1.webp" alt="胚子收據"></div><div class="shot fade"><img class="" data-src="img/hud3d/s4.webp" alt="雙欄雷達卡"></div><div class="shot fade"><img class="" data-src="img/hud3d/m1.webp" alt="完整編隊圖"></div><div class="shot fade"><img class="" data-src="img/hud3d/s2.webp" alt="直式手機卡"></div><div class="shot fade"><img class="" data-src="img/hud3d/luck.webp" alt="開調手氣卡"></div><div class="shot fade"><img class="" data-src="img/hud3d/m2.webp" alt="編隊手機直式圖"></div><div class="shot fade"><img class="" data-src="img/hud3d/g1.webp" alt="抽卡海報"></div><div class="shot fade"><img class="" data-src="img/hud3d/s5.webp" alt="養成曲線"></div><div class="shot fade"><img class="" data-src="img/hud3d/ach.webp" alt="成就"></div></div>
+</section>
+<section class="sc right" data-id="skins" data-name="外觀換裝" data-name-en="Skins" data-per="0.45">
+<div class="cap"><h2 data-en="Dress it &lt;em&gt;your way&lt;/em&gt;">工具也能<br><em>穿成你的樣子</em></h2><p data-en="Five built-in looks in dark or light, or use your own image.">內建五款深淺配色，也能放自己的圖當背景。</p><div class="pills"><button type="button" aria-pressed="false" data-en="Classic">經典深色</button><button type="button" aria-pressed="false" data-en="Black gold">黑石流金</button><button type="button" aria-pressed="false" data-en="Light">淺色</button><button type="button" aria-pressed="false" data-en="Lily">莉莉</button><button type="button" aria-pressed="false" data-en="Lucilla">洛瑟菈</button><button type="button" aria-pressed="false" data-en="Hsin">心</button></div></div>
+<div class="rig skins"><div class="shot fade k1"><img data-src="img/hud3d/k1.webp" alt="HUD 外觀第 1 款"></div><div class="shot fade k2"><img data-src="img/hud3d/k2.webp" alt="HUD 外觀第 2 款"></div><div class="shot fade k3"><img data-src="img/hud3d/k3.webp" alt="HUD 外觀第 3 款"></div><div class="shot fade k4"><img data-src="img/hud3d/k4.webp" alt="HUD 外觀第 4 款"></div><div class="shot fade k5"><img data-src="img/hud3d/k5.webp" alt="HUD 外觀第 5 款"></div><div class="shot fade k6"><img data-src="img/hud3d/k6.webp" alt="HUD 外觀第 6 款"></div></div>
+</section>
+<section class="sc " data-id="custom" data-name="自訂權重" data-name-en="Your rules" data-per="0.45">
+<div class="cap"><h2 data-en="Score it &lt;br&gt;&lt;em&gt;your way&lt;/em&gt;">怎麼算才算好，<br><em>你說了算</em></h2><p data-en="Works right away. Want more? Set your own weights and the scores follow.">裝好就能直接用。想更講究，自己配一套權重，評分就照你的標準走。</p><div class="pills"><button type="button" aria-pressed="false" data-en="Ready to use">裝好就能用</button><button type="button" aria-pressed="false" data-en="My weights">自訂權重</button></div></div>
+<div class="rig one"><div class="shot fade"><video data-src="img/hud3d/v-set.mp4" poster="img/hud3d/v-set.webp" muted loop playsinline preload="metadata" data-seg="0,2;2.15,6.7" aria-label="常用設定與自訂權重的操作錄影"></video></div></div>
+</section>
+<section class="sc wide" data-id="live" data-name="直播隱形" data-name-en="Streaming" data-per="0.5">
+<div class="cap"><h2 data-en="You see it. Viewers don’t.">你看得到，觀眾看不到</h2><p data-en="Want to share it? Just flip the switch.">想給朋友看，也能反過來打開。</p><div class="pills"><button type="button" aria-pressed="false" data-en="Hidden">隱形</button><button type="button" aria-pressed="false" data-en="Visible">給觀眾看</button></div></div>
+<div class="rig two"><div class="duo"><span class="fade" data-en="Your screen">你的畫面</span><img class="game fade" data-src="img/hud3d/game8c.webp" alt="你自己看到的畫面，有 HUD"><i class="pane"></i><img class="hud fade" data-src="img/hud3d/hud8c.webp" alt=""></div><div class="duo aud"><span class="fade" data-en="Stream">觀眾的畫面</span><img class="game fade" data-src="img/hud3d/game8c.webp" alt="觀眾看到的畫面"><i class="pane"></i><img class="hud fade" data-src="img/hud3d/hud8c.webp" alt=""></div></div>
+</section>
+<canvas id="fx" aria-hidden="true"></canvas></div></div>
+<div class="rest">
+<section class="in" id="all"><h2 data-en="And all of this, included">還有這些，全都在裡面</h2><p class="l" data-en="Real screens from the tool. Click to enlarge.">都是工具的實際畫面，點圖可以放大。</p><div class="wall"><button type="button"><div class="shot"><img loading="lazy" src="img/hud3d/w01.webp" width="543" height="369" alt="聲骸評分畫面"></div><b data-en="Echo score">聲骸評分</b><span data-en="Know halfway if it’s worth it">開到一半就知道值不值得</span></button><button type="button"><div class="shot"><img loading="lazy" src="img/hud3d/w02.webp" width="543" height="369" alt="開滿機率畫面"></div><b data-en="Max odds">開滿機率</b><span data-en="Where it will land">這顆開滿會落在幾分</span></button><button type="button" data-full="img/hud3d/heat.webp"><div class="shot"><img loading="lazy" src="img/hud3d/w03.webp" width="543" height="369" alt="開調紀錄畫面"></div><b data-en="Tuning log">開調紀錄</b><span data-en="Your real luck, every slot">每一孔都記，看真實手氣</span></button><button type="button"><div class="shot"><img loading="lazy" src="img/hud3d/w04.webp" width="543" height="369" alt="角色面板畫面"></div><b data-en="Character stats">角色面板</b><span data-en="What’s missing vs. target">跟推薦數值比，缺多少</span></button><button type="button" data-full="img/hud3d/matrix.webp"><div class="shot"><img loading="lazy" src="img/hud3d/w05.webp" width="543" height="369" alt="矩陣編隊畫面"></div><b data-en="Matrix teams">矩陣編隊</b><span data-en="Six teams on one screen">六隊十八人一次排完</span></button><button type="button"><div class="shot"><img loading="lazy" src="img/hud3d/w06.webp" width="543" height="369" alt="智能配對畫面"></div><b data-en="Auto teams">智能配對</b><span data-en="Filled from templates">範例隊伍自動湊</span></button><button type="button" data-full="img/hud3d/m1.webp"><div class="shot"><img loading="lazy" src="img/hud3d/w07.webp" width="543" height="369" alt="編隊出圖畫面"></div><b data-en="Team sheets">編隊出圖</b><span data-en="Five layouts">五種版型</span></button><button type="button"><div class="shot"><img loading="lazy" src="img/hud3d/w08.webp" width="543" height="369" alt="整隊缺口畫面"></div><b data-en="Weak spots">整隊缺口</b><span data-en="What to replace first">先換哪一顆最有感</span></button><button type="button" data-full="img/hud3d/gacha.webp"><div class="shot"><img loading="lazy" src="img/hud3d/w09.webp" width="543" height="369" alt="抽卡分析畫面"></div><b data-en="Pull analysis">抽卡分析</b><span data-en="Pity, guarantees, losses">墊抽、保底、歪率</span></button><button type="button" data-full="img/hud3d/g1.webp"><div class="shot"><img loading="lazy" src="img/hud3d/w10.webp" width="543" height="369" alt="抽卡出圖畫面"></div><b data-en="Pull posters">抽卡出圖</b><span data-en="Seven styles, some animated">七種版型，可存動態圖</span></button><button type="button"><div class="shot"><img loading="lazy" src="img/hud3d/w11.webp" width="543" height="369" alt="永久紀錄畫面"></div><b data-en="Permanent log">永久紀錄</b><span data-en="WuWa Tracker import/export">可匯入匯出 WuWa Tracker</span></button><button type="button" data-full="img/hud3d/astrite.webp"><div class="shot"><img loading="lazy" src="img/hud3d/w12.webp" width="543" height="369" alt="星聲計算畫面"></div><b data-en="Astrite planner">星聲計算</b><span data-en="Odds with what you have">手上資源拿到 UP 的機率</span></button><button type="button" data-full="img/hud3d/topup.webp"><div class="shot"><img loading="lazy" src="img/hud3d/w13.webp" width="543" height="369" alt="累充規劃畫面"></div><b data-en="Top-up planner">累充規劃</b><span data-en="Pick a tier, get a combo">選階段，自動湊組合</span></button><button type="button" data-full="img/hud3d/rank.webp"><div class="shot"><img loading="lazy" src="img/hud3d/w14.webp" width="543" height="369" alt="全服排行畫面"></div><b data-en="Ranking">全服排行</b><span data-en="Estimate your place">估自己的角色排第幾</span></button><button type="button" data-full="img/hud3d/versus.webp"><div class="shot"><img loading="lazy" src="img/hud3d/w15.webp" width="543" height="369" alt="和榜上的人比畫面"></div><b data-en="Compare">和榜上的人比</b><span data-en="See which stat is behind">差在哪條詞條</span></button><button type="button" data-full="img/hud3d/s4.webp"><div class="shot"><img loading="lazy" src="img/hud3d/w16.webp" width="543" height="369" alt="配裝出圖畫面"></div><b data-en="Build cards">配裝出圖</b><span data-en="Receipt, spectrum, radar">收據、光譜、雷達卡</span></button><button type="button"><div class="shot"><img loading="lazy" src="img/hud3d/w17.webp" width="543" height="369" alt="庫存搜尋畫面"></div><b data-en="Echo search">庫存搜尋</b><span data-en="By stat, grade or set">依詞條、評級、套裝找</span></button><button type="button"><div class="shot"><img loading="lazy" src="img/hud3d/w18.webp" width="543" height="369" alt="里程碑畫面"></div><b data-en="Milestones">里程碑</b><span data-en="Remember the day">哪天畢業都記得</span></button><button type="button"><div class="shot"><img loading="lazy" src="img/hud3d/w19.webp" width="543" height="369" alt="直播・隱形畫面"></div><b data-en="Streaming">直播・隱形</b><span data-en="Hide info or the HUD">遮個資，或讓直播看不到</span></button><button type="button"><div class="shot"><img loading="lazy" src="img/hud3d/w20.webp" width="543" height="369" alt="橫條・圓球畫面"></div><b data-en="Bar & bubble">橫條・圓球</b><span data-en="Shrink out of the way">縮小不擋畫面</span></button></div></section>
+<section class="in" id="guide"><h2 data-en="Three steps">三步就能用</h2><ol class="steps"><li><b data-en="Download">下載</b><span data-en="Get it from this page or the Microsoft Store.">從這頁或 Microsoft Store 安裝。</span></li><li><b data-en="Get a code, or skip">領授權碼，或先跳過</b><span data-en="Type /授權碼 in our &lt;a href=&quot;https://discord.gg/WWewHKwMwa&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;Discord&lt;/a&gt; for a free code, or start in guest mode.">到 <a href="https://discord.gg/WWewHKwMwa" target="_blank" rel="noopener">Discord</a> 輸入 /授權碼 免費領，也可以先用訪客模式。</span></li><li><b data-en="Click an Echo">回遊戲點聲骸</b><span data-en="Open the game first, then the HUD. Scores show up on their own.">先開鳴潮再開 HUD，分數會自己出現。</span></li></ol>
+</section>
+<section class="in faq" id="faq"><h2 data-en="FAQ">常見問題</h2><details><summary data-en="Does it modify the game?">會改到遊戲嗎？</summary><p data-en="No. Scoring only reads what’s on screen: no changed files, no game memory access, no auto-clicking. Full character sync has an optional fallback that reads network packets, and it only runs if you choose it. It’s a third-party tool, so please judge the risk yourself; official rules prevail.">不會。評分只看螢幕畫面，不改遊戲檔案、不讀寫遊戲記憶體，也不會自動點擊。「全角色同步」另有一個讀取網路封包的備用方案，只有你自己選了才會執行。這是第三方工具，使用風險請自行評估，規範以官方為準。</p></details><details><summary data-en="Is it free? Do I need to log in?">要錢嗎？一定要登入嗎？</summary><p data-en="Free. Guest mode works for damage tables and scoring. For per-character weights, get a free license code on Discord.">免費。沒有授權碼也能用訪客模式看傷害表和評分，角色專屬權重則要到 Discord 免費領授權碼。</p></details><details><summary data-en="Windows shows a warning?">Windows 跳出警告，怎麼辦？</summary><p data-en="Click “More info” then “Run anyway”, or use the Microsoft Store version.">按「其他資訊」→「仍要執行」。不想看到提示，可以改用 Microsoft Store 版本。</p></details><details><summary data-en="Nothing happens when I click an Echo?">點了聲骸沒反應？</summary><p data-en="Make sure the HUD isn’t covering the stats, then choose Rescan from the menu. Still stuck? Restart it as administrator.">先確認 HUD 沒有擋住聲骸數值，再到選單按「重新掃描」。還是不行，請用系統管理員身分重新開啟。</p></details><details><summary data-en="Will it slow my game?">遊戲會變卡嗎？</summary><p data-en="It idles while the screen is still. If you notice lag, set scan speed to power saving.">畫面沒變時它會休息。覺得卡的話，到設定把掃描速度調成省電。</p></details><details><summary data-en="Are damage numbers accurate?">傷害數字準嗎？</summary><p data-en="They use WutheringWavesUID formulas, counting each move once. Great for comparing, not a real DPS total.">用 WutheringWavesUID 的公式，每招各算一次。拿來比較很好用，不等於實戰總輸出。</p></details><details><summary data-en="Does it work on phones?">手機能用嗎？</summary><p data-en="The HUD is for PC. On a phone, use the &lt;a href='20260828.html'&gt;web analyzer&lt;/a&gt; with a character card.">HUD 只有電腦版。手機可以用<a href='20260828.html'>網頁版聲骸分析儀</a>，上傳角色卡就能評分。</p></details></section>
+<section class="in" id="video"><h2 data-en="Want the full walkthrough?">想看完整教學？</h2><p class="l" data-en="Click to play. Chinese narration.">點一下播放，從安裝到每個功能。</p><button class="yt" type="button" data-yt="FVb-5iigbaM" aria-label="播放教學影片"><img loading="lazy" src="https://i.ytimg.com/vi/FVb-5iigbaM/maxresdefault.jpg" onerror="this.src='img/hud-overview.webp'" alt=""><span></span></button></section>
+<section class="in end" id="download"><h2 data-en="Before your next Echo, &lt;em&gt;let it take a look&lt;/em&gt;">下次開聲骸前，<em>先讓它看一眼</em></h2><div class="row"><a class="btn gold dl-btn" data-dl data-tool="hud" href="https://github.com/992851qaz-bot/-/releases/latest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><span class="dl-txt"><b data-only="zh">立即下載</b><b data-only="en" data-cheer-label>Cheer for English</b><small data-only="zh"><span data-dl-name>GameZH HUD 安裝檔</span> · <span data-dl-size>Windows</span></small><small data-only="en">English version in development</small></span></a><a class="btn" data-only="zh" href="https://apps.microsoft.com/detail/9N19LCKX2NSW" target="_blank" rel="noopener">
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3h8.5v8.5H3zM12.5 3H21v8.5h-8.5zM3 12.5h8.5V21H3zM12.5 12.5H21V21h-8.5z"/></svg>
             Microsoft Store
-          </a>
-        <a class="btn" data-only="zh" href="https://drive.google.com/drive/folders/17pFcXxshUHvVkvNWgxLp6Lpw0tpbyRNR?usp=sharing" target="_blank" rel="noopener">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
-          Google 雲端下載
-        </a>
-        <a class="btn" href="https://discord.gg/WWewHKwMwa" target="_blank" rel="noopener">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-          <span data-en="Join our Discord">加入 Discord 領授權碼</span>
-        </a>
-      </div>
-    </div>
-  </section>
-</main>
-
-<footer>
-  <div class="wrap">
-    <p data-en="This is a fan-made third-party tool with no affiliation to, sponsorship from or endorsement by Kuro Games. It works by screen recognition: no game memory access, no game file changes, no macros. Please assess the risks of third-party tools yourself; the official interpretation of the rules is final. Images show sample data.">本工具為玩家自製的第三方輔助工具，與庫洛遊戲不存在關聯，亦未獲得其贊助或背書。透過畫面辨識運作，不讀寫遊戲記憶體、不修改遊戲檔案，也沒有巨集。第三方工具請自行評估風險，遊戲規範的最終解釋權屬於官方。圖中為示範資料。</p>
-    <p data-en="&lt;a href=&#x27;./&#x27;&gt;GAMEZH toolbox home&lt;/a&gt; · &lt;a href=&#x27;20260828.html&#x27;&gt;Web Echo Analyzer&lt;/a&gt; · &lt;a href=&#x27;https://discord.gg/WWewHKwMwa&#x27; target=&#x27;_blank&#x27; rel=&#x27;noopener&#x27;&gt;Discord&lt;/a&gt;"><a href="./">GAMEZH 鳴潮工具箱首頁</a> · <a href="20260828.html">網頁版聲骸分析儀</a> · <a href="https://discord.gg/WWewHKwMwa" target="_blank" rel="noopener">Discord</a></p>
-  </div>
-</footer>
-
-<div data-en-aria-label="Enlarged image" class="lb" id="lb" role="dialog" aria-modal="true" aria-label="圖片放大">
-  <button data-en-aria-label="Close" type="button" aria-label="關閉">✕</button>
-  <img alt="">
-</div>
-
-<script>
-(function () {
-  var lb = document.getElementById('lb'), lbImg = lb.querySelector('img');
-  function open(src, alt) {
-    lbImg.src = src; lbImg.alt = alt || '';
-    lb.classList.add('open'); document.body.classList.add('lock');
-    lb.scrollTop = 0;
-  }
-  function close() { lb.classList.remove('open'); document.body.classList.remove('lock'); lbImg.removeAttribute('src'); }
-  document.addEventListener('click', function (e) {
-    if (lb.classList.contains('open')) {
-      if (e.target === lb || e.target.closest('button')) close();
-      return;
-    }
-    var t = e.target.closest && e.target.closest('[data-full]');
-    if (t) {
-      var img = t.tagName === 'IMG' ? t : t.querySelector('img');
-      open(t.getAttribute('data-full'), img && img.alt);
-    }
-  });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && lb.classList.contains('open')) close(); });
-})();
-
-(function () {
-  document.addEventListener('click', function (e) {
-    var box = e.target.closest && e.target.closest('.yt[data-yt]');
-    if (!box || box.querySelector('iframe')) return;
-    var f = document.createElement('iframe');
-    f.src = 'https://www.youtube-nocookie.com/embed/' + box.getAttribute('data-yt') + '?autoplay=1&rel=0&playsinline=1';
-    f.title = 'GameZH 聲骸評分 HUD 介紹影片';
-    f.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
-    f.allowFullscreen = true;
-    box.innerHTML = ''; box.appendChild(f);
-  });
-})();
-</script>
-<script src="assets/waves.js?v=20261117h" defer></script>
-<script src="assets/flow-nav.js?v=20261117h" defer></script>
+          </a><a class="btn" href="https://discord.gg/WWewHKwMwa" target="_blank" rel="noopener">Discord</a></div></section>
+<footer class="foot"><p data-en="GameZH HUD is a fan-made third-party tool, not affiliated with or endorsed by Kuro Games. Images use sample or anonymized data; damage formulas come from WutheringWavesUID.">GameZH HUD 是玩家自製的第三方工具，與庫洛遊戲無關，亦未獲其贊助或背書。圖中為示範或已遮蔽個資的資料；傷害公式來自 WutheringWavesUID。</p><button class="mode" type="button"></button></footer>
+</div></main>
+<div class="lb" role="dialog" aria-modal="true" aria-label="圖片放大"><button type="button" aria-label="關閉">✕</button><img alt=""></div>
+<script src="assets/hud3d/hud3d.js?v=21"></script>
 <script src="assets/download.js?v=20261117h" defer></script>
 <script src="assets/cheer.js?v=20261123a" defer></script>
 </body>

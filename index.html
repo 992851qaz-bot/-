@@ -396,6 +396,9 @@
       .report .btn { width: 100%; min-height: 52px; }
     }
     @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; animation: none !important; } }
+      .demo3d { transform: perspective(1300px) rotateY(-14deg) rotateX(4deg); transition: transform .6s cubic-bezier(.2,.8,.2,1); }
+    .demo3d:hover { transform: perspective(1300px) rotateY(-3deg) rotateX(1deg); }
+    @media (max-width: 860px) { .demo3d { transform: none; } }
   </style>
 </head>
 <body>
@@ -431,7 +434,7 @@
       <div class="wrap hero-in">
         <img class="hero-logo" src="icons/logo.png" alt="GAMEZH" width="96" height="96">
         <div data-en="Wuthering Waves toolbox · FAN-MADE" class="eyebrow center">鳴潮玩家工具箱 · FAN-MADE</div>
-        <a class="ev-pill" id="evPill" data-only="zh" href="lottery.html"><i></i><span>4.0 開服慶・截圖抽愛彌絲限定鍵帽</span><b>活動詳情 →</b></a>
+        <a class="ev-pill" id="evPill" data-only="zh" href="lottery.html"><i></i><span>4.0 開服慶・截圖抽愛彌斯限定鍵帽</span><b>活動詳情 →</b></a>
         <script>if (Date.now() > Date.parse('2027-01-03T00:00:00+08:00')) document.getElementById('evPill').remove();</script>
         <h1 data-en="Build Echoes&lt;span&gt;without the guesswork.&lt;/span&gt;">養聲骸，<span>少走冤枉路。</span></h1>
         <p data-en="GAMEZH is a fan-made toolkit for Wuthering Waves with two ways to use it: &lt;b&gt;a full character check-up on the web&lt;/b&gt;, or &lt;b&gt;live Echo scoring on PC while you play&lt;/b&gt;. All free." class="lead">GAMEZH 是玩家自製的鳴潮工具，分成兩種用法：<b>網頁上幫整隻角色做健檢</b>，或是<b>電腦上邊玩邊幫聲骸打分</b>。全部免費。</p>
@@ -457,20 +460,18 @@
           </div>
         </div>
         <div class="route">
-          <a class="route-pic" href="exe.html" data-tool="hud" tabindex="-1"><img data-en-alt="Wuthering Waves inventory with the GameZH HUD floating beside the Echo list" src="img/hud-ingame.webp" width="1124" height="635" alt="鳴潮背包畫面，GameZH HUD 懸浮在聲骸列表旁邊"></a>
+          <a class="route-pic" href="exe.html" data-tool="hud" tabindex="-1"><img data-en-alt="Echo leveling screen with HUD score and advice right on the game" src="img/hud3d/home-hud.webp" width="1400" height="787" alt="鳴潮聲骸強化畫面，HUD 的分數和建議直接顯示在遊戲裡"></a>
           <div class="route-body">
             <div data-en="&lt;span&gt;B&lt;/span&gt;PC · Live in game" class="route-tag pc"><span>B</span>電腦版 · 遊戲中即時</div>
             <h2 data-en="Echo Score HUD">聲骸評分 HUD</h2>
             <p data-en="&quot;Should I keep leveling this Echo?&quot;" class="route-q">「這顆聲骸要不要繼續開？」</p>
-            <ul data-en="&lt;li&gt;Click an Echo in game; the score floats beside it&lt;/li&gt;
-              &lt;li&gt;Stop-or-continue tips and a max-level forecast before you spend materials&lt;/li&gt;
-              &lt;li&gt;Gear compare, stat gaps, one-click share cards&lt;/li&gt;">
-              <li>開著遊戲點一下聲骸，分數直接浮在畫面旁</li>
-              <li>止損建議、開滿落點圖，強化前就知道值不值得</li>
-              <li>換裝比分、面板缺什麼、一鍵匯出分享圖</li>
+            <ul data-en="&lt;li&gt;Click an Echo; the score appears right in the game&lt;/li&gt;&lt;li&gt;Tells you to stop when the rolls go bad&lt;/li&gt;&lt;li&gt;Before you pull: key sequences and weapon differences&lt;/li&gt;">
+              <li>點一下聲骸，分數直接長在遊戲畫面裡</li>
+              <li>開歪了會叫你停手，不浪費材料</li>
+              <li>抽之前先看：哪一鏈關鍵、換武器差多少</li>
             </ul>
             <div data-en="&lt;span&gt;Windows PC&lt;/span&gt;&lt;span&gt;English version in development&lt;/span&gt;" class="route-meta"><span>Windows 電腦</span><span>需下載安裝</span></div>
-            <div class="route-actions"><a class="btn gold dl-btn" data-dl data-tool="hud" href="https://github.com/992851qaz-bot/-/releases/latest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><span class="dl-txt"><b data-only="zh">立即下載</b><b data-only="en" data-cheer-label>Cheer for English</b><small data-only="zh"><span data-dl-name>GameZH HUD 安裝檔</span> · <span data-dl-size>Windows</span></small><small data-only="en">English version in development</small></span></a><a data-en="See features →" class="link" href="exe.html" data-tool="hud">看功能介紹 →</a></div>
+            <div class="route-actions"><a class="btn gold dl-btn" data-dl data-tool="hud" href="https://github.com/992851qaz-bot/-/releases/latest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><span class="dl-txt"><b data-only="zh">立即下載</b><b data-only="en" data-cheer-label>Cheer for English</b><small data-only="zh"><span data-dl-name>GameZH HUD 安裝檔</span> · <span data-dl-size>Windows</span></small><small data-only="en">English version in development</small></span></a><a class="link" href="exe.html" data-tool="hud" data-en="Try it in 3D →">進去玩 3D 演示 →</a></div>
           </div>
         </div>
       </div>
@@ -537,19 +538,19 @@
         <div>
           <div class="sec-head" style="margin-bottom:24px;">
             <span data-en="03 / B · Echo Score HUD" class="num">03 / B · 聲骸評分 HUD</span>
-            <h2 data-en="See where it lands&lt;br&gt;before you max it">還沒開滿，<br>就看得到它開滿會落在哪</h2>
-            <p data-en="A PC overlay: no more Alt + Tab to a calculator while farming Echoes.">電腦版懸浮工具，刷聲骸不用再 Alt + Tab 切視窗算分數。</p>
+            <h2 data-en="Skip the manual.&lt;br&gt;Play with it.">不用看說明書，<br>進去玩一遍</h2>
+            <p data-en="Every feature has a live demo. Just scroll.">每個功能都有會動的演示，往下滑就看得懂。</p>
           </div>
           <ul class="checks">
-            <li data-en="&lt;b&gt;One click, one score&lt;/b&gt;: it floats right beside the game."><span><b>點一下就有分數</b>：評分直接浮在遊戲畫面旁。</span></li>
-            <li data-en="&lt;b&gt;Stop-or-continue tip&lt;/b&gt;: keep leveling or farm a new one."><span><b>止損建議</b>：直接告訴你繼續開，還是換胚。</span></li>
-            <li data-en="&lt;b&gt;Max-level forecast&lt;/b&gt;: built on the official published odds."><span><b>開滿落點圖</b>：照官方公開機率算，一張圖看出值不值得。</span></li>
-            <li data-en="&lt;b&gt;Never touches game files&lt;/b&gt;: screen only, no macros, no memory access."><span><b>不改遊戲檔案</b>：只看畫面，沒有巨集、不讀記憶體。</span></li>
+            <li data-en="&lt;b&gt;Immersive mode&lt;/b&gt;: scores live in the game, no window in the way."><span><b>沉浸模式</b>：分數直接長在遊戲裡，沒有視窗擋畫面。</span></li>
+            <li data-en="&lt;b&gt;Keep or stop&lt;/b&gt;: see the ending early and stop in time."><span><b>強化建議</b>：還沒開滿就算好結局，歪了叫你停。</span></li>
+            <li data-en="&lt;b&gt;Damage table&lt;/b&gt;: key sequences, weapons and what to build next."><span><b>傷害表</b>：關鍵鏈、換武器、下一步練什麼。</span></li>
+            <li data-en="&lt;b&gt;And more&lt;/b&gt;: pull analysis, teams, rankings and share cards."><span><b>還有更多</b>：抽卡分析、矩陣編隊、全服排行、分享圖。</span></li>
           </ul>
-          <div class="route-actions"><a class="btn gold dl-btn" data-dl data-tool="hud" href="https://github.com/992851qaz-bot/-/releases/latest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><span class="dl-txt"><b data-only="zh">立即下載</b><b data-only="en" data-cheer-label>Cheer for English</b><small data-only="zh"><span data-dl-name>GameZH HUD 安裝檔</span> · <span data-dl-size>Windows</span></small><small data-only="en">English version in development</small></span></a><a data-en="Full overview →" class="link" href="exe.html" data-tool="hud">看完整介紹 →</a></div>
+          <div class="route-actions"><a class="btn gold dl-btn" data-dl data-tool="hud" href="https://github.com/992851qaz-bot/-/releases/latest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><span class="dl-txt"><b data-only="zh">立即下載</b><b data-only="en" data-cheer-label>Cheer for English</b><small data-only="zh"><span data-dl-name>GameZH HUD 安裝檔</span> · <span data-dl-size>Windows</span></small><small data-only="en">English version in development</small></span></a><a class="link" href="exe.html" data-tool="hud" data-en="Enter the 3D demo →">進入 3D 演示 →</a></div>
         </div>
-        <a data-en-aria-label="About the max-level forecast" href="exe.html#forecast" data-tool="hud" class="frame" aria-label="看開滿落點圖介紹">
-          <img data-en-alt="Forecast chart: keep going, 77.9% chance of A, expected 79.7 at max" src="img/hud-forecast.webp" width="973" height="682" alt="開滿落點圖：繼續開，達到 A 77.9%，開滿期望 79.7" loading="lazy">
+        <a data-en-aria-label="Enter the 3D demo" href="exe.html#damage" data-tool="hud" class="frame demo3d" aria-label="進入 3D 演示">
+          <video src="img/hud3d/dmg-chain.mp4" poster="img/hud3d/dmg-chain.webp" width="1770" height="1140" autoplay muted loop playsinline preload="none" style="display:block;width:100%;height:auto"></video>
         </a>
       </div>
     </section>
