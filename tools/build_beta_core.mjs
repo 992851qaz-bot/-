@@ -14,6 +14,7 @@ const ROOTS = `calculateEchoScore calculateEchoScoreSimple getSabcGrading getGra
   rank_calcSingleEntry rank_processWeights loadImage processImage getRoleElementByName getElementColor
   getCharacterBaseStats getWeaponStats getRoleAvatarUrl sonataName lookupRoleEN statLabel
   RESONATORS_PROFILE_PICTURE WEAPONS_PROFILE_PICTURE ATTRIBUTES_PROFILE_PICTURE ECHOES_PROFILE_PICTURE SUB_STAT_MAX_VALUES
+  grad_getRoleType grad_isDoubleHealer dps_processStats dps_parseNum dps_sum DPS_ROTATIONS DPS_API_URL fctValue IMITATE_MONICK getOfflineApiUrl
   ALLOWED_DOMAIN DEFAULT_GAS_URL LOOKUP_ROWS STAT_MAP MAIN_NAME_LIST SONATA_ZH_TO_EN ROLE_ZH_TO_EN
   syncProfilePicturesFromZHDatabase rank_calcTheoreticalMax safeSplit rank_getGrading getSubStatKey`.split(/\s+/);
 /* 替身：由 core-host.js 先宣告 */
@@ -54,7 +55,10 @@ const parts = [...new Map([...picked.values()].map((d) => [d.code, d])).values()
 if (process.argv.includes('--list')) {
   for (const [n, d] of [...picked].sort((a, b) => b[1].code.length - a[1].code.length)) console.log(String(d.code.length).padStart(8), n, '<-', why[n]);
 }
-const code = `/* 自動產生：node tools/build_beta_core.mjs。內容逐字取自 20260828.html，請勿手改。 */\n${parts.map((d) => d.code).join('\n')}\n`;
+/* 回報送出的網址在正式版裡是 submitFeedback 裡的四段字元碼，這裡照抄，不另外寫明文 */
+const codes = ['p1', 'p2', 'p3', 'p4'].map((n) => src.match(new RegExp(`const ${n} = (\\[[\\d, ]+\\]);`))[1]);
+let code = `/* 自動產生：node tools/build_beta_core.mjs。內容逐字取自 20260828.html，請勿手改。 */\n${parts.map((d) => d.code).join('\n')}\n`;
+code += `const FEEDBACK_CODES = [${codes.join(', ')}];\n`;
 acorn.parse(code, { ecmaVersion: 'latest' });
 writeFileSync(join(SITE, 'assets/beta/core.js'), code);
 console.log(`${picked.size} 個宣告，${(code.length / 1024).toFixed(0)} KB`);

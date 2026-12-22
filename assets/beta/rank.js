@@ -112,13 +112,14 @@
     }
     const builds = (role) => rank_weights[role] || [];
     /* 這個角色所有人的分數（由高到低），以及全體統計 */
-    async function table(role, build = 0) {
-      const key = role + '|' + build;
+    async function table(role, build = 0, mode = 'zh') {
+      const key = mode + '|' + role + '|' + build;
       if (scored.has(key)) return scored.get(key);
-      const g = await group(role), w = builds(role)[build] || builds(role)[0];
-      if (!g || !w) return null;
+      const g = await group(role), ww = mode === 'ww', w = !ww && (builds(role)[build] || builds(role)[0]);
+      if (!g || (ww ? !ww_role(role) : !w)) return null;
       const score = new Float64Array(g.n), pct = new Float64Array(g.n), echo = [];
       for (let i = 0; i < g.n; i++) {
+        if (ww) { const r = wwEntry(unpack(role, i)); score[i] = r.score; pct[i] = r.score / 2.5; for (const p of r.points) echo.push(p); continue; }
         const r = rank_calcSingleEntry(unpack(role, i), w);
         score[i] = r.score; pct[i] = r.pct;
         for (const d of r.detailEchoes) echo.push(d.score);
@@ -128,6 +129,18 @@
       if (scored.size > 6) scored.delete(scored.keys().next().value);
       scored.set(key, out);
       return out;
+    }
+    /* WWUID 標準：和 ui.js 的 evaluate 同一個算法 */
+    function wwEntry(d) {
+      const sets = new Map();
+      for (const e of d.echoes) { const s = String(e.c).split('-').slice(1).join('-').trim(); if (s) sets.set(s, (sets.get(s) || 0) + 1); }
+      const major = [...sets].sort((a, b) => b[1] - a[1])[0], calc = ww_calc(d.role, d.chain, major ? major[0] : ''), points = [];
+      for (const e of d.echoes) {
+        const main = fixMainStatName(String(e.m || '').split(',')[0]), subs = parseCloudSubs(e.s);
+        if (!main && !subs.length) continue;
+        points.push(ww_score(String(e.c).split('-')[0].trim(), main, subs.filter((s) => s.valid).map((s) => [/^(攻擊|生命|防禦)$/.test(s.name) && String(s.val).includes('%') ? s.name + '百分比' : s.name, parseFloat(s.val) || 0]), calc).points);
+      }
+      return { points, score: points.reduce((a, b) => a + b, 0) };
     }
     const top = (map, n, total) => [...map].sort((a, b) => b[1] - a[1]).slice(0, n).map(([name, c]) => ({ name, share: c / total }));
     const add = (map, key) => { if (key) map.set(key, (map.get(key) || 0) + 1); };
@@ -139,9 +152,10 @@
     }
     const methods = {
       ensure: ({ url, force }) => ensure(url, force),
-      alias: ({ map }) => { alias = map; },
-      async summary({ role, build }) {
-        const t = await table(role, build);
+      alias: ({ map }) => { alias = map; scored.clear(); },
+      wwuid: ({ data }) => { WW = data; for (const k of scored.keys()) if (k.startsWith('ww')) scored.delete(k); },
+      async summary({ role, build, mode }) {
+        const t = await table(role, build, mode);
         if (!t) return null;
         const n = t.g.n, weapons = new Map(), sets = new Map(), mains = { 1: new Map(), 3: new Map(), 4: new Map() }, mainTotal = { 1: 0, 3: 0, 4: 0 }, values = {}, best = {};
         const bins = new Array(20).fill(0), chains = new Array(7).fill(0), five = Math.min(5, n);
@@ -162,18 +176,18 @@
         for (const k in values) { const v = values[k].sort((a, b) => a - b), zero = n - v.length, mid = n >> 1; median[k] = mid < zero ? 0 : v[mid - zero]; }
         const q = (p) => (t.echo.length ? t.echo[Math.min(t.echo.length - 1, Math.floor(t.echo.length * p))] : 0);
         return { n, bins, chains: chains.map((c) => c / n), median, best, echo: { p50: q(.5), p75: q(.75), p90: q(.9) }, weapons: top(weapons, 6, n), sets: top(sets, 5, n),
-          mains: Object.fromEntries([4, 3, 1].map((c) => [c, top(mains[c], 4, mainTotal[c] || 1)])), builds: builds(role).map((b) => b.name), topScore: t.score[t.order[0]] || 0 };
+          mains: Object.fromEntries([4, 3, 1].map((c) => [c, top(mains[c], 4, mainTotal[c] || 1)])), builds: mode === 'ww' ? [] : builds(role).map((b) => b.name), topScore: t.score[t.order[0]] || 0 };
       },
       /* 名次算法和正式版 calculateLocalRankInfo 相同：自己在庫裡的那筆不算，用目前分數去排 */
-      async place({ role, uid, score }) {
-        const t = await table(role, 0);
+      async place({ role, uid, score, mode }) {
+        const t = await table(role, 0, mode);
         if (!t) return null;
         let above = 0, others = 0;
         for (let i = 0; i < t.g.n; i++) if (!uid || t.g.uid[i] !== uid) { others++; if (t.score[i] > score) above++; }
         return { rank: above + 1, total: others + 1 };
       },
-      async page({ role, build, offset, limit, find, weapon }) {
-        const t = await table(role, build);
+      async page({ role, build, offset, limit, find, weapon, mode }) {
+        const t = await table(role, build, mode);
         if (!t) return { rows: [], total: 0 };
         const needle = String(find || '').trim().toLowerCase(), hits = [];
         t.order.forEach((i, rank) => { if ((!needle || t.g.player[i].toLowerCase().includes(needle) || t.g.uid[i] === needle) && (!weapon || canon(meta.dict[t.g.weapon[i]]) === weapon)) hits.push([i, rank]); });
@@ -189,8 +203,8 @@
   let worker = null, seq = 0;
   const waiting = new Map(), rank = { info: null, error: '', loading: false, progress: null };
   function start() {
-    const functions = [rank_calcSingleEntry, rank_calcTheoreticalMax, rank_getGrading, rank_processWeights, safeSplit, fixMainStatName, levenshtein];
-    const source = `'use strict';const g_lang='zh';let rank_weights={};const RANK_MAX_VALS=${JSON.stringify(RANK_MAX_VALS)},MAIN_NAME_LIST=${JSON.stringify(MAIN_NAME_LIST)};\n${functions.join('\n')}\n(${body})();`;
+    const functions = [rank_calcSingleEntry, rank_calcTheoreticalMax, rank_getGrading, rank_processWeights, safeSplit, fixMainStatName, levenshtein, parseCloudSubs, ww_role, ww_calc, ww_score];
+    const source = `'use strict';const g_lang='zh';let rank_weights={};const RANK_MAX_VALS=${JSON.stringify(RANK_MAX_VALS)},MAIN_NAME_LIST=${JSON.stringify(MAIN_NAME_LIST)},WW_MAIN=${JSON.stringify(WW_MAIN)};let WW={roles:{}};\n${functions.join('\n')}\n(${body})();`;
     worker = new Worker(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })));
     worker.onmessage = ({ data }) => {
       if (data.event === 'progress') { rank.progress = data; if (GZ.hooks.rankProgress) GZ.hooks.rankProgress(data); return; }
@@ -203,7 +217,7 @@
   }
   function ask(method, args = {}) {
     if (!worker) start();
-    return new Promise((resolve, reject) => { const id = ++seq; waiting.set(id, { resolve, reject }); worker.postMessage({ ...args, id, method }); });
+    return new Promise((resolve, reject) => { const id = ++seq; waiting.set(id, { resolve, reject }); worker.postMessage({ mode: GZ.ww.mode, ...args, id, method }); });
   }
   let job = null;
   rank.load = (force) => {
@@ -216,5 +230,6 @@
   };
   rank.ask = ask;
   rank.alias = (map) => ask('alias', { map });
+  rank.wwuid = (data) => ask('wwuid', { data });
   GZ.rank = rank;
 })();

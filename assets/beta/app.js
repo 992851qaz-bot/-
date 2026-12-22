@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const { T, rank, ui, pages } = GZ;
-  const { esc, $, icon, fmt, roleName, stat, statKey, avatar, splitCost, grade, evaluate, echoPct, tiersOf, toast, dialog, confirmBox } = ui;
+  const { esc, $, icon, fmt, roleName, stat, statKey, avatar, splitCost, grade, evaluate, echoText, totalText, deltaText, isWw, tiersOf, toast, dialog, confirmBox } = ui;
   const BLOCKED = '714034316', errors = [];
   addEventListener('error', (e) => { if (e.message) errors.push(e.message + ' @' + (e.filename || '').split('/').pop() + ':' + e.lineno); });
   addEventListener('unhandledrejection', (e) => errors.push(String((e.reason && e.reason.message) || e.reason)));
@@ -18,7 +18,11 @@
   GZ.rankText = (p) => (p ? T(`正在下載全服資料：${ui.int(p.count)} 筆，${fmt(p.bytes / 1048576, 0)} MB`, `Loading server data: ${ui.int(p.count)} records`) : T('正在準備全服資料…', 'Preparing server data…'));
 
   /* ---- 路由 ---- */
-  const NAV = [['', 'users', '我的角色', 'Roster'], ['rank', 'trophy', '排行', 'Ranking'], ['library', 'grid', '聲骸庫', 'Library'], ['more', 'more', '更多', 'More']];
+  const NAV = [['', 'users', '我的角色', 'Roster'], ['rank', 'trophy', '排行', 'Ranking'], ['library', 'grid', '聲骸庫', 'Library'], ['teams', 'team', '編隊', 'Teams'], ['sim', 'dice', '模擬', 'Simulator'], ['more', 'more', '備份設定', 'Settings']];
+  /* 直接開到角色的某個分頁：用正在看的角色，沒有的話用分數最高的 */
+  const TOOL_TABS = [['report', 'check', '診斷建議', 'Report'], ['compare', 'bars', '和大家比', 'Compare'], ['damage', 'bolt', '傷害表', 'Damage'], ['dps', 'clock', 'DPS 循環', 'DPS'], ['share', 'image', '分享圖', 'Share']];
+  let lastId = '';
+  const bestId = () => { const list = GZ.roster(GZ.uid()); if (lastId && find(lastId)) return lastId; const top = list.map((h) => [h.id, evaluate(h).pct]).sort((a, b) => b[1] - a[1])[0]; return top ? String(top[0]) : 'demo'; };
   const find = (id) => (id === 'demo' ? pages.DEMO : GZ.history().find((h) => String(h.id) === id));
   function route() {
     const [path, query = ''] = location.hash.replace(/^#\/?/, '').split('?'), [page = '', id = '', tab = 'report'] = path.split('/');
@@ -28,30 +32,47 @@
   function render() {
     const r = route(), main = $('#main'), active = r.page === 'c' ? '' : r.page;
     document.documentElement.lang = g_lang === 'en' ? 'en' : 'zh-Hant-TW';
-    $('#nav').innerHTML = `<a class="logo" href="#/">GAMEZH<small>${T('測試版', 'Beta')}</small></a>${NAV.map(([p, ic, zh, en]) => `<a class="item" href="#/${p}"${p === active ? ' aria-current="page"' : ''}>${icon(ic)}${T(zh, en)}</a>`).join('')}`;
+    $('#nav').innerHTML = `<a class="logo" href="#/">GAMEZH<small>${T('測試版', 'Beta')}</small></a>${NAV.map(([p, ic, zh, en], i) => `<a class="item${i > 3 ? ' wide' : ''}" href="#/${p}"${p === active ? ' aria-current="page"' : ''}>${icon(ic)}${T(zh, en)}</a>`).join('')}<button type="button" class="item wide" data-act="feedback">${icon('flag')}${T('回報', 'Report')}</button><button type="button" class="item thin" data-act="all">${icon('more')}${T('全部', 'All')}</button>`;
     if (!ready) { main.innerHTML = failed ? `<div class="empty"><p>${T('評分資料載入失敗：', 'Could not load scoring data: ')}${esc(failed)}</p><button type="button" class="btn pri" data-act="reload">${T('再試一次', 'Retry')}</button></div>` : `<p class="boot">${T('正在載入評分資料…', 'Loading scoring data…')}</p>`; return; }
     const item = r.page === 'c' ? find(r.id) : null;
     if (item) {
+      if (item.id !== 'demo') { lastId = String(item.id); if (!GZ.tools.sim.subs.length) GZ.tools.sim.role = ui.canScore(item.global.role) ? item.global.role : GZ.tools.sim.role; }
       g_globalData = item.global; g_chains = item.chains; g_echoesData = item.echoes; g_currentUserUid = String(item.global.uid || '');
-      g_selectedBuildIdx = evaluate(item).index || 0;
+      g_selectedBuildIdx = ui.evaluateZh(item).index || 0;
       if (rank.info === null && !rank.loading && !rank.error && r.tab !== 'damage' && GZ.autoRank()) setTimeout(loadRank, 50);
     }
-    if (r.page === 'c' && r.tab === 'damage' && shown === r.key && $('#damage')) return; // 傷害表自己管理畫面
+    if (r.page === 'c' && r.tab === 'damage' && shown === r.key && $('#damage')) return strip(r); // 傷害表自己管理畫面
     const focus = document.activeElement && document.activeElement.id, caret = focus && document.activeElement.selectionStart;
-    main.innerHTML = jobBar() + (r.page === 'c' ? (item ? GZ.character(item, r.tab) : `<div class="empty"><p>${T('找不到這筆紀錄，可能已經被移除。', 'Record not found.')}</p><a class="btn" href="#/">${T('回到我的角色', 'Back to roster')}</a></div>`) : r.page === 'rank' ? pages.ranking(r.query) : r.page === 'library' ? pages.library() : r.page === 'more' ? pages.more() : pages.home());
+    main.innerHTML = jobBar() + (r.page === 'c' ? (item ? GZ.character(item, r.tab) : `<div class="empty"><p>${T('找不到這筆紀錄，可能已經被移除。', 'Record not found.')}</p><a class="btn" href="#/">${T('回到我的角色', 'Back to roster')}</a></div>`) : r.page === 'rank' ? pages.ranking(r.query) : r.page === 'library' ? pages.library(r.query) : r.page === 'teams' ? GZ.tools.teams() : r.page === 'sim' ? GZ.tools.simulator() : r.page === 'more' ? pages.more() : pages.home());
     if (r.page === 'rank' && rank.info === null && !rank.loading && !rank.error && GZ.autoRank()) setTimeout(loadRank, 50);
+    strip(r);
     if (focus && focus !== 'main') { const el = document.getElementById(focus); if (el && el !== document.activeElement) { el.focus({ preventScroll: true }); if (caret != null && el.setSelectionRange) el.setSelectionRange(caret, caret); } }
     if (item && r.tab === 'damage') mountDamage();
     if (shown !== r.key) { if (shown) { scrollTo(0, 0); } shown = r.key; }
     document.title = (item ? roleName(item.global.role) + '｜' : '') + T('GAMEZH 測試版', 'GAMEZH Beta');
   }
+  /* 角色切換列：在角色、排行、聲骸庫都能直接點頭像換人，停留在同一個分頁 */
+  let stripHtml = '';
+  function strip(r) {
+    const list = ['c', 'rank', 'library'].includes(r.page) ? GZ.roster(GZ.uid()) : [], cur = r.page === 'c' ? r.id : '', item = cur && find(cur), role = item ? item.global.role : r.page === 'rank' ? pages.view.role || r.query.role : pages.lib.role;
+    const html = list.length < 2 ? '' : list.map((h) => ({ h, ev: evaluate(h) })).sort((a, b) => b.ev.pct - a.ev.pct).map(({ h, ev }) => {
+      const n = h.global.role, to = r.page === 'c' ? `#/c/${encodeURIComponent(h.id)}/${r.tab}` : r.page === 'rank' ? '#/rank?role=' + encodeURIComponent(n) : '#/library?role=' + encodeURIComponent(n);
+      return `<a href="${to}"${n === role ? ' aria-current="true"' : ''} title="${esc(roleName(n))}">${avatar(n, 'b-av b-s')}<span>${esc(roleName(n))}<small class="${grade(ev.pct).cls}">${ev.missing ? '–' : totalText(ev.pct, 0)}</small></span></a>`; }).join('');
+    const el = $('#strip');
+    if (html !== stripHtml) { const x = el.scrollLeft; stripHtml = html; el.innerHTML = html; el.hidden = !html; el.scrollLeft = x; const on = el.querySelector('[aria-current]'); if (!on && r.page === 'library') el.scrollLeft = 0; if (on) el.scrollLeft = Math.max(0, on.offsetLeft - el.clientWidth / 2 + on.offsetWidth / 2); }
+  }
+  function allTools() {
+    const id = encodeURIComponent(bestId()), go = (href, ic, t) => `<a href="${href}" data-close>${icon(ic)}<span>${t}</span></a>`;
+    dialog(T('全部功能', 'All features'), `<div class="allg">${NAV.map(([p, ic, zh, en]) => go('#/' + p, ic, T(zh, en))).join('')}${TOOL_TABS.map(([t, ic, zh, en]) => go(`#/c/${id}/${t}`, ic, T(zh, en))).join('')}<button type="button" data-value="feedback">${icon('flag')}<span>${T('回報問題', 'Report a problem')}</span></button><button type="button" data-value="palette">${icon('search')}<span>${T('搜尋', 'Search')}</span></button></div>`, { cls: 'sheet', onOpen: (el) => { el.addEventListener('click', (e) => { const a = e.target.closest('a[href]'); if (a) { e.preventDefault(); el.dataset.go = a.getAttribute('href'); } }, true); el.addEventListener('close', () => { go2 = el.dataset.go || ''; }); } }).then((v) => { if (go2) location.hash = go2; else if (v) acts[v](); go2 = ''; });
+  }
+  let go2 = '';
   let queued = 0;
   GZ.hooks.refresh = () => { if (!queued) queued = requestAnimationFrame(() => { queued = 0; render(); }); };
   addEventListener('hashchange', render);
 
   function top() {
     $('#top').innerHTML = `<form data-form="go"><label class="sr" for="go">${T('UID 或圖片網址', 'UID or image link')}</label><input class="in" id="go" name="q" autocomplete="off" placeholder="${T('輸入 UID，或貼上角色圖網址', 'UID or image link')}"><button class="btn">${T('分析', 'Go')}</button></form>
-      <div class="state"><button type="button" class="btn" data-act="palette">${icon('search')}<span class="txt">${T('搜尋', 'Search')} <span class="b-mut">Ctrl K</span></span></button></div>`;
+      <div class="state"><span class="wide">${GZ.modeSwitch()}</span><button type="button" class="btn thin" data-act="score-mode" data-mode="${isWw() ? 'zh' : 'ww'}" aria-label="${T(`評分標準：${isWw() ? 'WWUID' : 'GAME ZH'}，點一下切換`, `Scoring: ${isWw() ? 'WWUID' : 'GAME ZH'}. Tap to switch`)}">${isWw() ? 'WWUID' : 'GAME ZH'}${icon('sync')}</button><button type="button" class="btn wide" data-act="palette">${icon('search')}<span class="txt">${T('搜尋', 'Search')} <span class="b-mut">Ctrl K</span></span></button></div>`;
   }
 
   /* ---- 傷害表：直接用現有模組，只載入一次 ---- */
@@ -63,7 +84,7 @@
       if (!window.GZDamage) {
         slot.innerHTML = `<p class="empty">${T('正在載入傷害表…', 'Loading damage table…')}</p>`;
         if (!$('#damage-css')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.id = 'damage-css'; l.href = 'assets/damage/damage.css?v=3'; document.head.append(l); }
-        await script('assets/damage/damage.js?v=3');
+        await script('assets/beta/damage.js?v=4');
       }
       if (!damageRoot) damageRoot = document.createElement('div');
       const now = $('#damage');
@@ -114,7 +135,7 @@
   });
 
   async function askRole(name) {
-    const v = await dialog(T('選擇角色', 'Choose character'), `<p style="margin-bottom:12px">${T(`圖片辨識到「${esc(name || '空白')}」，請選正確的角色。`, `Read as "${esc(name)}". Pick the right character.`)}</p><div class="opts">${g_weightNames.map((n) => `<button type="button" class="btn" data-value="${esc(n)}">${avatar(n, 'b-av b-s')}${esc(roleName(n))}</button>`).join('')}</div>`);
+    const v = await dialog(T('選擇角色', 'Choose character'), `<p style="margin-bottom:12px">${T(`圖片辨識到「${esc(name || '空白')}」，請選正確的角色。`, `Read as "${esc(name)}". Pick the right character.`)}</p><div class="opts">${ui.roleList().map((n) => `<button type="button" class="btn" data-value="${esc(n)}">${avatar(n, 'b-av b-s')}${esc(roleName(n))}</button>`).join('')}</div>`);
     return v || '';
   }
   GZ.hooks.pickWeapon = async (name, list) => {
@@ -138,7 +159,7 @@
     const g = g_globalData, echoes = g_echoesData, chains = g_chains;
     g._imageUrl = url;
     for (const e of echoes) { const c = splitCost(e); if (c.set) e.cost = `${c.cost}-${c.set}`; } // 簡繁兩個圖示範本長得一樣，統一存成繁體
-    if (!g_weightNames.includes(g.role)) {
+    if (!ui.roleList().includes(g.role)) {
       const near = g.role === '漂泊者' ? '' : g_weightNames.find((n) => [...new Set(g.role || '')].filter((c) => n.includes(c)).length >= 2);
       g.role = near || (await askRole(g.role)) || g.role;
     }
@@ -170,15 +191,15 @@
     const box = dialog(fixing ? T('檢查並上傳', 'Review and upload') : T('修改／試算', 'Edit / try'), '<div id="ed"></div>', { onOpen: (x) => { el = x; draw(); } });
     function live() {
       const ev = evaluate(work), d = ev.pct - before.pct, r = ev.echoes[at];
-      $('.live', el).innerHTML = `<span class="big num">${fmt(ev.pct)}%</span><span class="badge ${grade(ev.pct).cls}">${grade(ev.pct).letter}</span><span class="${d > .05 ? 'b-good' : d < -.05 ? 'b-bad' : 'b-mut'}">${Math.abs(d) < .05 ? T('和原本相同', 'No change') : (d > 0 ? '+' : '') + fmt(d) + '%'}</span><span class="sub">${T('這顆', 'This echo')} ${fmt(echoPct(r))}%</span>`;
-      el.querySelectorAll('[data-pts]').forEach((x) => { const s = work.echoes[at].subs[x.dataset.pts], w = (ev.weights || {})[statKey(s)] || 0; x.textContent = s.valid ? '+' + fmt((parseFloat(s.val) || 0) * w * 1.25) : '!'; });
+      $('.live', el).innerHTML = `<span class="big num">${totalText(ev.pct)}</span><span class="badge ${grade(ev.pct).cls}">${grade(ev.pct).letter}</span><span class="${d > .05 ? 'b-good' : d < -.05 ? 'b-bad' : 'b-mut'}">${Math.abs(d) < .05 ? T('和原本相同', 'No change') : deltaText(d)}</span><span class="sub">${T('這顆', 'This echo')} ${echoText(r)}</span>`;
+      el.querySelectorAll('[data-pts]').forEach((x) => { const s = work.echoes[at].subs[x.dataset.pts], v = ev.unit ? ev.unit(statKey(s), parseFloat(s.val) || 0, work.echoes[at]) * ev.k : 0; x.textContent = s.valid ? '+' + fmt(v) : '!'; });
     }
     function draw() {
       const e = work.echoes[at], c = splitCost(e), root = $('#ed', el);
       e.subs = e.subs || []; while (e.subs.length < 5) e.subs.push({ name: '', val: '', valid: false, blank: true });
       const opt = (v, cur, label = v) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(label || '—')}</option>`;
       root.innerHTML = `<div class="live" aria-live="polite"></div>
-        ${fixing ? `<div class="ed" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"><label><span class="b-mut">${T('角色', 'Character')}</span><select id="ed-role">${g_weightNames.includes(work.global.role) ? '' : opt('', '', T('請選擇', 'Choose'))}${g_weightNames.map((n) => opt(n, work.global.role, roleName(n))).join('')}</select></label><label><span class="b-mut">UID</span><input class="in" id="ed-uid" inputmode="numeric" maxlength="9" value="${esc(work.global.uid)}"></label><label><span class="b-mut">${T('武器', 'Weapon')}</span><input class="in" id="ed-weapon" value="${esc(work.global.weapon)}"></label><label><span class="b-mut">${T('共鳴鏈', 'Chain')}</span><select id="ed-chain">${[0, 1, 2, 3, 4, 5, 6].map((n) => opt(String(n), String(work.chains.filter(Boolean).length))).join('')}</select></label></div>` : ''}
+        ${fixing ? `<div class="ed" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"><label><span class="b-mut">${T('角色', 'Character')}</span><select id="ed-role">${ui.roleList().includes(work.global.role) ? '' : opt('', '', T('請選擇', 'Choose'))}${ui.roleList().map((n) => opt(n, work.global.role, roleName(n))).join('')}</select></label><label><span class="b-mut">UID</span><input class="in" id="ed-uid" inputmode="numeric" maxlength="9" value="${esc(work.global.uid)}"></label><label><span class="b-mut">${T('武器', 'Weapon')}</span><input class="in" id="ed-weapon" value="${esc(work.global.weapon)}"></label><label><span class="b-mut">${T('共鳴鏈', 'Chain')}</span><select id="ed-chain">${[0, 1, 2, 3, 4, 5, 6].map((n) => opt(String(n), String(work.chains.filter(Boolean).length))).join('')}</select></label></div>` : ''}
         <nav class="b-tabs" style="margin:14px 0 0">${work.echoes.map((x, i) => `<a href="#" role="button" data-at="${i}"${i === at ? ' aria-current="true"' : ''}>${i + 1}. ${esc(splitCost(x).cost)}C${hasErrors([{ subs: (x.subs || []).filter((s) => !s.blank) }]) ? ' !' : ''}</a>`).join('')}</nav>
         <div class="ed"><div class="ln" style="grid-template-columns:5.500em minmax(0,1fr)"><select id="ed-cost" aria-label="Cost">${['4', '3', '1'].map((x) => opt(x, c.cost, x + 'C')).join('')}</select><select id="ed-set" aria-label="${T('套裝', 'Set')}">${[...new Set([c.set, ...sets])].map((s) => opt(s, c.set, sonataName(s))).join('')}</select></div>
         <div class="ln" style="grid-template-columns:minmax(0,1fr)"><select id="ed-m1" aria-label="${T('主詞條', 'Main stat')}">${[...new Set([e.main1, '暴擊', '暴擊傷害', '攻擊', '生命', '防禦', '共鳴效率', '治療效果加成', ...MAIN_NAME_LIST.filter((m) => /^..傷害加成$/.test(m))])].map((m) => opt(m, e.main1, ui.mainStat(m))).join('')}</select></div>
@@ -208,7 +229,7 @@
           el.close('saved'); await box; location.hash = `#/c/${out.id}/report`; return toast(T('已存成試算稿，不會上傳', 'Draft saved. It is never uploaded.'), 'ok');
         }
         if (!/^\d{9}$/.test(String(out.global.uid))) return toast(T('UID 要剛好 9 位數', 'A UID has exactly 9 digits'), 'bad');
-        if (!g_weightNames.includes(out.global.role)) return toast(T('請選擇角色', 'Choose a character'), 'bad');
+        if (!ui.roleList().includes(out.global.role)) return toast(T('請選擇角色', 'Choose a character'), 'bad');
         const bad = out.echoes.findIndex((x) => hasErrors([x]));
         if (bad >= 0) { at = bad; draw(); return toast(T(`第 ${bad + 1} 顆還有錯誤或重複的詞條`, `Echo ${bad + 1} still has invalid or duplicate stats`), 'bad'); }
         go.disabled = true; out.uploadStatus = 'pending'; GZ.save(out);
@@ -224,7 +245,9 @@
     const mine = GZ.roster(GZ.uid()), items = [
       ...mine.map((h) => ({ t: roleName(h.global.role), k: h.global.role + ' ' + lookupRoleEN(h.global.role), n: T('我的角色', 'My character'), av: h.global.role, go: `#/c/${encodeURIComponent(h.id)}/report` })),
       ...NAV.map(([p, ic, zh, en]) => ({ t: T(zh, en), k: zh + ' ' + en, n: T('頁面', 'Page'), ic, go: '#/' + p })),
-      ...[['備份與還原', 'Backup and restore'], ['語言', 'Language'], ['清除快取', 'Clear cache'], ['傷害模擬 DPS 矩陣編隊 分享圖片', 'Simulator, matrix, share image']].map(([zh, en]) => ({ t: T(zh, en), k: zh + ' ' + en, n: T('更多', 'More'), ic: 'more', go: '#/more' })),
+      { t: T('回報問題或建議', 'Report a problem'), k: '回報 意見 錯誤 bug feedback', n: T('功能', 'Feature'), ic: 'flag', act: 'feedback' },
+      ...TOOL_TABS.map(([t, ic, zh, en]) => ({ t: T(zh, en), k: zh + ' ' + en + (t === 'damage' ? ' 傷害' : ''), n: T('功能', 'Feature'), ic, go: `#/c/${encodeURIComponent(bestId())}/${t}` })),
+      ...[['備份與還原', 'Backup and restore'], ['語言', 'Language'], ['清除快取', 'Clear cache']].map(([zh, en]) => ({ t: T(zh, en), k: zh + ' ' + en, n: T('備份設定', 'Settings'), ic: 'more', go: '#/more' })),
       ...g_weightNames.map((r) => ({ t: T(`${r}排行`, roleName(r) + ' ranking'), k: r + ' ' + lookupRoleEN(r) + ' 排行 ranking', n: T('排行', 'Ranking'), av: r, go: '#/rank?role=' + encodeURIComponent(r) })),
     ];
     let hits = [], at = 0;
@@ -237,7 +260,7 @@
       input.setAttribute('aria-activedescendant', hits.length ? 'p' + at : '');
       const cur = list.querySelector('[aria-selected=true]'); if (cur) cur.scrollIntoView({ block: 'nearest' });
     };
-    const go = async (i) => { if (!hits[i]) return; const to = hits[i].go; box.el.close('go'); await box; location.hash = to; };
+    const go = async (i) => { if (!hits[i]) return; const hit = hits[i]; box.el.close('go'); await box; if (hit.act) acts[hit.act](); else location.hash = hit.go; };
     input.oninput = () => { at = 0; draw(); };
     input.onkeydown = (e) => { if (e.isComposing) return; if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); at = (at + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % (hits.length || 1); draw(); } else if (e.key === 'Enter') { e.preventDefault(); go(at); } };
     list.onclick = (e) => { const b = e.target.closest('[data-i]'); if (b) go(+b.dataset.i); };
@@ -245,9 +268,24 @@
   }
 
   /* ---- 事件 ---- */
+  async function setMode(mode) {
+    if (mode === 'ww') try { await GZ.ww.load(); } catch (e) { return toast(T('WWUID 權重載入失敗：', 'Could not load WWUID weights: ') + e.message, 'bad'); }
+    const changed = mode !== GZ.ww.mode;
+    GZ.ww.choose(mode); Object.assign(pages.view, { build: 0, page: 0, open: null }); GZ.tools.resetSim();
+    const at = document.activeElement && document.activeElement.dataset.mode; top(); render();
+    const again = at && [...document.querySelectorAll('#top [data-mode]')].find((x) => x.offsetParent && (x.dataset.mode === mode || x.classList.contains('thin'))); if (again) again.focus();
+    if (changed) toast(T(`評分改用 ${mode === 'ww' ? 'WWUID' : 'GAME ZH'}`, `Scoring with ${mode === 'ww' ? 'WWUID' : 'GAME ZH'}`), 'ok');
+  }
+  /* 第一次使用先問評分標準；沒選就關掉的話先用 GAME ZH，下次再問 */
+  async function askMode() {
+    const card = (mode, name, tag, lines) => `<button type="button" class="modec" data-value="${mode}"><b>${name}${tag ? ` <span class="badge">${tag}</span>` : ''}</b>${lines.map((x) => `<span>${x}</span>`).join('')}</button>`;
+    const v = await dialog(T('要用哪一種評分標準？', 'Which scoring standard?'), `<div class="modes">${card('zh', 'GAME ZH', T('推薦', 'Recommended'), [T('只看副詞條，判斷這顆刷得好不好', 'Substats only: how good the rolls are'), T('用百分比顯示，等級 S+、S、A、B、C', 'Shown as a percentage, S+ to C'), T('和 GAME ZH 排行同一套', 'Same as the GAME ZH ranking')])}${card('ww', 'WWUID', '', [T('主詞條和副詞條一起算', 'Main stats and substats together'), T('單顆 50 分、總分 250 分，等級 SSS 到 C', '50 per echo, 250 total, SSS to C'), T('和 WutheringWavesUID 機器人同一套', 'Same as the WutheringWavesUID bot')])}</div><p class="b-mut" style="margin-top:14px">${T('兩種算法和級距不同，分數不能互相比較。之後隨時可以在畫面上方切換。', 'The two use different formulas and grades, so scores are not comparable. Switch any time at the top.')}</p>`);
+    if (v) setMode(v);
+  }
   const current = () => find(route().id);
   const acts = {
-    palette, 'rank-load': () => loadRank(!!rank.info), reload: () => boot(),
+    palette, all: allTools, feedback: () => GZ.tools.feedback(current(), errors), 'rank-load': () => loadRank(!!rank.info), reload: () => boot(),
+    'score-mode': (b) => setMode(b.dataset.mode),
     edit: () => { const it = current(); if (it) edit(it); },
     async delete() { const it = current(); if (it && await confirmBox(T('移除這筆紀錄？', 'Remove this record?'), T('只會從這台裝置移除。已上傳的紀錄，下次載入 UID 會再出現。', 'Removes it from this device only. Uploaded records return next time you load the UID.'), T('移除', 'Remove'), true)) { GZ.remove(it.id); location.hash = '#/'; } },
     'rank-page': (b) => { pages.view.page += +b.dataset.step; pages.view.open = null; render(); scrollTo(0, 0); },
@@ -258,18 +296,26 @@
     export() { const a = document.createElement('a'), d = new Date(), p = (n) => String(n).padStart(2, '0'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'gamezh', ts: Date.now(), data: GZ.dump() })], { type: 'application/json' })); a.download = `gamezh-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); },
     import() { const f = document.createElement('input'); f.type = 'file'; f.accept = '.json,application/json'; f.onchange = async () => { if (!f.files[0]) return; try { const text = await f.files[0].text(); if (!await confirmBox(T('從檔案還原？', 'Restore from file?'), T('目前的紀錄會換成檔案內容，還原前會先自動備份。', 'Current records are replaced. A backup is made first.'), T('還原', 'Restore'))) return; await GZ.importFile(text); location.reload(); } catch (e) { toast(e instanceof SyntaxError ? T('檔案讀不懂，請確認是匯出的 .json', 'Not a valid backup file') : e.message, 'bad'); } }; f.click(); },
     flush() { ['ww_wc', 'ww_zh_db_cache'].forEach((k) => localStorage.removeItem(k)); indexedDB.deleteDatabase('gamezh-beta-rank'); setTimeout(() => location.reload(), 200); },
-    async diag() { const text = [`GAMEZH beta`, new Date().toLocaleString(), navigator.userAgent, `${innerWidth}×${innerHeight} @${devicePixelRatio}`, `page ${route().page || 'home'}/${route().tab}`, `weights ${g_weightNames.length}`, `rank ${rank.info ? rank.info.total : rank.error || '-'}`, `records ${GZ.history().length}`, 'errors:', ...errors.slice(-15)].join('\n'); try { await navigator.clipboard.writeText(text); toast(T('已複製', 'Copied'), 'ok'); } catch (e) { dialog(T('診斷資訊', 'Diagnostics'), `<textarea class="in" readonly>${esc(text)}</textarea>`); } },
+    async diag() { const text = [`GAMEZH beta`, new Date().toLocaleString(), navigator.userAgent, `${innerWidth}×${innerHeight} @${devicePixelRatio}`, `page ${route().page || 'home'}/${route().tab}`, `weights ${g_weightNames.length} / score ${GZ.ww.mode}`, `rank ${rank.info ? rank.info.total : rank.error || '-'}`, `records ${GZ.history().length}`, 'errors:', ...errors.slice(-15)].join('\n'); try { await navigator.clipboard.writeText(text); toast(T('已複製', 'Copied'), 'ok'); } catch (e) { dialog(T('診斷資訊', 'Diagnostics'), `<textarea class="in" readonly>${esc(text)}</textarea>`); } },
   };
   const refreshBackups = () => { GZ.dropResource('backups'); render(); };
-  addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b && !b.disabled && acts[b.dataset.act]) acts[b.dataset.act](b); });
+  addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]'), name = b && b.dataset.act;
+    if (!b || b.disabled) return;
+    if (acts[name]) acts[name](b);
+    else if (GZ.tools.acts[name]) { const out = GZ.tools.acts[name](b, current()); if (out === undefined) render(); }
+  });
   addEventListener('submit', (e) => { if (e.target.dataset.form !== 'go') return; e.preventDefault(); const input = e.target.elements.q; if (submit(input.value) !== false) input.value = ''; });
   addEventListener('change', (e) => {
-    const { id, value } = e.target, { view, lib } = pages;
+    const { id, value } = e.target, { view, lib } = pages, tool = e.target.closest('dialog') ? null : GZ.tools.change(e);
+    if (tool === true) return render();
+    if (tool === false) return;
     if (id === 'build') ui.picks.set(e.target.dataset.role, +value);
     else if (id === 'sort') GZ.write('gzbeta_sort', JSON.stringify(value));
     else if (id === 'rk-role') { history.replaceState(null, '', '#/rank?role=' + encodeURIComponent(value)); shown = route().key; }
     else if (id === 'rk-build') Object.assign(view, { build: +value, page: 0, open: null });
     else if (id === 'rk-weapon') Object.assign(view, { weapon: value, page: 0, open: null });
+    else if (id === 'lb-role') { lib.role = value; lib.limit = 40; history.replaceState(null, '', '#/library' + (value ? '?role=' + encodeURIComponent(value) : '')); }
     else if (/^lb-/.test(id)) { lib[id.slice(3)] = value; lib.limit = 40; }
     else if (id === 'lang') { g_lang = value; localStorage.setItem('ww_lang', value); top(); }
     else if (id === 'auto-rank') GZ.write('gzbeta_autorank', value);
@@ -283,8 +329,10 @@
   async function boot() {
     failed = ''; top(); render();
     GZ.loadIcons().then(() => rank.alias(ui.aliases())).then(() => { GZ.clearRankCache(); GZ.hooks.refresh(); }, () => {}); // 圖示晚點到沒關係
-    try { await GZ.loadWeights(); ready = true; } catch (e) { failed = e.message; }
+    const ww = GZ.ww.load().then(() => rank.wwuid(WW)).then(() => rank.alias(ui.aliases()));
+    try { await Promise.all([GZ.loadWeights(), GZ.ww.mode === 'ww' ? ww : void ww.then(() => ready && GZ.hooks.refresh(), () => {})]); ready = true; } catch (e) { failed = e.message; }
     render(); GZ.dailyBackup();
+    if (ready && !GZ.ww.asked()) askMode();
   }
   boot();
 })();

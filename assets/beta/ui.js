@@ -10,13 +10,20 @@
     grid: 'M4 4h6.500v6.500H4zM13.500 4H20v6.500h-6.500zM4 13.500h6.500V20H4zM13.500 13.500H20V20h-6.500z',
     more: 'M4 7h16M4 12h16M4 17h10',
     search: 'M10.500 17a6.500 6.500 0 1 0 0-13 6.500 6.500 0 0 0 0 13ZM15.500 15.500 20 20',
+    team: 'M12 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM5 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM19 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM12 10v5M8 16h8', dice: 'M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1ZM8.500 8.500v.1M15.500 8.500v.1M12 12v.1M8.500 15.500v.1M15.500 15.500v.1', flag: 'M5 21V4h12l-2 4 2 4H5', bolt: 'M13 3 5 14h6l-1 7 8-11h-6l1-7Z', clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 7v5l3.500 2', image: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 4M15.500 9v.1', bars: 'M5 20V10M12 20V4M19 20v-7',
     back: 'M14.500 5 8 12l6.500 7', next: 'm9.500 5 6.500 7-6.500 7', close: 'M6 6l12 12M18 6 6 18', edit: 'M4 20h4L19 9l-4-4L4 16v4Z', trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
     check: 'm5 12.500 4.500 4.500L19 7.500', warn: 'M12 4 2.500 20h19L12 4ZM12 10v5M12 17.500v.5', up: 'M12 19V5M6 11l6-6 6 6', out: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', sync: 'M19.500 9A8 8 0 0 0 5 8M4.500 15A8 8 0 0 0 19 16M5 4v4h4M19 20v-4h-4',
   };
   const icon = (name) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[name]}"/></svg>`;
   const fmt = (n, d = 1) => (Number.isFinite(+n) ? (+n).toFixed(d) : '–');
   const int = (n) => Math.round(+n || 0).toLocaleString('en-US');
-  const roleName = (r) => (g_lang === 'en' ? lookupRoleEN(r) || r : r);
+  /* 英文名：先查固定表，再查資料庫的英文欄（WWUID 沒有英文）。不用 lookupRoleEN 的模糊比對，「心」會被當成「鑒心」 */
+  function roleName(r) {
+    if (g_lang !== 'en') return r;
+    if (ROLE_ZH_TO_EN[r]) return ROLE_ZH_TO_EN[r];
+    const row = ((g_zhDbSheetsData && g_zhDbSheetsData['角色 Characters']) || { rows: [] }).rows.find((x) => x[1] === r || x[2] === r);
+    return (row && row[0]) || r;
+  }
   const STAT_SHORT = { 普攻傷害加成: '普攻加成', 重擊傷害加成: '重擊加成', 共鳴技能傷害加成: '技能加成', 共鳴解放傷害加成: '解放加成', 攻擊百分比: '攻擊%', 生命百分比: '生命%', 防禦百分比: '防禦%' };
   const stat = (k) => (g_lang === 'en' ? statLabel(k) : STAT_SHORT[k] || k);
   const mainStat = (k) => stat(/^(攻擊|生命|防禦)$/.test(k) ? k + '百分比' : k);
@@ -24,36 +31,82 @@
   const isPct = (k) => !/^(攻擊|生命|防禦)$/.test(k);
   const statVal = (k, v) => fmt(v, isPct(k) ? 1 : 0) + (isPct(k) ? '%' : '');
 
-  const img = (url, cls, alt = '') => (/^https:\/\//.test(url || '') ? `<img class="${cls}" src="${esc(url)}" alt="${esc(alt)}" loading="lazy" decoding="async">` : `<span class="${cls} noimg" aria-hidden="true">${esc(alt.slice(0, 1))}</span>`);
-  const avatar = (role, cls = 'b-av') => img([role, role.replace('里', '裡'), role.replace('裡', '里')].map(getRoleAvatarUrl).find(Boolean), cls, role);
+  /* backup：GAME ZH 沒有圖、或圖載不到時改用 WWUID 的圖 */
+  const img = (own, cls, alt = '', backup = '') => { const url = own || backup; return /^https:\/\//.test(url) ? `<img class="${cls}" src="${esc(url)}"${backup && backup !== url ? ` data-backup="${esc(backup)}"` : ''} alt="${esc(alt)}" loading="lazy" decoding="async">` : `<span class="${cls} noimg" aria-hidden="true">${esc(alt.slice(0, 1))}</span>`; };
+  const avatar = (role, cls = 'b-av') => img([role, role.replace('里', '裡'), role.replace('裡', '里')].map(getRoleAvatarUrl).find(Boolean), cls, role, GZ.ww.avatar(role));
+  const roleUrls = (role) => [[role, role.replace('里', '裡')].map(getRoleAvatarUrl).find(Boolean), GZ.ww.avatar(role)];
+  const setUrls = (set) => [ATTRIBUTES_PROFILE_PICTURE[set], GZ.ww.setIcon(set)];
   /* 同一套裝／武器的簡體與繁體名稱視為同一個（資料庫裡兩種都有） */
-  let canonFrom = null, canonMap = {};
+  let canonFrom = null, canonWw = null, canonMap = {};
   function aliases() {
-    if (canonFrom !== g_zhDbSheetsData) {
-      canonFrom = g_zhDbSheetsData; canonMap = {};
+    if (canonFrom !== g_zhDbSheetsData || canonWw !== WW) {
+      canonFrom = g_zhDbSheetsData || {}; canonWw = WW; canonMap = {};
+      for (const list of [WW.sets, WW.weapons]) for (const sc in list) if (list[sc] !== sc) canonMap[sc] = list[sc]; // 先放 WWUID 的，資料庫有的再蓋過去
       for (const [sheet, tc] of [['套裝 Echo Sets', 0], ['武器 Weapons', 1]]) for (const r of (canonFrom[sheet] || {}).rows || []) if (r[tc] && r[tc + 1] && r[tc] !== r[tc + 1]) canonMap[r[tc + 1]] = r[tc];
     }
     return canonMap;
   }
   const canon = (name) => aliases()[name] || name;
-  const setIcon = (set) => (set ? img(ATTRIBUTES_PROFILE_PICTURE[set], 'seti', set) : '');
+  const setIcon = (set) => (set ? img(ATTRIBUTES_PROFILE_PICTURE[set], 'seti', set, GZ.ww.setIcon(set)) : '');
   const splitCost = (echo) => { const [c, ...s] = String(echo.cost || '').split('-'); return { cost: c.trim() || '?', set: canon(s.join('-').trim()) }; };
 
   /* 等級：和正式版同一套門檻 */
   const GRADES = [[90, 'S+', '傳家寶', 'Heirloom'], [80, 'S', '大畢業', 'Grand'], [65, 'A', '中畢業', 'Solid'], [50, 'B', '小畢業', 'Basic'], [0, 'C', '未畢業', 'Not yet']];
-  function grade(pct) {
-    const i = GRADES.findIndex((g) => pct >= g[0]), g = GRADES[i < 0 ? 4 : i];
-    return { letter: g[1], name: T(g[2], g[3]), min: g[0], cls: 'g' + (i < 0 ? 4 : i), next: i > 0 ? { min: GRADES[i - 1][0], name: T(GRADES[i - 1][2], GRADES[i - 1][3]) } : null };
+  /* WWUID 的級距另外一套：門檻來自 wwuid.json（SSS 84%、SS 78%、S 70%、A 60%、B 48%），名稱和 HUD 相同 */
+  const WW_NAMES = [['SSS', '傳說', 'Legendary'], ['SS', '頂級畢業', 'Top'], ['S', '畢業', 'Grand'], ['A', '好用', 'Solid'], ['B', '過渡', 'Basic'], ['C', '待換', 'Replace']];
+  const isWw = () => GZ.ww.mode === 'ww';
+  let wwGrades = null;
+  function grades() {
+    if (!isWw()) return GRADES;
+    if (!wwGrades && WW.grades.length) wwGrades = WW_NAMES.map((n, i) => [WW.grades[5 - i], ...n]);
+    return wwGrades || GRADES;
   }
+  function grade(pct) {
+    const list = grades(), last = list.length - 1, at = list.findIndex((g) => pct >= g[0] - 1e-9), i = at < 0 ? last : at, g = list[i], up = list[i - 1];
+    return { letter: g[1], name: T(g[2], g[3]), min: g[0], cls: gradeCls(i), next: up ? { min: up[0], name: T(up[2], up[3]) } : null };
+  }
+  const gradeCls = (i) => 'g' + (isWw() ? (i ? i - 1 : 5) : i);
+  /* 分數的寫法：GAME ZH 用 %，WWUID 用分（單顆滿分 50、總分 250）。內部一律用 0–100 的 pct */
+  const floor2 = (n) => (Math.floor(n * 100 + 1e-6) / 100).toFixed(2);
+  const totalNum = (pct, d) => (isWw() ? (d === 0 ? fmt(pct * 2.5, 0) : floor2(pct * 2.5)) : fmt(pct, d));
+  const totalText = (pct, d) => totalNum(pct, d) + (isWw() ? '' : '%');
+  const totalUnit = () => (isWw() ? '<small> / 250</small>' : '<small>%</small>');
+  const deltaText = (d) => (d > 0 ? '+' : '') + fmt(isWw() ? d * 2.5 : d) + (isWw() ? T(' 分', ' pts') : '%');
+  const echoText = (r) => (!r ? '–' : isWw() ? r.points.toFixed(2) : fmt(echoPct(r)) + '%');
+  const goalText = (pct) => (isWw() ? fmt(pct / 2, 0) + T(' 分', ' pts') : pct + '%');
   const buildsOf = (role) => g_currentWeights[role] || [];
+  const majorSet = (echoes) => { const n = {}; for (const e of echoes) { const s = splitCost(e).set; if (s) n[s] = (n[s] || 0) + 1; } return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || ''; };
+  /* 可選的角色：GAME ZH 有權重的，加上只有 WWUID 才有的 */
+  function roleList() { const known = new Set(g_weightNames.map(ww_role)); return [...g_weightNames, ...Object.keys(WW.roles).filter((r) => !known.has(r))]; }
+  const canScore = (role) => (isWw() ? GZ.ww.has(role) : buildsOf(role).length > 0);
+  /* 單顆評分。calc 是 WWUID 的權重；兩種結果都有 score（尚未乘上 ev.k）、maxTheoretical、totalPercentage、validCount */
+  function wwEcho(e, calc) {
+    if (!(e.subs || []).length && !e.main1) return null;
+    const r = ww_score(splitCost(e).cost, fixMainStatName(e.main1), (e.subs || []).filter((s) => s.valid).map((s) => [statKey(s), parseFloat(s.val) || 0]), calc);
+    return { score: r.points, points: r.points, main: r.main, maxTheoretical: 50, totalPercentage: r.pct, validCount: r.count };
+  }
+  /* 用某個角色的標準評一顆聲骸（聲骸庫、模擬用） */
+  function scorer(role, chain = 0, set = '', build = null) {
+    if (isWw()) { const calc = ww_calc(role, chain, set); return calc && { weights: calc.sub, calc, run: (e) => wwEcho(e, calc) }; }
+    const list = buildsOf(role), b = list[build == null ? autoSelectBuild(role, chain) : build] || list[0];
+    return b ? { weights: b.weights, run: (e) => calculateEchoScore(e, b.weights) } : null;
+  }
   const picks = new Map(); // 使用者在這次瀏覽改選的流派
+  /* k：score 換成顯示分數的倍率；unit：一條副詞條貢獻多少 score */
   function evaluate(item, forceBuild) {
+    if (!isWw()) return evaluateZh(item, forceBuild);
+    const chain = item.chains.filter(Boolean).length, calc = ww_calc(item.global.role, chain, majorSet(item.echoes));
+    if (!calc) return { builds: [], chain, k: 1, echoes: item.echoes.map(() => null), pct: 0, score: 0, max: 0, missing: true };
+    const echoes = item.echoes.map((e) => wwEcho(e, calc)), raw = echoes.reduce((n, r) => n + (r ? r.points : 0), 0);
+    return { builds: [], build: { name: calc.name }, index: 0, weights: calc.sub, calc, chain, echoes, raw, score: raw, max: 250, k: 1, pct: Math.min(100, raw / 2.5), unit: (key, val, e) => ((calc.sub[key] || 0) * val / (calc.max[splitCost(e).cost] || calc.max[1])) * 50 };
+  }
+  function evaluateZh(item, forceBuild) {
     const role = item.global.role, builds = buildsOf(role), chain = item.chains.filter(Boolean).length;
-    if (!builds.length) return { builds, chain, echoes: item.echoes.map(() => null), pct: 0, score: 0, max: 0, missing: true };
+    if (!builds.length) return { builds, chain, k: 1.25, echoes: item.echoes.map(() => null), pct: 0, score: 0, max: 0, missing: true };
     const index = forceBuild != null ? forceBuild : picks.has(role) ? picks.get(role) : autoSelectBuild(role, chain);
     const build = builds[index] || builds[0], echoes = item.echoes.map((e) => calculateEchoScore(e, build.weights));
     const raw = echoes.reduce((n, r) => n + (r ? r.score : 0), 0), max = echoes.reduce((n, r) => n + (r ? r.maxTheoretical : 0), 0);
-    return { builds, build, index, weights: build.weights, chain, echoes, raw, score: raw * 1.25, max, pct: max ? Math.min(100, (raw / max) * 125) : 0 };
+    return { builds, build, index, weights: build.weights, chain, echoes, raw, score: raw * 1.25, max, k: 1.25, unit: (key, val) => (build.weights[key] || 0) * val, pct: max ? Math.min(100, (raw / max) * 125) : 0 };
   }
   const echoPct = (r) => (r ? Math.min(100, r.totalPercentage) : 0);
 
@@ -106,8 +159,8 @@
     tip.style.top = (r.top - h - 8 < 4 ? r.bottom + 8 : r.top - h - 8) + 'px';
   }
   addEventListener('pointerover', showTip); addEventListener('focusin', showTip); addEventListener('scroll', () => { tip.hidden = true; }, { passive: true, capture: true });
-  addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.classList.add('broken'); }, true);
+  addEventListener('error', (e) => { const el = e.target; if (el.tagName !== 'IMG') return; if (el.dataset.backup) { el.src = el.dataset.backup; delete el.dataset.backup; } else el.classList.add('broken'); }, true);
 
-  GZ.ui = { aliases, canon, esc, $, icon, fmt, int, roleName, stat, mainStat, statKey, statVal, isPct, avatar, setIcon, splitCost, grade, GRADES, buildsOf, picks, evaluate, echoPct, tiersOf, tier, pips, toast, dialog, confirmBox, COLS };
+  GZ.ui = { aliases, canon, esc, $, icon, fmt, int, roleName, stat, mainStat, statKey, statVal, isPct, avatar, setIcon, splitCost, grade, grades, gradeCls, isWw, totalNum, totalText, totalUnit, deltaText, echoText, goalText, roleUrls, setUrls, canScore, scorer, majorSet, roleList, buildsOf, picks, evaluate, evaluateZh, echoPct, tiersOf, tier, pips, toast, dialog, confirmBox, COLS };
   GZ.hooks.toast = toast;
 })();

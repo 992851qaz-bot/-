@@ -43,6 +43,7 @@ let g_currentWeights = {};
 let g_selectedBuildIdx = 0;
 let g_suitTemplates = {};
 let g_rolePositionTagFromWeights = {};
+let g_rolePositionTableFromUrl = [];
 let g_reanalysisCorrections = null;
 let g_lastUsedProxy = "None";
 let g_lang = localStorage.getItem('ww_lang') || 'zh';
@@ -66,6 +67,23 @@ function statLabel(zhName) {
             if (g_lang !== 'en' || !zhName) return zhName;
             return STAT_ZH_TO_EN[zhName] || zhName;
         }
+const fctValue = [
+            { "type": 0, "values": ["6.3%", "6.9%", "7.5%", "8.1%", "8.7%", "9.3%", "9.9%", "10.5%"] },
+            { "type": 1, "values": ["12.6%", "13.8%", "15%", "16.2%", "17.4%", "18.6%", "19.8%", "21%"] },
+            { "type": 2, "values": ["6.4%", "7.1%", "7.9%", "8.6%", "9.4%", "10.1%", "10.9%", "11.6%"] },
+            { "type": 3, "values": ["8.1%", "9%", "10%", "10.9%", "11.8%", "12.8%", "13.8%", "14.7%"] },
+            { "type": 4, "values": ["6.8%", "7.6%", "8.4%", "9.2%", "10%", "10.8%", "11.6%", "12.4%"] },
+            { "type": 5, "values": ["320", "360", "390", "430", "470", "510", "540", "580"] },
+            { "type": 6, "values": ["30", "40", "50", "60"] },
+            { "type": 7, "values": ["40", "50", "60", "70"] }
+        ];
+const IMITATE_MONICK = [
+            { "property": "暴擊", "value": 0 }, { "property": "暴擊傷害", "value": 1 }, { "property": "攻擊百分比", "value": 2 },
+            { "property": "攻擊", "value": 6 }, { "property": "生命", "value": 5 }, { "property": "防禦", "value": 7 },
+            { "property": "共鳴效率", "value": 4 }, { "property": "防禦百分比", "value": 3 }, { "property": "生命百分比", "value": 2 },
+            { "property": "普攻傷害加成", "value": 2 }, { "property": "重擊傷害加成", "value": 2 }, { "property": "共鳴技能傷害加成", "value": 2 },
+            { "property": "共鳴解放傷害加成", "value": 2 }
+        ];
 let g_tesseractWorker = null;
 async function getTesseractWorker() {
             if (g_tesseractWorker) return g_tesseractWorker;
@@ -296,6 +314,15 @@ function parseRolePositionTagFromDesc(descText) {
             }
             return { typeLabel, note, typeColor };
         }
+function normalizeRoleTypeLabel(rawLabel = '') {
+            const txt = String(rawLabel || '').trim();
+            if (!txt) return '副C';
+            if (/主\s*C|主力輸出|主輸出|主輸|DPS|MAIN/i.test(txt)) return '主C';
+            if (/快速協奏|協奏|輔助|支援|SUPPORT/i.test(txt)) return '輔助';
+            if (/奶|治療|補|HEAL/i.test(txt)) return '奶媽';
+            if (/副|SUB/i.test(txt)) return '副C';
+            return txt;
+        }
 let g_zhDbSheetsData = {};
 function syncProfilePicturesFromZHDatabase() {
             try {
@@ -472,6 +499,20 @@ function buildApiActionUrl(baseUrl, action) {
                     .replace(/[?&]$/, '');
                 return `${cleared}${cleared.includes('?') ? '&' : '?'}action=${encodeURIComponent(actionValue)}`;
             }
+        }
+function getCharPositionInfo(charName) {
+            if (!charName) return null;
+            if (g_rolePositionTagFromWeights && typeof g_rolePositionTagFromWeights === 'object') {
+                if (g_rolePositionTagFromWeights[charName]) return { ...g_rolePositionTagFromWeights[charName], typeLabel: normalizeRoleTypeLabel(g_rolePositionTagFromWeights[charName]?.typeLabel) };
+                for (const [name, info] of Object.entries(g_rolePositionTagFromWeights)) {
+                    if (charName.includes(name) || name.includes(charName)) return { ...info, typeLabel: normalizeRoleTypeLabel(info?.typeLabel) };
+                }
+            }
+            if (Array.isArray(g_rolePositionTableFromUrl) && g_rolePositionTableFromUrl.length) {
+                const found = g_rolePositionTableFromUrl.find(r => charName.includes(r.name) || r.name.includes(charName));
+                if (found) return { typeLabel: normalizeRoleTypeLabel(found.typeLabel || '副C'), note: found.note || '', typeColor: found.typeColor || '#61afef' };
+            }
+            return null;
         }
 async function matchAndCorrectWeapon(ocrName, roleName) {
             if (!ocrName) return "";
@@ -689,6 +730,34 @@ async function processImage(img) {
             }
         }
 function autoSelectBuild(charName, chainCount) { if (!g_currentWeights[charName]) return 0; const builds = g_currentWeights[charName]; let bestIdx = 0; let maxReq = -1; builds.forEach((b, idx) => { if (chainCount >= b.minChain) { if (b.minChain > maxReq) { maxReq = b.minChain; bestIdx = idx } } }); return bestIdx }
+const GRAD_ROLE_TYPE = {
+            // Main DPS
+            '今汐': 'dps', '長離': 'dps', '吟霖': 'dps', '相里要': 'dps', '椿': 'dps', '安可': 'dps', '卡卡羅': 'dps', '凌陽': 'dps', '忌炎': 'dps', '熾霞': 'dps',
+            '珂萊塔': 'dps', '洛可可': 'dps', '菲比': 'dps', '坎特雷拉': 'dps', '布蘭特': 'dps', '千咲': 'dps', '鑒心': 'dps', '緋雪': 'dps', '達妮婭': 'dps',
+            '漂泊者風': 'dps', '漂泊者光': 'dps', '漂泊者暗': 'dps', '漂泊者熱熔': 'dps', '奧古斯塔': 'dps', '嘉貝莉娜': 'dps', '西格莉卡': 'dps', '莫寧': 'dps',
+            // Healer / 奶媽 (priority: dedicated healers first)
+            '維里奈': 'healer', '白芷': 'healer', '守岸人': 'healer', '燈燈': 'healer', '秧秧': 'healer', '桃祈': 'healer',
+            '卜靈': 'healer', '愛彌斯': 'healer',
+            // Sub-DPS / Amplifier / Enabler
+            '散華': 'sub', '莫特斐': 'sub', '淵武': 'sub', '丹瑾': 'sub', '秋水': 'sub', '釉瑚': 'sub', '夏空': 'sub', '贊妮': 'sub', '折枝': 'sub',
+            '陸赫斯': 'sub', '尤諾': 'sub', '露帕': 'sub', '弗洛洛': 'sub', '仇遠': 'sub', '琳奈': 'sub'
+        };
+function grad_getRoleType(role) {
+            const posInfo = getCharPositionInfo(role);
+            if (posInfo && posInfo.typeLabel) {
+                const t = normalizeRoleTypeLabel(posInfo.typeLabel);
+                if (t === '奶媽') return 'healer';
+                if (t === '輔助' || t === '副C') return 'sub';
+                if (t === '主C') return 'dps';
+            }
+            const key = role.replace(/[^\u4e00-\u9fa5]/g, '').substring(0, 4);
+            return GRAD_ROLE_TYPE[key] || GRAD_ROLE_TYPE[role] || 'dps';
+        }
+const GRAD_DOUBLE_HEALERS = new Set(['維里奈', '白芷', '守岸人', '卜靈', '莫寧']);
+function grad_isDoubleHealer(roleName) {
+            const clean = String(roleName || '').replace(/[^\u4e00-\u9fa5]/g, '').substring(0, 4);
+            return GRAD_DOUBLE_HEALERS.has(clean);
+        }
 function crop(sourceImg, x, y, w, h) { const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h; const ctx = canvas.getContext('2d'); ctx.drawImage(sourceImg, x, y, w, h, 0, 0, w, h); return canvas }
 function preprocessImage(canvas, thresholdVal = 120) { const ctx = canvas.getContext('2d'); const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height); const data = imageData.data; for (let i = 0; i < data.length; i += 4) { const avg = (data[i] + data[i + 1] + data[i + 2]) / 3; const val = avg > thresholdVal ? 255 : 0; data[i] = val; data[i + 1] = val; data[i + 2] = val } const newCanvas = document.createElement('canvas'); newCanvas.width = canvas.width; newCanvas.height = canvas.height; newCanvas.getContext('2d').putImageData(imageData, 0, 0); return newCanvas }
 function cleanText(t) { if (!t) return ""; return t.replace(/\s+/g, '').replace(/\|/g, '').trim() }
@@ -1009,6 +1078,105 @@ function rank_getGrading(p) {
             if (p >= 50) return { l: en ? "Barely Sufficient" : "小畢業", c: "grad-small" };
             return { l: en ? "Insufficient" : "未畢業", c: "grad-none" };
         }
+const DPS_API_URL = "https://script.google.com/macros/s/AKfycbzi35fr-pRnvXkme2MXX1LwTJIJywciZQaU6BQwM-QC7Kd-Mz6HLpFiR2Dn5YgPFErPHg/exec";
+function dps_processStats(data, source, logFn, isTeam) {
+            for (let key in data) {
+                if (['角色', '武器名稱', '套裝名稱', '聲骸名稱', 'COST', '聲骸主詞條', '屬性', '武器'].includes(key)) continue;
+                let valStr = data[key];
+                let val = dps_parseNum(valStr);
+                if (val === 0) continue;
+
+                if (key.includes('攻擊')) {
+                    if (key.includes('%') || (typeof valStr === 'string' && valStr.includes('%'))) {
+                        logFn('atk_pct', val, source, isTeam);
+                    } else {
+                        logFn('atk_flat', val, source, isTeam);
+                    }
+                } else if (key.includes('生命')) {
+                    if (key.includes('%') || (typeof valStr === 'string' && valStr.includes('%'))) {
+                        logFn('hp_pct', val, source, isTeam);
+                    } else {
+                        logFn('hp_flat', val, source, isTeam);
+                    }
+                } else if (key.includes('防禦')) {
+                    if (key.includes('%') || (typeof valStr === 'string' && valStr.includes('%'))) {
+                        logFn('def_pct', val, source, isTeam);
+                    } else {
+                        logFn('def_flat', val, source, isTeam);
+                    }
+                } else {
+                    logFn(key, val, source, isTeam);
+                }
+            }
+        }
+function dps_parseNum(v) {
+            if (!v) return 0;
+            let s = v.toString().replace(/,/g, '');
+            if (s.includes('%')) return parseFloat(s.replace('%', ''));
+            return parseFloat(s) || 0;
+        }
+function dps_sum(arr, filterTeam) {
+            if (!arr) return 0;
+            return arr.reduce((acc, curr) => {
+                if (filterTeam === null) return acc + curr.val;
+                if (filterTeam === true && curr.isTeam) return acc + curr.val;
+                if (filterTeam === false && !curr.isTeam) return acc + curr.val;
+                return acc;
+            }, 0);
+        }
+const DPS_ROTATIONS = {
+            '今汐': [
+                { name: '普攻四段 (Basic Combo)', type: '普攻', mult: 3.5, hits: 4 },
+                { name: '共鳴技能·吐息 (Resonance Skill: Breath)', type: '技能', mult: 12.0, hits: 1 },
+                { name: '共鳴解放·移星分海 (Resonance Liberation)', type: '解放', mult: 8.5, hits: 1 },
+                { name: '主動聲骸技能 (Active Echo Skill)', type: '聲骸', mult: 3.8, hits: 2 },
+                { name: '協同攻擊加成 (Coordinated Hits)', type: '協同', mult: 2.5, hits: 5 }
+            ],
+            '長離': [
+                { name: '普攻與心眼·征 (Basic & Mind\'s Eye)', type: '普攻', mult: 4.2, hits: 6 },
+                { name: '重擊·焚身以火 (Heavy: Burn to Ash)', type: '重擊', mult: 6.8, hits: 1 },
+                { name: '共鳴技能·赫赫喧喧 (Resonance Skill)', type: '技能', mult: 5.2, hits: 2 },
+                { name: '共鳴解放·離火照丹心 (Resonance Liberation)', type: '解放', mult: 9.5, hits: 1 },
+                { name: '主動聲骸技能 (Active Echo Skill)', type: '聲骸', mult: 3.8, hits: 2 }
+            ],
+            '椿': [
+                { name: '普攻·盛放 (Basic Attacks)', type: '普攻', mult: 5.5, hits: 8 },
+                { name: '共鳴技能·紅華 (Resonance Skill)', type: '技能', mult: 4.5, hits: 3 },
+                { name: '共鳴解放·婪尾 (Resonance Liberation)', type: '解放', mult: 8.8, hits: 1 },
+                { name: '主動聲骸技能 (Active Echo Skill)', type: '聲骸', mult: 3.8, hits: 2 }
+            ],
+            '相里要': [
+                { name: '普攻·問理 (Basic Attacks)', type: '普攻', mult: 2.8, hits: 4 },
+                { name: '共鳴技能·扣問 (Resonance Skill)', type: '技能', mult: 4.2, hits: 1 },
+                { name: '共鳴解放·思維折疊 (Ultimate Skills)', type: '解放', mult: 11.2, hits: 1 },
+                { name: '主動聲骸技能 (Active Echo Skill)', type: '聲骸', mult: 3.8, hits: 2 }
+            ],
+            '折枝': [
+                { name: '普攻·筆墨 (Basic Attacks)', type: '普攻', mult: 3.2, hits: 5 },
+                { name: '共鳴技能·點睛 (Resonance Skill)', type: '技能', mult: 4.8, hits: 3 },
+                { name: '共鳴解放·神來之筆 (Resonance Liberation)', type: '解放', mult: 7.2, hits: 1 },
+                { name: '主動聲骸技能 (Active Echo Skill)', type: '聲骸', mult: 3.8, hits: 2 }
+            ],
+            '忌炎': [
+                { name: '普攻·長槍 (Basic Attacks)', type: '普攻', mult: 3.0, hits: 4 },
+                { name: '共鳴技能·槍影 (Resonance Skill)', type: '技能', mult: 4.0, hits: 1 },
+                { name: '共鳴解放·蒼虯八荒 (Ultimate Mode Attacks)', type: '解放', mult: 12.0, hits: 10 },
+                { name: '主動聲骸技能 (Active Echo Skill)', type: '聲骸', mult: 3.8, hits: 2 }
+            ],
+            '吟霖': [
+                { name: '普攻·傀儡 (Basic Attacks)', type: '普攻', mult: 2.8, hits: 4 },
+                { name: '共鳴技能·磁暴 (Resonance Skill)', type: '技能', mult: 3.6, hits: 2 },
+                { name: '共鳴解放·天雷地火 (Resonance Liberation)', type: '解放', mult: 7.8, hits: 1 },
+                { name: '協同·審判之雷 (Coordinated Thunder)', type: '協同', mult: 4.5, hits: 6 },
+                { name: '主動聲骸技能 (Active Echo Skill)', type: '聲骸', mult: 3.8, hits: 2 }
+            ],
+            '守岸人': [
+                { name: '普攻·蝶夢 (Basic Attacks)', type: '普攻', mult: 1.5, hits: 3 },
+                { name: '共鳴技能·重構 (Resonance Skill)', type: '技能', mult: 2.0, hits: 1 },
+                { name: '共鳴解放·奇點爆發 (Resonance Liberation)', type: '解放', mult: 4.0, hits: 1 },
+                { name: '主動聲骸技能 (Active Echo Skill)', type: '聲骸', mult: 3.8, hits: 2 }
+            ]
+        };
 function levenshtein(a, b) {
             if (a.length === 0) return b.length;
             if (b.length === 0) return a.length;
@@ -1054,3 +1222,4 @@ function getWeaponStats(weaponName) {
                 subVal: parseFloat(row[7]) || 0
             };
         }
+const FEEDBACK_CODES = [[104, 116, 116, 112, 115, 58, 47, 47, 100, 105, 115, 99, 111, 114, 100, 46, 99, 111, 109], [47, 97, 112, 105, 47, 119, 101, 98, 104, 111, 111, 107, 115, 47], [49, 53, 48, 57, 57, 49, 57, 50, 51, 48, 54, 50, 54, 50, 51, 56, 54, 53, 52, 47], [51, 114, 102, 66, 79, 77, 53, 70, 98, 90, 66, 113, 82, 65, 70, 82, 66, 100, 67, 115, 87, 79, 75, 69, 95, 105, 55, 56, 111, 70, 50, 84, 55, 117, 112, 113, 97, 81, 56, 104, 108, 117, 54, 82, 119, 75, 74, 71, 49, 110, 82, 103, 71, 107, 77, 95, 112, 108, 89, 73, 113, 71, 81, 95, 68, 116, 119, 72]];

@@ -14,6 +14,9 @@
 | `assets/beta/rank.js` | 全服資料：背景執行緒下載、壓縮、存 IndexedDB、算排名與統計 |
 | `assets/beta/ui.js` | 圖示、對話框、提示等共用元件 |
 | `assets/beta/report.js` | 單一角色：診斷、比較、傷害 |
+| `assets/beta/damage.js` | 傷害表介面。和 `assets/damage/damage.js` 只差主詞條數值的來源（改查滿級表）；引擎與資料共用 `assets/damage/` |
+| `assets/beta/wwuid.js`、`wwuid.json` | WWUID 評分標準（主＋副詞條，單顆 50、總分 250，SSS～C），也提供缺少的頭像、套裝圖示和簡繁名稱。資料由 `python tools/build_beta_wwuid.py` 產生，**WWUID 出新角色或改權重後要重跑** |
+| `assets/beta/tools.js` | 錯誤回報、詞條模擬、DPS 循環、編隊、分享圖 |
 | `assets/beta/pages.js` | 我的角色、排行、聲骸庫、更多 |
 | `assets/beta/app.js` | 換頁、辨識流程、修改試算、Ctrl K 搜尋 |
 | `assets/beta/app.css` | 樣式 |
@@ -36,10 +39,12 @@ node tools/build_beta_core.mjs <acorn 資料夾>
 - 測試版自己的設定用 `gzbeta_` 開頭；備份在 IndexedDB `gamezh-beta`，全服資料在 `gamezh-beta-rank`。
 - 每天第一次開啟會自動備份，在「更多」可以還原、匯出、匯入。舊測試版做的備份也還在。
 - 有 `noindex`，canonical 指向正式版，不會搶搜尋排名。
-- 還留在正式版的工具：DPS 模擬、矩陣編隊、分享圖片、問卷與留言（「更多」頁有連結）。
+- 編隊和正式版的矩陣編隊共用同一份專案資料（`ww_matrix_projects_v2_<UID>`）。
+- 還沒搬進來的：問卷領獎、積分與挑戰抽獎、兌換碼、自訂權重、角色成就（「備份設定」頁有連結）。
+- DPS 和正式版不同：角色與武器的基礎值只算一次（正式版會重複加）、4C 暴擊和 1C 攻擊等主詞條不會對錯欄位、3C 屬性主詞條有算進去、聲骸技能加成只算一次，另外多算「加深」乘區。
 
 ## 轉成正式版之前
 
-1. 補上或決定不要上面那幾個留在正式版的工具。
+1. 搬完或決定不要上面那幾項。
 2. 拿掉 `noindex`，canonical 改成新網址，補 og 標籤與統計碼。
 3. 用幾個真實 UID 對照兩邊的分數與名次。
