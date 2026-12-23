@@ -567,7 +567,9 @@
       .app-shots img + img { margin-top: 48px; }
       .app-note { margin-top: 14px; font-size: 13px; color: var(--dim); }
       .app-more { margin-top: 56px; }
-      .app-game { max-width: 920px; margin: 0 auto; }
+      .app-games { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; align-items: start; }
+      @media (max-width: 860px) { .app-games { grid-template-columns: 1fr; } }
+      .app-game { margin: 0; }
       .app-game img { display: block; width: 100%; height: auto; border: 6px solid #232a3d; border-radius: 26px; box-shadow: 0 24px 60px rgba(0,0,0,.55); }
       .app-game figcaption { margin-top: 14px; text-align: center; font-size: 14px; color: var(--muted); }
       .app-game b { color: var(--text); }
@@ -608,10 +610,16 @@
         </div>
       </div>
       <div class="wrap app-more">
+        <div class="app-games">
+        <figure class="app-game">
+          <img src="img/app/app_realtest.webp" width="1600" height="900" loading="lazy" data-en-alt="Tested on a real phone: an Echo scored 28.5, grade B, 1.5 short of A, with scores shown beside the stats" alt="手機真機實測：驚蟄獵手 28.5 分、B 級，離 A 還差 1.5，分數標在詞條旁">
+          <figcaption data-en="&lt;b&gt;Tested on a real phone&lt;/b&gt;: open an Echo and its score appears beside the stats. Image enhanced for clarity."><b>真機實測</b>：點開聲骸，分數就標在詞條旁。畫面經高清修復</figcaption>
+        </figure>
         <figure class="app-game">
           <img src="img/app/app_ingame.webp" width="1500" height="796" loading="lazy" data-en-alt="Immersive mode: scores and advice shown right beside the Echo stats in the game" alt="沉浸式：評分與建議直接標在遊戲的聲骸數值旁">
           <figcaption data-en="&lt;b&gt;Immersive mode&lt;/b&gt;: scores sit beside the stats and tell you whether to keep leveling. Illustrative screen."><b>沉浸式分析</b>：分數標在數值旁，直接告訴你要不要繼續強化。畫面為示意</figcaption>
         </figure>
+        </div>
         <form class="tester" id="testerForm" novalidate hidden>
           <h3 data-en="Become an Android tester">報名 Android 測試者</h3>
           <p data-en="Join the closed test for at least 14 days in a row. We send the invite to this account.">需要連續參加至少 14 天，邀請會寄給這個帳號。</p>
