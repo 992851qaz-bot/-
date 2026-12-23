@@ -129,7 +129,7 @@ Worker 偵測到 `LOTTERY_RL` 就會改用它來做冷卻。
 
 `www` → Settings → Variables and Secrets 需要三個變數，**缺一個就不收件**：
 - `TESTER_WEBHOOK_URL`（Secret）：測試者名單的 Discord Webhook
-- `TURNSTILE_SECRET`（Secret）、`TURNSTILE_SITEKEY`（Text）：和抽獎共用同一組
+- `TESTER_TURNSTILE_SECRET`（Secret）、`TESTER_TURNSTILE_SITEKEY`（Text）：報名專用。不要改用抽獎的 `TURNSTILE_*`，那會連帶改變抽獎表單
 
 防護：只收自己網站的 Origin、JSON、4 KB 上限；Turnstile 驗證並核對網域與用途；隱藏欄位與填寫時間；同 IP 60 秒一次、每天 5 次；同一信箱一天只送一次；文字只留安全字元、不能 @ 人；錯誤訊息不含內部資訊。
 限速用邊緣快取，只在同一個機房有效，所以人機驗證是必要條件。

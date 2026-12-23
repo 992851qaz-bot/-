@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 const O = 'https://992851qaz-bot.github.io', U = 'https://www.992851qaz.workers.dev/api/tester';
 const HOOK = 'https://discord.com/api/webhooks/123/test_only';
-const env = { TESTER_WEBHOOK_URL: HOOK, TURNSTILE_SECRET: 's', TURNSTILE_SITEKEY: 'site' };
+const env = { TESTER_WEBHOOK_URL: HOOK, TESTER_TURNSTILE_SECRET: 's', TESTER_TURNSTILE_SITEKEY: 'site' };
 let store, sent, human, hookOk;
 const reset = () => { store = new Map(); sent = []; human = { success: true, action: 'tester', hostname: '992851qaz-bot.github.io' }; hookOk = true; };
 globalThis.caches = { default: { match: async (r) => store.has(r.url) ? new Response(store.get(r.url)) : undefined, put: async (r, v) => { store.set(r.url, await v.text()); } } };

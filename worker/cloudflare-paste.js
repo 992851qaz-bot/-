@@ -469,7 +469,7 @@ async function handleLottery(request, env, ctx) {
 // ---------- Android 封閉測試報名：/api/tester ----------
 // GET 回 { open, sitekey }；POST 收 { email, device, agree, website, elapsed, token }，檢查後轉到 Discord。
 // 需要三個 Cloudflare 變數，缺一個就不收件：
-//   TESTER_WEBHOOK_URL（Secret）、TURNSTILE_SECRET（Secret）、TURNSTILE_SITEKEY（Text）
+//   TESTER_WEBHOOK_URL（Secret）、TESTER_TURNSTILE_SECRET（Secret）、TESTER_TURNSTILE_SITEKEY（Text）
 // Webhook 不可寫進程式或網頁。要停止收件，刪掉 TESTER_WEBHOOK_URL 即可。
 const TESTER_ORIGINS = ['https://992851qaz-bot.github.io', 'https://www.992851qaz.workers.dev'];
 const TESTER_HOSTS = TESTER_ORIGINS.map((o) => new URL(o).hostname);
@@ -486,8 +486,8 @@ function testerJson(status, body, origin) {
 
 function testerConfig(env) {
   const webhook = String((env && env.TESTER_WEBHOOK_URL) || '');
-  const ok = /^https:\/\/(discord|discordapp)\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(webhook) && !!env.TURNSTILE_SECRET && !!env.TURNSTILE_SITEKEY;
-  return ok ? { webhook, secret: env.TURNSTILE_SECRET, sitekey: env.TURNSTILE_SITEKEY } : null;
+  const ok = /^https:\/\/(discord|discordapp)\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(webhook) && !!env.TESTER_TURNSTILE_SECRET && !!env.TESTER_TURNSTILE_SITEKEY;
+  return ok ? { webhook, secret: env.TESTER_TURNSTILE_SECRET, sitekey: env.TESTER_TURNSTILE_SITEKEY } : null;
 }
 
 // 邊讀邊算大小：不相信 Content-Length，超過就中斷
