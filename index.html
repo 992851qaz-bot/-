@@ -440,7 +440,7 @@
         <div data-en="Wuthering Waves toolbox · FAN-MADE" class="eyebrow center">鳴潮玩家工具箱 · FAN-MADE</div>
         <a class="ev-pill" id="evPill" data-only="zh" href="lottery.html"><i></i><span>4.0 開服慶・截圖抽愛彌斯限定鍵帽</span><b>活動詳情 →</b></a>
         <script>if (Date.now() > Date.parse('2027-01-03T00:00:00+08:00')) document.getElementById('evPill').remove();</script>
-        <a class="ev-pill" id="ttPill" href="#app"><i></i><span data-en="Android app: testers wanted">手機版 App 招募測試者</span><b data-en="Sign up →">報名手機版測試 →</b></a>
+        <a class="ev-pill" id="ttPill" href="#app"><i></i><span data-en="Android app: testers wanted">手機版 App 招募測試者</span><b data-en="See it and sign up →">介紹與報名 →</b></a>
         <h1 data-en="Build Echoes&lt;span&gt;without the guesswork.&lt;/span&gt;">養聲骸，<span>少走冤枉路。</span></h1>
         <p data-en="GAMEZH is a fan-made toolkit for Wuthering Waves with two ways to use it: &lt;b&gt;a full character check-up on the web&lt;/b&gt;, or &lt;b&gt;live Echo scoring on PC while you play&lt;/b&gt;. All free." class="lead">GAMEZH 是玩家自製的鳴潮工具，分成兩種用法：<b>網頁上幫整隻角色做健檢</b>，或是<b>電腦上邊玩邊幫聲骸打分</b>。全部免費。</p>
         <div data-en="You&#x27;re offline. The home page works, but the tools need a connection." class="offline" role="status">目前離線中。首頁可以開，但工具需要網路才能使用。</div>
@@ -566,7 +566,12 @@
       .app-shots img { width: 46%; max-width: 270px; border: 6px solid #232a3d; border-radius: 26px; box-shadow: 0 24px 60px rgba(0,0,0,.55); }
       .app-shots img + img { margin-top: 48px; }
       .app-note { margin-top: 14px; font-size: 13px; color: var(--dim); }
-      .tester { margin-top: 26px; padding: 20px; border: 1px solid var(--line-2); background: var(--panel); }
+      .app-more { margin-top: 56px; }
+      .app-game { max-width: 920px; margin: 0 auto; }
+      .app-game img { display: block; width: 100%; height: auto; border: 6px solid #232a3d; border-radius: 26px; box-shadow: 0 24px 60px rgba(0,0,0,.55); }
+      .app-game figcaption { margin-top: 14px; text-align: center; font-size: 14px; color: var(--muted); }
+      .app-game b { color: var(--text); }
+      .tester { max-width: 620px; margin: 48px auto 0; padding: 20px; border: 1px solid var(--line-2); background: var(--panel); }
       .tester h3 { font: 900 20px/1.4 var(--serif); }
       .tester > p { color: var(--muted); font-size: 14px; }
       .tester .hp { position: absolute; left: -9999px; }
@@ -590,20 +595,8 @@
           <div class="route-actions">
             <!-- 上架後改成 <a class="btn gold" href="Google Play 網址">Google Play 下載</a> -->
             <span class="btn" aria-disabled="true" data-en="Coming soon to Google Play">Google Play 即將推出</span>
+            <a class="btn gold" id="ttJump" href="#app" style="display:none" data-en="Join the test">報名測試</a>
           </div>
-          <form class="tester" id="testerForm" novalidate hidden>
-            <h3 data-en="Become an Android tester">報名 Android 測試者</h3>
-            <p data-en="Join the closed test for at least 14 days in a row. We send the invite to this account.">需要連續參加至少 14 天，邀請會寄給這個帳號。</p>
-            <label class="f" for="ttEmail" data-en="Google account used on Google Play">Google Play 使用的帳號</label>
-            <input class="inp" id="ttEmail" type="email" autocomplete="email" maxlength="254" required placeholder="name@gmail.com">
-            <label class="f" for="ttDevice" data-en="Phone model (optional)">手機型號（選填）</label>
-            <input class="inp" id="ttDevice" type="text" maxlength="60" autocomplete="off">
-            <div class="hp" aria-hidden="true"><label>Website<input id="ttWeb" type="text" tabindex="-1" autocomplete="off"></label></div>
-            <label class="agree"><input type="checkbox" id="ttAgree"><span data-en="I agree that my account is used only for test invites and contact. It is stored in GAMEZH's private Discord channel and deleted after testing.">我同意帳號只用於寄送測試邀請與聯絡，存放在 GAMEZH 的私人 Discord 頻道，測試結束後刪除。</span></label>
-            <div id="ttCaptcha"></div>
-            <button class="btn gold submit" id="ttSend" type="submit" disabled data-en="Sign up">送出報名</button>
-            <p class="msg" id="ttMsg" role="status" aria-live="polite"></p>
-          </form>
           <p class="app-note" data-en="Free, no ads. Android 8.0 or later. The interface is in Traditional Chinese.">免費、無廣告。支援 Android 8.0 以上。</p>
         </div>
         <div>
@@ -613,6 +606,25 @@
           </div>
           <p class="app-note" style="text-align:center" data-en="Illustrative screens">畫面為示意</p>
         </div>
+      </div>
+      <div class="wrap app-more">
+        <figure class="app-game">
+          <img src="img/app/app_ingame.webp" width="1500" height="796" loading="lazy" data-en-alt="Immersive mode: scores and advice shown right beside the Echo stats in the game" alt="沉浸式：評分與建議直接標在遊戲的聲骸數值旁">
+          <figcaption data-en="&lt;b&gt;Immersive mode&lt;/b&gt;: scores sit beside the stats and tell you whether to keep leveling. Illustrative screen."><b>沉浸式分析</b>：分數標在數值旁，直接告訴你要不要繼續強化。畫面為示意</figcaption>
+        </figure>
+        <form class="tester" id="testerForm" novalidate hidden>
+          <h3 data-en="Become an Android tester">報名 Android 測試者</h3>
+          <p data-en="Join the closed test for at least 14 days in a row. We send the invite to this account.">需要連續參加至少 14 天，邀請會寄給這個帳號。</p>
+          <label class="f" for="ttEmail" data-en="Google account used on Google Play">Google Play 使用的帳號</label>
+          <input class="inp" id="ttEmail" type="email" autocomplete="email" maxlength="254" required placeholder="name@gmail.com">
+          <label class="f" for="ttDevice" data-en="Phone model (optional)">手機型號（選填）</label>
+          <input class="inp" id="ttDevice" type="text" maxlength="60" autocomplete="off">
+          <div class="hp" aria-hidden="true"><label>Website<input id="ttWeb" type="text" tabindex="-1" autocomplete="off"></label></div>
+          <label class="agree"><input type="checkbox" id="ttAgree"><span data-en="I agree that my account is used only for test invites and contact. It is stored in GAMEZH's private Discord channel and deleted after testing.">我同意帳號只用於寄送測試邀請與聯絡，存放在 GAMEZH 的私人 Discord 頻道，測試結束後刪除。</span></label>
+          <div id="ttCaptcha"></div>
+          <button class="btn gold submit" id="ttSend" type="submit" disabled data-en="Sign up">送出報名</button>
+          <p class="msg" id="ttMsg" role="status" aria-live="polite"></p>
+        </form>
       </div>
     </section>
     <script>
@@ -626,18 +638,16 @@
       function refresh() { send.disabled = busy || !token; }
       // 捲到附近才問後端有沒有開放；沒開放就不顯示表單
       function check() {
-        return fetch(API).then(function (r) { return r.json(); }).then(function (c) {
-          if (c.open && c.sitekey) { sitekey = c.sitekey; form.hidden = false; }
+        fetch(API).then(function (r) { return r.json(); }).then(function (c) {
+          if (c.open && c.sitekey) { sitekey = c.sitekey; form.hidden = false; el('ttJump').style.display = ''; }
         }).catch(function () {});
       }
       if ('IntersectionObserver' in window) {
         var io = new IntersectionObserver(function (e) { if (e[0].isIntersecting) { io.disconnect(); check(); } }, { rootMargin: '600px' });
         io.observe(el('app'));
       } else check();
-      // 首頁上方的報名按鈕：先確認有開放，再直接捲到表單
-      el('ttPill').addEventListener('click', function () {
-        (form.hidden ? check() : Promise.resolve()).then(function () { if (!form.hidden) form.scrollIntoView({ block: 'center' }); });
-      });
+      // 介紹旁的「報名測試」：有開放才顯示，點了捲到表單
+      el('ttJump').addEventListener('click', function (e) { e.preventDefault(); form.scrollIntoView({ block: 'center' }); });
       // 用戶點進表單才載入人機驗證，平常不影響首頁速度
       function start() {
         if (started) return; started = true; opened = Date.now();
