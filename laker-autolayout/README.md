@@ -67,6 +67,7 @@ AI 可以決定：分列與順序、匹配群組與排列（AABB / ABAB / ABBA�
 | `lib` / `cell` | Laker library 與輸出 cell（空白＝`<top>_auto`） |
 | `create_lib` | true 時建立 library，並填 `tech_file` 或 `attach_lib` 其中一個 |
 | `w_is_total` | CDL 的 W 是所有 finger 總寬（true）或單一 finger 寬（false） |
+| `case_sensitive` | net 名稱是否區分大小寫。預設 false（SPICE 慣例），`vdd` 與 `VDD` 是同一條 |
 | `max_finger_w` / `max_row_width` | 自動拆 finger、分列的上限（um） |
 | `net_width` | 指定 net 的 M2/M3 線寬（um），優先於 AI 的建議 |
 

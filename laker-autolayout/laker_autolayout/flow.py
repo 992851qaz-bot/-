@@ -3,7 +3,7 @@ from . import LayoutError, ai, cdl, engine, export, plan as planmod
 
 
 def load_circuit(text, tech, cfg, top=None):
-    return cdl.load(text, tech.models, top or None, cfg["w_is_total"])
+    return cdl.load(text, tech.models, top or None, cfg["w_is_total"], cfg["case_sensitive"])
 
 
 def run(circuit, tech, cfg, plan=None, verify=True, adapt=True):
@@ -24,7 +24,7 @@ def run(circuit, tech, cfg, plan=None, verify=True, adapt=True):
              cell + ".gds": data,
              cell + "_import_gds.tcl": export.import_tcl(cfg, cell + ".gds").encode("utf-8"),
              cell + ".svg": export.svg(layout).encode("utf-8")}
-    report = {"cell": cell, "stats": layout.stats, "plan_changes": notes, "warnings": warnings + layout.warnings,
+    report = {"cell": cell, "stats": layout.stats, "plan_changes": notes, "warnings": list(circuit.notes) + warnings + layout.warnings,
               "verify": None, "plan": plan}
     if verify:
         from . import verify as v

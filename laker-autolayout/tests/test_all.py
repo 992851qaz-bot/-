@@ -376,3 +376,52 @@ def test_single_file(tmp_path):
     assert p.returncode == 0, p.stdout.decode()
     rep = json.loads((tmp_path / "inv_demo" / "report.json").read_text(encoding="utf-8"))
     assert flow.clean(rep) and rep["verify"] and (tmp_path / "inv_demo" / "INV_auto.tcl").exists()
+
+
+# ---- 大小寫與具名接腳 ----
+def test_net_names_are_case_insensitive():
+    text = (".SUBCKT inv a Y VDD VSS\nMp y A vdd VDD pch W=2u L=0.18u\nMn Y a VSS vss nch W=1u L=0.18u\n.ENDS\n"
+            ".SUBCKT t I o VDD VSS\nX1 i N vdd VSS inv\nX2 n O VDD vss inv\n.ENDS")
+    c = cdl.load(text, models())
+    assert {n for d in c.devices for n in (d.d, d.g, d.s, d.b)} == {"I", "o", "N", "VDD", "VSS"} and c.notes
+    assert not [w for w in check(text).warnings if "浮接" in w]
+    assert "X1/vdd" in {d.s for d in cdl.load(text, models(), case_sensitive=True).devices}
+    with pytest.raises(LayoutError, match="重複的 port"):
+        cdl.load(".SUBCKT t A a\nM1 A a A A nch W=1u L=1u\n.ENDS", models())
+
+
+def test_named_pins():
+    inv = LOGIC[LOGIC.index(".PARAM"):LOGIC.index(".SUBCKT and2")]
+    a = cdl.load(inv + ".SUBCKT t I O VDD VSS\nX1 inv M=2 $PINS VSS=VSS Y=O\n+ A=I VDD=VDD $X=1\n.ENDS", models())
+    b = cdl.load(inv + ".SUBCKT t I O VDD VSS\nX1 I O VDD VSS inv M=2\n.ENDS", models())
+    assert a == b
+    m = cdl.load(".SUBCKT t A B\nX1 nch W=1u L=1u $PINS D=A S=B G=A B=B\n.ENDS", models()).devices[0]
+    assert (m.d, m.g, m.s, m.b) == ("A", "A", "B", "B")
+    with pytest.raises(LayoutError, match="PINS"):
+        cdl.load(inv + ".SUBCKT t I O\nX1 inv $PINS A=I Y=O\n.ENDS", models())
+
+
+def test_random_plans_stay_clean():
+    """AI 可能排出任何順序：隨機分群、排列、finger、pin 都要能完成。"""
+    tech, cfg = Tech(TECH), P.settings({"max_finger_w": 2.0})
+    done = 0
+    for seed in range(60):
+        r = random.Random(seed)
+        c = flow.load_circuit(rand_cdl(r), tech, cfg)
+        lanes = {}
+        for d in c.devices:
+            lanes.setdefault((d.type, d.b), []).append(d.name)
+        rows = []
+        for names in lanes.values():
+            r.shuffle(names)
+            while names:
+                rows.append({"name": "r%d" % len(rows), "groups": [
+                    {"name": "g%d" % i, "devices": [names.pop() for _ in range(min(len(names), r.randint(1, 4)))],
+                     "pattern": r.choice(P.PATTERNS), "dummy": r.random() < .5} for i in range(1 if len(names) < 9 else 2)]})
+        r.shuffle(rows)
+        pl = {"rows": rows, "fingers": [{"device": d.name, "count": r.randint(1, 12)} for d in c.devices],
+              "pins": [{"port": p, "side": r.choice(P.SIDES)} for p in c.ports]}
+        _, rep = flow.run(c, tech, cfg, pl)
+        assert flow.clean(rep) or any("tap 間距" in w for w in rep["warnings"]), (seed, rep["verify"])
+        done += 1
+    assert done == 60

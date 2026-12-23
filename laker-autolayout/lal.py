@@ -42,7 +42,7 @@ from collections import namedtuple
 from . import LayoutError
 
 Mos = namedtuple("Mos", "name d g s b model type w l nf")  # w = 總寬度, nf = 總 finger 數
-Circuit = namedtuple("Circuit", "name ports devices")
+Circuit = namedtuple("Circuit", "name ports devices notes")
 
 _SUFFIX = {"t": 1e12, "g": 1e9, "meg": 1e6, "k": 1e3, "m": 1e-3, "u": 1e-6,
            "n": 1e-9, "p": 1e-12, "f": 1e-15, "a": 1e-18}
@@ -98,13 +98,24 @@ def _tokens(line):
     \"\"\"切 token；'$' 之後是 CDL 註解屬性，'a = b' 併成 'a=b'。\"\"\"
     line = re.sub(r"\\s*=\\s*", "=", line)
     toks = re.findall(r"(?:[^\\s'\\"]|'[^']*'|\\"[^\\"]*\\")+", line)
+    pins = None
     for i, t in enumerate(toks):
         if t.startswith("$"):
+            up = [x.upper() for x in toks]
+            if "$PINS" in up:                    # 具名接腳：$PINS A=net1 B=net2
+                pins = []
+                for x in toks[up.index("$PINS") + 1:]:
+                    if x.startswith("$") or "=" not in x:
+                        break
+                    pins.append(tuple(x.split("=", 1)))
             toks = toks[:i]
             break
     pos = [t for t in toks if "=" not in t and t != "/"]
     kv = dict(t.split("=", 1) for t in toks if "=" in t)
-    return pos, {k.lower(): v for k, v in kv.items()}
+    kv = {k.lower(): v for k, v in kv.items()}
+    if pins is not None:
+        kv["$pins"] = pins
+    return pos, kv
 
 
 class _Sub:
@@ -169,8 +180,12 @@ def _nm(value, what):
     return int(round(nm))
 
 
-def load(text, models, top=None, w_is_total=True):
-    \"\"\"解析並展平。models: {model 名稱: 'nmos'|'pmos'}。\"\"\"
+def load(text, models, top=None, w_is_total=True, case_sensitive=False):
+    \"\"\"解析並展平。models: {model 名稱: 'nmos'|'pmos'}。
+
+    net / port 名稱預設不分大小寫（SPICE 慣例）；統一成 port 或第一次出現的寫法。
+    \"\"\"
+    fold = (lambda n: n) if case_sensitive else str.lower
     subs, globs, gparams = parse(text)
     top = top or top_name(subs)
     if top.lower() not in subs:
@@ -198,8 +213,8 @@ def load(text, models, top=None, w_is_total=True):
         gl = {g.lower() for g in globs}
 
         def net(n):
-            if n in netmap:
-                return netmap[n]
+            if fold(n) in netmap:
+                return netmap[fold(n)]
             return n if (n.lower() in gl or n.endswith("!") or not prefix) else prefix + n
         for no, pos, kv in sub.items:
             kind, name = pos[0][0].lower(), prefix + pos[0]
@@ -212,11 +227,21 @@ def load(text, models, top=None, w_is_total=True):
                 is_mos = target.lower() not in subs and target.lower() in types
                 if not is_mos and target.lower() not in subs:
                     raise LayoutError("第 %d 行：%s 呼叫了未定義的 subckt / model '%s'" % (no, pos[0], target))
-                if is_mos and len(nets) != 4:
+                if is_mos and len(nets) != 4 and "$pins" not in kv:
                     raise LayoutError("第 %d 行：%s 應為 D G S B" % (no, pos[0]))
             else:
                 raise LayoutError("第 %d 行：不支援的元件 %s（目前只支援 MOS 與 subckt；"
                                   "R/C/BJT/二極體請先移到別的 cell）" % (no, pos[0]))
+            named = kv.get("$pins")
+            kv = {k: v for k, v in kv.items() if k != "$pins"}
+            if named is not None:
+                order = ["D", "G", "S", "B"] if is_mos else subs[target.lower()].ports
+                conn = {fold(k): v for k, v in named} if not is_mos else {k.upper(): v for k, v in named}
+                want = order if is_mos else [fold(p) for p in order]
+                if nets or len(conn) != len(named) or set(conn) != set(want):
+                    raise LayoutError("第 %d 行：%s 的 $PINS 與 %s 的接腳（%s）對不上"
+                                      % (no, pos[0], target, " ".join(order)))
+                nets = [conn[p] for p in want]
             nets = [net(n) for n in nets]
             if is_mos:
                 kv = dict(kv)
@@ -236,16 +261,27 @@ def load(text, models, top=None, w_is_total=True):
                 if m < 1 or m != int(m):
                     raise LayoutError("第 %d 行：%s 的 M 必須是正整數" % (no, pos[0]))
                 cp.update(over)
-                expand(child, name + "/", dict(zip(child.ports, nets)), cp, mult * int(m),
+                expand(child, name + "/", dict(zip(map(fold, child.ports), nets)), cp, mult * int(m),
                        stack | {sub.name.lower()})
 
     sub = subs[top.lower()]
     params = dict(gparams)
     for k, v in sub.params.items():
         params[k] = evaluate(v, params)
-    expand(sub, "", {p: p for p in sub.ports}, params, 1, frozenset())
+    expand(sub, "", {fold(p): p for p in sub.ports}, params, 1, frozenset())
     if not devices:
         raise LayoutError("%s 裡沒有任何 MOS" % sub.name)
+    for s in subs.values():
+        if len({fold(p) for p in s.ports}) != len(s.ports):
+            raise LayoutError("subckt %s 有重複的 port（net 名稱%s大小寫）" % (s.name, "區分" if case_sensitive else "不分"))
+    canon, notes = {fold(p): p for p in sub.ports}, set()
+
+    def same(n):
+        c = canon.setdefault(fold(n), n)
+        if c != n:
+            notes.add("net %s 與 %s 只有大小寫不同，視為同一條" % (n, c))
+        return c
+    devices = [d._replace(d=same(d.d), g=same(d.g), s=same(d.s), b=same(d.b)) for d in devices]
     names = [d.name for d in devices]
     dup = {n for n in names if names.count(n) > 1}
     if dup:
@@ -253,7 +289,7 @@ def load(text, models, top=None, w_is_total=True):
     for n in [sub.name] + sub.ports + names + [x for d in devices for x in (d.d, d.g, d.s, d.b)]:
         if not _NAME_OK.match(n):
             raise LayoutError("名稱含有不支援的字元：%r" % n)
-    return Circuit(sub.name, list(sub.ports), devices)
+    return Circuit(sub.name, list(sub.ports), devices, sorted(notes))
 """
 
 SOURCES["tech"] = """\
@@ -414,7 +450,7 @@ def upgrade(plan):
     return p
 
 DEFAULTS = {"lib": "MYLIB", "cell": "", "create_lib": False, "tech_file": "", "attach_lib": "",
-            "w_is_total": True, "max_finger_w": 10.0, "max_row_width": 40.0, "net_width": {}}
+            "w_is_total": True, "case_sensitive": False, "max_finger_w": 10.0, "max_row_width": 40.0, "net_width": {}}
 
 
 def settings(data):
@@ -1681,7 +1717,7 @@ from . import LayoutError, ai, cdl, engine, export, plan as planmod
 
 
 def load_circuit(text, tech, cfg, top=None):
-    return cdl.load(text, tech.models, top or None, cfg["w_is_total"])
+    return cdl.load(text, tech.models, top or None, cfg["w_is_total"], cfg["case_sensitive"])
 
 
 def run(circuit, tech, cfg, plan=None, verify=True, adapt=True):
@@ -1702,7 +1738,7 @@ def run(circuit, tech, cfg, plan=None, verify=True, adapt=True):
              cell + ".gds": data,
              cell + "_import_gds.tcl": export.import_tcl(cfg, cell + ".gds").encode("utf-8"),
              cell + ".svg": export.svg(layout).encode("utf-8")}
-    report = {"cell": cell, "stats": layout.stats, "plan_changes": notes, "warnings": warnings + layout.warnings,
+    report = {"cell": cell, "stats": layout.stats, "plan_changes": notes, "warnings": list(circuit.notes) + warnings + layout.warnings,
               "verify": None, "plan": plan}
     if verify:
         from . import verify as v

@@ -53,7 +53,7 @@ def upgrade(plan):
     return p
 
 DEFAULTS = {"lib": "MYLIB", "cell": "", "create_lib": False, "tech_file": "", "attach_lib": "",
-            "w_is_total": True, "max_finger_w": 10.0, "max_row_width": 40.0, "net_width": {}}
+            "w_is_total": True, "case_sensitive": False, "max_finger_w": 10.0, "max_row_width": 40.0, "net_width": {}}
 
 
 def settings(data):
