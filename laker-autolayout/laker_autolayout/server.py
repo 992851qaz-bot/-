@@ -1,19 +1,13 @@
 """本機網頁介面。只綁 127.0.0.1，不寫檔、不讀使用者指定的路徑。"""
 import base64
 import json
-import os
+import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import LayoutError, ai, flow, plan as planmod
+from . import LayoutError, ai, flow, plan as planmod, resource
 from .tech import Tech
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAX_BODY = 20 * 1024 * 1024
-
-
-def _read(*p):
-    with open(os.path.join(ROOT, *p), encoding="utf-8") as f:
-        return f.read()
 
 
 def _obj(text, what):
@@ -34,10 +28,15 @@ def api(path, body):
     if path == "/api/plan":
         pl = ai.make_plan(circuit, tech, cfg, note) if body.get("ai") else flow.make_rule_plan(circuit, tech, cfg)
         return {"plan": pl}
+    if path == "/api/optimize":
+        old = body.get("plan")
+        pl, table = flow.optimize(circuit, tech, cfg, _obj(old, "Plan ") if str(old or "").strip() else None, note)
+        return {"plan": pl, "rounds": table}
     if path == "/api/prompt":
         return {"prompt": ai.offline_prompt(circuit, tech, cfg, note)}
     if path == "/api/run":
-        files, rep = flow.run(circuit, tech, cfg, _obj(body.get("plan"), "Plan "))
+        text = str(body.get("plan") or "").strip()
+        files, rep = flow.run(circuit, tech, cfg, _obj(text, "Plan ") if text else None)
         svg = files.pop(rep["cell"] + ".svg").decode("utf-8")
         return {"report": rep, "svg": svg,
                 "files": {k: base64.b64encode(v).decode("ascii") for k, v in files.items()}}
@@ -67,10 +66,11 @@ class Handler(BaseHTTPRequestHandler):
         if not self._host_ok():
             return
         if self.path == "/":
-            self._send(200, _read("laker_autolayout", "web.html").encode("utf-8"), "text/html; charset=utf-8")
+            self._send(200, resource("laker_autolayout", "web.html").encode("utf-8"), "text/html; charset=utf-8")
         elif self.path == "/api/example":
-            self._json(200, {"cdl": _read("examples", "ota.cdl"), "tech": _read("tech", "demo180.json"),
-                             "settings": _read("examples", "settings.json")})
+            self._json(200, {"cdl": {k: resource("examples", k.lower() + ".cdl") for k in ("INV", "OTA", "LOGIC")},
+                             "tech": resource("tech", "demo180.json"),
+                             "settings": resource("examples", "settings.json")})
         else:
             self._json(404, {"error": "找不到"})
 
@@ -109,9 +109,12 @@ def make_server(port):
     return ThreadingHTTPServer(("127.0.0.1", port), Handler)
 
 
-def serve(port):
+def serve(port, browser=False):
     s = make_server(port)
-    print("請用瀏覽器開啟 http://127.0.0.1:%d  （Ctrl+C 結束）" % s.server_address[1])
+    url = "http://127.0.0.1:%d" % s.server_address[1]
+    print("請用瀏覽器開啟 %s  （Ctrl+C 結束）" % url, flush=True)
+    if browser:
+        webbrowser.open(url)
     try:
         s.serve_forever()
     except KeyboardInterrupt:

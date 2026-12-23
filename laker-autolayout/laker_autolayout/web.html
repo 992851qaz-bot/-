@@ -10,7 +10,7 @@ main{display:grid;grid-template-columns:minmax(330px,440px) minmax(0,1fr);gap:16
 @media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
 section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:14px}
 h2{font-size:15px;margin:0 0 8px}label{display:block;font-size:13px;color:var(--sub);margin:8px 0 3px}
-textarea,input[type=text],input[type=number]{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:7px;font:13px/1.45 ui-monospace,Consolas,monospace}
+textarea,select,input[type=text],input[type=number]{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:7px;font:13px/1.45 ui-monospace,Consolas,monospace}
 textarea{min-height:150px;resize:vertical}.two{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
 button,a.dl{font:inherit;padding:7px 13px;border-radius:5px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-block;margin:8px 6px 0 0}
 button.go{background:var(--go);border-color:var(--go);color:var(--bg);font-weight:600}button:disabled{opacity:.5;cursor:wait}
@@ -24,6 +24,7 @@ button.go{background:var(--go);border-color:var(--go);color:var(--bg);font-weigh
 <header><h1>Laker 自動擺放接線</h1><p>CDL 與參數 → AI 開 plan → 你確認修改 → 產生可在 Laker 執行的 Tcl</p></header>
 <main><div>
 <section><h2>1. CDL 與參數</h2>
+<label for="ex">範例</label><select id="ex"></select>
 <label for="cdl">CDL 網表</label><textarea id="cdl" spellcheck="false"></textarea>
 <input type="file" id="cdlf" aria-label="載入 CDL 檔案">
 <div class="two">
@@ -40,12 +41,14 @@ button.go{background:var(--go);border-color:var(--go);color:var(--bg);font-weigh
 </section>
 <section><h2>2. Plan</h2>
 <label for="note">給 AI 的指示（選填）</label><textarea id="note" style="min-height:56px" placeholder="例：輸入對放中間、VDD 線寬 2um"></textarea>
-<button id="b_ai">請 AI 開 plan</button><button id="b_rule">用內建規則</button><button id="b_prompt">複製提示詞</button>
-<p class="note">「請 AI 開 plan」會把電路內容送到 Anthropic API；不能外傳的電路請用內建規則，或把提示詞貼給公司內部的模型。</p>
-<label for="plan">plan.json（可直接修改或貼上）</label><textarea id="plan" spellcheck="false" style="min-height:240px"></textarea>
-<button id="b_run" class="go">擺放並接線</button><div id="msg" role="status"></div></section>
+<button id="b_ai">請 AI 開 plan</button><button id="b_opt">AI 看結果再改進</button><button id="b_rule">用內建規則</button><button id="b_prompt">複製提示詞</button>
+<p class="note">兩個 AI 按鈕會把電路內容送到 Anthropic API；不能外傳的電路請用內建規則，或把提示詞貼給公司內部的模型。</p>
+<label for="plan">plan.json（可修改、貼上或載入；空白＝內建規則）</label><textarea id="plan" spellcheck="false" style="min-height:240px"></textarea>
+<input type="file" id="planf" aria-label="載入 plan">
+<p class="note">換成實際 CDL 後可沿用同一份 plan，尺寸或元件不同的地方會自動調整並列出。</p>
+<button id="b_run" class="go">產生 layout</button><button id="b_save">儲存 plan</button><div id="msg" role="status"></div></section>
 </div><div>
-<section><h2>3. 結果</h2><div id="rep"></div><div id="layers"></div><div id="view"><p class="empty">產生 plan 後按「擺放並接線」，版圖會顯示在這裡。</p></div></section>
+<section><h2>3. 結果</h2><div id="rep"></div><div id="layers"></div><div id="view"><p class="empty">按「產生 layout」，版圖會顯示在這裡。</p></div></section>
 </div></main>
 <script>
 const $=i=>document.getElementById(i);let base={};
@@ -62,6 +65,9 @@ async function call(path,extra={}){const bs=document.querySelectorAll('button');
  finally{bs.forEach(b=>b.disabled=false)}}
 async function plan(ai){say(ai?'AI 規劃中，通常需要數十秒…':'規劃中…');const j=await call('/api/plan',{ai});if(j){$('plan').value=JSON.stringify(j.plan,null,2);say(j.plan.summary+(j.plan.warnings.length?'\n注意：'+j.plan.warnings.join('\n注意：'):''))}}
 $('b_ai').onclick=()=>plan(true);$('b_rule').onclick=()=>plan(false);
+$('b_opt').onclick=async()=>{say('AI 正在看版圖結果並改進，可能需要幾分鐘…');const j=await call('/api/optimize',{plan:$('plan').value});if(!j)return;$('plan').value=JSON.stringify(j.plan,null,2);
+ say(j.rounds.map(r=>`第 ${r.round} 版：${r.area_um2} um²，繞線 ${r.wire_um} um，${r.clean?'通過':'未通過'} — ${r.summary}`).join('\n'));};
+$('b_save').onclick=()=>{const a=el('a'),u=URL.createObjectURL(new Blob([$('plan').value]));a.href=u;a.download='plan.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
 $('b_prompt').onclick=async()=>{const j=await call('/api/prompt');if(!j)return;try{await navigator.clipboard.writeText(j.prompt);say('提示詞已複製，把 AI 回覆的 JSON 貼到下方 plan.json')}catch{$('plan').value=j.prompt;say('無法存取剪貼簿，提示詞已放在下方欄位，請自行複製')}};
 function el(t,txt,c){const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e}
 let urls=[];
@@ -69,6 +75,8 @@ $('b_run').onclick=async()=>{say('擺放、接線、驗證中…');const j=await
  const r=j.report,s=r.stats,box=$('rep');box.replaceChildren();
  box.append(el('p',`${r.cell}：${s.width_um} × ${s.height_um} um，${s.devices} 顆元件、${s.fingers} fingers，${s.nets_routed} 條 net 全部接線`));
  if(r.verify){const v=r.verify,p=el('p');p.append(el('span','DRC '+(v.drc_clean?'通過':'違規 '+JSON.stringify(v.drc_violations)),v.drc_clean?'ok':'no'),'　',el('span','LVS '+(v.lvs_match?'一致':'不一致 '+v.lvs_messages.join('；')),v.lvs_match?'ok':'no'));box.append(p,el('p','以製程檔的規則自我檢查，投片前仍須跑正式的 DRC / LVS deck。','note'))}
+ if(r.plan_changes.length){box.append(el('p','plan 已依實際 CDL 調整：'));const u=el('ul');r.plan_changes.forEach(w=>u.append(el('li',w)));box.append(u)}
+ $('plan').value=JSON.stringify(r.plan,null,2);
  if(r.warnings.length){const u=el('ul',null,'warn');r.warnings.forEach(w=>u.append(el('li',w)));box.append(u)}
  urls.forEach(URL.revokeObjectURL);urls=[];
  for(const[n,b]of Object.entries(j.files)){const a=el('a','下載 '+n,'dl');const u=URL.createObjectURL(new Blob([Uint8Array.from(atob(b),c=>c.charCodeAt(0))]));urls.push(u);a.href=u;a.download=n;box.append(a)}
@@ -76,7 +84,7 @@ $('b_run').onclick=async()=>{say('擺放、接線、驗證中…');const j=await
  const d=new DOMParser().parseFromString(j.svg,'image/svg+xml').documentElement;$('view').replaceChildren(document.importNode(d,true));
  const L=$('layers');L.replaceChildren();$('view').querySelectorAll('g[data-layer]').forEach(g=>{const l=el('label'),c=el('input');c.type='checkbox';c.checked=true;c.onchange=()=>g.style.display=c.checked?'':'none';l.append(c,' '+g.dataset.layer);L.append(l)})};
 function file(i,t){$(i).onchange=async e=>{if(e.target.files[0])$(t).value=await e.target.files[0].text()}}
-file('cdlf','cdl');file('techf','tech');
-fetch('/api/example').then(r=>r.json()).then(j=>{$('cdl').value=j.cdl;$('tech').value=j.tech;base=JSON.parse(j.settings);
- for(const k of['lib','cell',...NUM])$('s_'+k).value=base[k];$('s_w_is_total').checked=base.w_is_total;$('nets').value=Object.entries(base.net_width).map(x=>x.join('=')).join(', ')});
+file('cdlf','cdl');file('techf','tech');file('planf','plan');
+fetch('/api/example').then(r=>r.json()).then(j=>{for(const k in j.cdl)$('ex').append(new Option(k==='INV'?'INV 反相器 DEMO':k,k));$('ex').onchange=()=>{$('cdl').value=j.cdl[$('ex').value];$('plan').value='';$('s_cell').value='';$('top').value=''};$('ex').onchange();$('tech').value=j.tech;base=JSON.parse(j.settings);
+ base.cell='';for(const k of['lib',...NUM])$('s_'+k).value=base[k];$('s_w_is_total').checked=base.w_is_total;$('nets').value='VDD=1, VSS=1'});
 </script></body></html>

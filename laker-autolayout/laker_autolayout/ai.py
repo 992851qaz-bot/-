@@ -21,6 +21,9 @@ and each finger must be at least min_finger_w_um. Use it for matching (e.g. spli
 leave the list empty when the defaults are fine.
 - Neighbouring fingers with the same W and a common source/drain net share diffusion, so order groups to \
 allow sharing and to keep strongly connected devices close.
+- dummy: true adds a floating field-poly strip beside every diffusion end of that group, which evens out etch at the edges of matched devices. It costs width; use it for matching-critical groups only.
+- pins puts a port at the cell edge: top/bottom (a full-height M3 riser), left/right (an M2 trunk), or any (wherever it is shortest). Choose sides from signal flow, e.g. inputs left, outputs right, supplies on the side of their row, and avoid needless risers.
+- The engineer may later apply this plan to a CDL whose sizes differ slightly, so prefer structure (grouping, order, patterns) over exact finger counts and only override counts when matching needs it.
 - net_widths sets metal trunk width for supplies, high-current or critical nets. Skip nets that are fine at \
 minimum width.
 
@@ -30,7 +33,7 @@ decide (unknown currents, missing dummies, sensitive nets). Write summary, reaso
 Chinese."""
 
 
-def build_prompt(circuit, tech, cfg, instructions="", feedback=None):
+def build_prompt(circuit, tech, cfg, instructions="", feedback=None, history=None):
     from .plan import default_fingers, min_w
     data = {
         "cell": circuit.name, "ports": circuit.ports,
@@ -44,6 +47,12 @@ def build_prompt(circuit, tech, cfg, instructions="", feedback=None):
     text = "Circuit:\n" + json.dumps(data, ensure_ascii=False, indent=1)
     if instructions.strip():
         text += "\n\nDesigner's instructions:\n" + instructions.strip()
+    if history:
+        text += ("\n\nThese plans were already placed, routed and checked. Results, oldest first:\n%s\n"
+                 "Study what limited the last result (long nets, unbalanced row widths, diffusion breaks, warnings, "
+                 "wasted area) and return a better plan without giving up matching. In summary, say what you "
+                 "changed and why. If nothing is worth changing, return the best earlier plan unchanged."
+                 % json.dumps(history, ensure_ascii=False))
     if feedback:
         text += ("\n\nA previous plan was rejected by the validator.\nPlan:\n%s\nError:\n%s\nReturn a corrected plan."
                  % (json.dumps(feedback[0], ensure_ascii=False), feedback[1]))
@@ -79,7 +88,7 @@ def _ask(client, prompt, model):
     return json.loads(next(b.text for b in reversed(msg.content) if b.type == "text"))
 
 
-def make_plan(circuit, tech, cfg, instructions="", model=MODEL, client=None, tries=3):
+def make_plan(circuit, tech, cfg, instructions="", model=MODEL, client=None, tries=3, history=None):
     """AI 產生 plan；每次都用 resolve() 驗證，不合格就把錯誤回饋給 AI 重做。"""
     if client is None:
         try:
@@ -93,7 +102,7 @@ def make_plan(circuit, tech, cfg, instructions="", model=MODEL, client=None, tri
     feedback = None
     for _ in range(tries):
         try:
-            plan = _ask(client, build_prompt(circuit, tech, cfg, instructions, feedback), model)
+            plan = _ask(client, build_prompt(circuit, tech, cfg, instructions, feedback, history), model)
         except TypeError as e:           # SDK 在完全沒有憑證時丟 TypeError
             if "authentication" not in str(e).lower():
                 raise

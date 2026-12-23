@@ -85,8 +85,9 @@ def _orient(fingers):
     return out[::-1]
 
 
-def generate(circuit, tech, rows, widths):
-    """rows / widths 來自 plan.resolve()。"""
+def generate(circuit, tech, rows, widths, pins=None):
+    """rows / widths / pins 來自 plan.resolve()。"""
+    pins = {k: v for k, v in (pins or {}).items() if v != "any"}
     t, g, L = tech, tech.grid, Layout()
     ct = t["cont_size"]
     m1w = _width_for(t["m1_width"], [(ct, t["m1_enc_cont"]), (t["via1_size"], t["m1_enc_via1"])], g)
@@ -159,7 +160,22 @@ def generate(circuit, tech, rows, widths):
                 j += 1
             ahead = sum(f.l + sdw for f in fingers[i:j]) + 2 * (ow_l + ow_r + tgap + tapw) + (j - i) * gap
             return at + ahead - taps[-1] > reach
+        dummies = []
+        dsp = _up(max(t["poly_diff_space"], t["poly_space"]), g)
+
+        def strip(at, f):
+            dummies.append((at, f.l, f.w))
+
+        def dummy_gap(base, *want):
+            """斷開處的寬度；要放 dummy poly 時保證兩側到擴散區都合法。"""
+            f = next((f for f in want if f is not None and f.dummy), None)
+            return (base, None) if f is None else (max(base, _up(2 * dsp + f.l, g)), f)
         start = None
+        first = fingers[0]
+        w0, df = dummy_gap(tgap, first)
+        if df:
+            strip(x - tgap + w0 - dsp - df.l, df)
+            x += w0 - tgap
         for i, (f, (left, right, shared)) in enumerate(zip(fingers, orient)):
             tap_here = want_tap(i, x)
             shared = shared and not tap_here
@@ -170,10 +186,21 @@ def generate(circuit, tech, rows, widths):
                     actives.append((start, x + ow_r, fingers[i - 1].w))
                     x += ow_r
                     broken += 1
+                    before = fingers[i - 1]
                     if tap_here:
-                        x = tap(x + tgap)
+                        w0, df = dummy_gap(tgap, before)
+                        if df:
+                            strip(x + dsp, df)
+                        x = tap(x + w0)
+                        w0, df = dummy_gap(tgap, f)
+                        if df:
+                            strip(x - tgap + w0 - dsp - df.l, df)
+                            x += w0 - tgap
                     else:
-                        x += gap
+                        w0, df = dummy_gap(gap, before, f)
+                        if df:
+                            strip(x + dsp if before.dummy else x + w0 - dsp - df.l, df)
+                        x += w0
                 start = x
                 cols.append((x + t["diff_enc_cont"] - cc, f.w, left))
                 x += ow_l
@@ -184,7 +211,10 @@ def generate(circuit, tech, rows, widths):
             x += f.l
         cols.append((x + off_l - cc, fingers[-1].w, orient[-1][1]))
         actives.append((start, x + ow_r, fingers[-1].w))
-        x = tap(x + ow_r + tgap) - tgap
+        w0, df = dummy_gap(tgap, fingers[-1])
+        if df:
+            strip(x + ow_r + dsp, df)
+        x = tap(x + ow_r + w0) - tgap
         far = max(b - a for a, b in zip(taps, taps[1:]))
         if far > reach:
             L.warnings.append("列 %s：tap 間距 %.2fum，元件到 tap 可能超過 %.2fum；請把該列拆短"
@@ -197,7 +227,7 @@ def generate(circuit, tech, rows, widths):
             if (b - a) * w < t["diff_min_area"]:
                 raise LayoutError("列 %s 有擴散區面積小於 diff_min_area，請增加 finger 數或 W" % rname)
         placed.append(dict(name=rname, type=typ, h=hrow, gates=gates, cols=cols, actives=actives, taps=taps,
-                           tapw=tapw, tcc=tcc, x1=x, bulk=bulk))
+                           dummies=dummies, tapw=tapw, tcc=tcc, x1=x, bulk=bulk))
 
     ports = set(circuit.ports)
     # 只在擴散區內部共用、沒有其他端點的 net 不需要金屬
@@ -211,10 +241,16 @@ def generate(circuit, tech, rows, widths):
         if p not in terms:
             L.warnings.append("port %s 沒有接到任何元件，版圖裡不會有這個 pin" % p)
 
+    pins = {p: s for p, s in pins.items() if p in terms}
+
     # ---------- 2. M3：為跨通道的 net 指定直向欄位 ----------
     span = {n: (min(c for c, _ in terms[n]), max(c for c, _ in terms[n])) for n in routed}
+    last = 2 * len(rows) - 1
+    for n, s in pins.items():                   # 上下出 pin：M3 佔用到 cell 邊
+        lo, hi = span[n]
+        span[n] = (lo, last) if s == "top" else (0, hi) if s == "bottom" else (lo, hi)
     m3 = {}
-    for n in sorted((n for n in routed if span[n][0] != span[n][1]),
+    for n in sorted((n for n in routed if span[n][0] != span[n][1] or pins.get(n) in ("top", "bottom")),
                     key=lambda n: (span[n][0] - span[n][1], -w3(n), n)):
         w, (lo, hi) = w3(n), span[n]
         xs = sorted(x for _, x in terms[n])
@@ -241,6 +277,21 @@ def generate(circuit, tech, rows, widths):
                 iv = chan[c][n]
                 iv[0] = min(iv[0], vx[0] - t["m2_enc_via2"])
                 iv[1] = max(iv[1], vx[-1] + v2 + t["m2_enc_via2"])
+    ins = [v for c in chan.values() for iv in c.values() for v in iv] + [v for x in m3.values() for v in x]
+    over_w = max(t["nwell_enc_diff"], t["implant_enc_diff"])
+    left_edge = min(ins + [-over_w])
+    right_edge = max(ins + [p["x1"] + over_w for p in placed])
+    if any(s in ("left", "right") for s in pins.values()):
+        left_edge, right_edge = left_edge - m2min, right_edge + m2min       # M2 最小面積延伸的餘裕
+        right_edge = max(right_edge, left_edge + _up(-(-t["m2_min_area"] // m2min), g))
+    for n, s in pins.items():
+        if s in ("left", "right"):
+            c = min(c for c, _ in terms[n])
+            iv = chan[c][n]
+            if s == "left":
+                iv[0] = min(iv[0], left_edge)
+            else:
+                iv[1] = max(iv[1], right_edge)
     tracks = {}                     # channel -> [(寬度, [(net, lo, hi)])]
     for c, nets in chan.items():
         rowsc = []
@@ -335,6 +386,8 @@ def generate(circuit, tech, rows, widths):
         if pm:
             e = t["nwell_enc_diff"]
             L.rect("nwell", p["taps"][0] - e, y0 - e, p["taps"][-1] + p["tapw"] + e, y0 + h + e, p["bulk"])
+        for x, ln, w in p["dummies"]:
+            L.rect("poly", x, y0 - t["poly_ext_gate"], x + ln, y0 + w + t["poly_ext_gate"])
         for x, w, net in p["cols"]:
             if net in internal:
                 continue
@@ -361,6 +414,8 @@ def generate(circuit, tech, rows, widths):
                 L.rect("m2", a, y0, b, y1, n)
                 length["m2"] += b - a
                 where.setdefault(n, ("m2_label", (a + b) // 2 // g * g, (y0 + y1) // 2 // g * g))
+    ys = [s for v in L.shapes.values() for s in v]
+    bottom, top = min(s[1] for s in ys), max(s[3] for s in ys)
     for n, (x0, x1) in m3.items():
         chs = sorted({c for c, _ in terms[n]})
         lo, hi = 10 ** 12, -10 ** 12
@@ -370,13 +425,31 @@ def generate(circuit, tech, rows, widths):
                 for vx in _array(x0, x1, v2, t["via2_space"], t["m3_enc_via2"], g):
                     L.rect("via2", vx, vy, vx + v2, vy + v2, n)
                 lo, hi = min(lo, vy - t["m3_enc_via2"]), max(hi, vy + v2 + t["m3_enc_via2"])
+        lo = min(lo, bottom) if pins.get(n) == "bottom" else lo
+        hi = max(hi, top) if pins.get(n) == "top" else hi
+        if hi - lo < m3len:
+            lo, hi = (hi - m3len, hi) if pins.get(n) == "top" else (lo, lo + m3len)
         L.rect("m3", x0, lo, x1, hi, n)
         length["m3"] += hi - lo
-        where[n] = ("m3_label", (x0 + x1) // 2 // g * g, (lo + hi) // 2 // g * g)
+        half = (x1 - x0) // 2
+        my = {"top": hi - half, "bottom": lo + half}.get(pins.get(n), (lo + hi) // 2)
+        where[n] = ("m3_label", (x0 + x1) // 2 // g * g, my // g * g)
+    for n, s in pins.items():
+        if s in ("left", "right"):
+            c = min(c for c, _ in terms[n])
+            a, b = next((a, b) for _, it in tracks[c] for m, a, b in it if m == n)
+            y0, y1 = trk_y[c, n]
+            half = (y1 - y0) // 2
+            where[n] = ("m2_label", (a + half if s == "left" else b - half) // g * g, (y0 + y1) // 2 // g * g)
     for n in circuit.ports:
         if n in where:
             L.labels.append(where[n] + (n,))
     x0, y0, x1, y1 = L.bbox()
+    netlen = defaultdict(list)
+    for k in ("m1", "m2", "m3"):
+        for a, b, c, d, n in L.shapes.get(k, []):
+            if n:
+                netlen[n].append(max(c - a, d - b) / 1000.0)
     L.stats = {
         "cell": circuit.name, "devices": len(circuit.devices),
         "fingers": sum(len(r[2]) for r in rows), "rows": len(rows), "diffusion_breaks": broken,
@@ -384,6 +457,8 @@ def generate(circuit, tech, rows, widths):
         "nets_in_diffusion": sorted(internal), "width_um": (x1 - x0) / 1000.0, "height_um": (y1 - y0) / 1000.0,
         "area_um2": round((x1 - x0) * (y1 - y0) / 1e6, 3),
         "m2_length_um": length["m2"] / 1000.0, "m3_length_um": length["m3"] / 1000.0,
+        "net_length_um": {n: round(sum(v), 3) for n, v in sorted(netlen.items())},
+        "row_widths_um": {p["name"]: p["x1"] / 1000.0 for p in placed},
         "shapes": sum(len(v) for v in L.shapes.values()),
     }
     return L

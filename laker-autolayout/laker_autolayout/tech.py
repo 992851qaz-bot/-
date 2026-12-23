@@ -1,7 +1,7 @@
 """製程檔（JSON，單位 um）→ 整數 nm，並做完整性檢查。"""
 import json
 
-from . import LayoutError
+from . import LayoutError, resource
 
 LAYERS = ("nwell", "diff", "poly", "nplus", "pplus", "contact", "m1", "via1", "m2", "via2", "m3",
           "m2_label", "m3_label")
@@ -89,6 +89,9 @@ class Tech:
 
 
 def load(path):
+    """path 為 None 時使用內附的示範製程。"""
+    if path is None:
+        return Tech(json.loads(resource("tech", "demo180.json")))
     with open(path, encoding="utf-8") as f:
         try:
             return Tech(json.load(f))
