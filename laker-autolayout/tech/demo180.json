@@ -1,0 +1,34 @@
+{
+  "_comment": "示範用的通用 0.18um 風格規則，不是任何晶圓廠的 PDK。實際使用請複製一份，照你的 PDK 填 layer 名稱、GDS 編號與 design rule。長度單位 um，面積 um2。",
+  "name": "demo180",
+  "grid": 0.005,
+  "models": {"nch": "nmos", "pch": "pmos", "nmos": "nmos", "pmos": "pmos"},
+  "layers": {
+    "nwell":   {"name": "NWELL", "purpose": "drawing", "gds": [1, 0]},
+    "diff":    {"name": "DIFF",  "purpose": "drawing", "gds": [2, 0]},
+    "poly":    {"name": "POLY1", "purpose": "drawing", "gds": [3, 0]},
+    "nplus":   {"name": "NIMP",  "purpose": "drawing", "gds": [4, 0]},
+    "pplus":   {"name": "PIMP",  "purpose": "drawing", "gds": [5, 0]},
+    "contact": {"name": "CONT",  "purpose": "drawing", "gds": [6, 0]},
+    "m1":      {"name": "MET1",  "purpose": "drawing", "gds": [7, 0]},
+    "via1":    {"name": "VIA12", "purpose": "drawing", "gds": [8, 0]},
+    "m2":      {"name": "MET2",  "purpose": "drawing", "gds": [9, 0]},
+    "via2":    {"name": "VIA23", "purpose": "drawing", "gds": [10, 0]},
+    "m3":      {"name": "MET3",  "purpose": "drawing", "gds": [11, 0]},
+    "m2_label": {"name": "MET2", "purpose": "text", "gds": [9, 10]},
+    "m3_label": {"name": "MET3", "purpose": "text", "gds": [11, 10]}
+  },
+  "rules": {
+    "diff_width": 0.22, "diff_space": 0.28, "diff_enc_cont": 0.10, "diff_min_area": 0.20,
+    "poly_width": 0.18, "poly_space": 0.25, "poly_ext_gate": 0.22, "poly_diff_space": 0.10, "poly_enc_cont": 0.10,
+    "cont_size": 0.22, "cont_space": 0.25, "cont_gate_space": 0.16, "poly_cont_diff_space": 0.20,
+    "nwell_enc_diff": 0.43, "nwell_diff_space": 0.43, "nwell_space": 1.40,
+    "implant_enc_diff": 0.18, "implant_width": 0.44, "implant_space": 0.44,
+    "m1_width": 0.23, "m1_space": 0.23, "m1_enc_cont": 0.06, "m1_enc_via1": 0.06, "m1_min_area": 0.20,
+    "via1_size": 0.26, "via1_space": 0.26, "m2_enc_via1": 0.06,
+    "m2_width": 0.28, "m2_space": 0.28, "m2_min_area": 0.20, "m2_enc_via2": 0.06,
+    "via2_size": 0.26, "via2_space": 0.26, "m3_enc_via2": 0.06,
+    "m3_width": 0.28, "m3_space": 0.28, "m3_min_area": 0.20,
+    "tap_max_distance": 20.0
+  }
+}

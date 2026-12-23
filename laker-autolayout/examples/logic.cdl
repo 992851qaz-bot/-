@@ -1,0 +1,15 @@
+* NAND2 + 反相器鏈，含 M 倍數、參數與 W 不同的元件
+.PARAM wn=1u
+.SUBCKT inv A Y VDD VSS wp=2u
+MN Y A VSS VSS nch W=wn L=0.18u
+MP Y A VDD VDD pch W=wp L=0.18u
+.ENDS
+.SUBCKT and2 A B Y VDD VSS
+MN1 X A NM VSS nch W='wn*2' L=0.18u
+MN2 NM B VSS VSS nch W='wn*2' L=0.18u
+MP1 X A VDD VDD pch W=2u L=0.18u
+MP2 X B VDD VDD pch W=2u L=0.18u
+XI1 X Y1 VDD VSS inv
+XI2 Y1 Y2 VDD VSS / inv wp=3u
+XI3 Y2 Y VDD VSS inv M=3
+.ENDS

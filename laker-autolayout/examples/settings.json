@@ -1,0 +1,11 @@
+{
+  "lib": "MYLIB",
+  "cell": "ota_auto",
+  "create_lib": false,
+  "tech_file": "",
+  "attach_lib": "",
+  "w_is_total": true,
+  "max_finger_w": 5.0,
+  "max_row_width": 40.0,
+  "net_width": {"VDD": 1.0, "VSS": 1.0, "OUT": 0.6}
+}
