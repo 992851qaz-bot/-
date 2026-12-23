@@ -116,6 +116,9 @@
     .logo small { display: block; font-size: 10.5px; letter-spacing: .18em; color: var(--gold-2); line-height: 1.2; }
     .nav { display: flex; gap: 26px; margin-left: auto; font-size: 14px; color: var(--muted); }
     .nav a:hover { color: var(--text); }
+    .nav a { white-space: nowrap; }
+    @media (max-width: 1100px) { .nav { gap: 12px; font-size: 13px; } }
+    @media (max-width: 960px) { .nav { gap: 8px; font-size: 12.5px; } }
     @media (max-width: 860px) { .nav { display: none; } .hd-dl { margin-left: auto; } }
 
     .btn {
@@ -437,6 +440,7 @@
         <div data-en="Wuthering Waves toolbox · FAN-MADE" class="eyebrow center">鳴潮玩家工具箱 · FAN-MADE</div>
         <a class="ev-pill" id="evPill" data-only="zh" href="lottery.html"><i></i><span>4.0 開服慶・截圖抽愛彌斯限定鍵帽</span><b>活動詳情 →</b></a>
         <script>if (Date.now() > Date.parse('2027-01-03T00:00:00+08:00')) document.getElementById('evPill').remove();</script>
+        <a class="ev-pill" id="ttPill" href="#app"><i></i><span data-en="Android app: testers wanted">手機版 App 招募測試者</span><b data-en="Sign up →">報名手機版測試 →</b></a>
         <h1 data-en="Build Echoes&lt;span&gt;without the guesswork.&lt;/span&gt;">養聲骸，<span>少走冤枉路。</span></h1>
         <p data-en="GAMEZH is a fan-made toolkit for Wuthering Waves with two ways to use it: &lt;b&gt;a full character check-up on the web&lt;/b&gt;, or &lt;b&gt;live Echo scoring on PC while you play&lt;/b&gt;. All free." class="lead">GAMEZH 是玩家自製的鳴潮工具，分成兩種用法：<b>網頁上幫整隻角色做健檢</b>，或是<b>電腦上邊玩邊幫聲骸打分</b>。全部免費。</p>
         <div data-en="You&#x27;re offline. The home page works, but the tools need a connection." class="offline" role="status">目前離線中。首頁可以開，但工具需要網路才能使用。</div>
@@ -622,7 +626,7 @@
       function refresh() { send.disabled = busy || !token; }
       // 捲到附近才問後端有沒有開放；沒開放就不顯示表單
       function check() {
-        fetch(API).then(function (r) { return r.json(); }).then(function (c) {
+        return fetch(API).then(function (r) { return r.json(); }).then(function (c) {
           if (c.open && c.sitekey) { sitekey = c.sitekey; form.hidden = false; }
         }).catch(function () {});
       }
@@ -630,6 +634,10 @@
         var io = new IntersectionObserver(function (e) { if (e[0].isIntersecting) { io.disconnect(); check(); } }, { rootMargin: '600px' });
         io.observe(el('app'));
       } else check();
+      // 首頁上方的報名按鈕：先確認有開放，再直接捲到表單
+      el('ttPill').addEventListener('click', function () {
+        (form.hidden ? check() : Promise.resolve()).then(function () { if (!form.hidden) form.scrollIntoView({ block: 'center' }); });
+      });
       // 用戶點進表單才載入人機驗證，平常不影響首頁速度
       function start() {
         if (started) return; started = true; opened = Date.now();
