@@ -123,3 +123,15 @@ Worker 偵測到 `LOTTERY_RL` 就會改用它來做冷卻。
 - Worker 會在 12/31 23:59 後自動拒收，不用改程式
 - 首頁橫幅 1/3 起自動隱藏；要整個拿掉就刪 `index.html` 裡的 `#eventBanner` 和 `.ev` 樣式
 - 可以到 Discord 頻道設定把這個 Webhook 刪掉
+
+## Android 測試者報名 API（/api/tester）
+程式在 `worker/tester.js`，線上用的單檔版是 `worker/cloudflare-paste.js`（內容要一致）。
+
+`www` → Settings → Variables and Secrets 需要三個變數，**缺一個就不收件**：
+- `TESTER_WEBHOOK_URL`（Secret）：測試者名單的 Discord Webhook
+- `TURNSTILE_SECRET`（Secret）、`TURNSTILE_SITEKEY`（Text）：和抽獎共用同一組
+
+防護：只收自己網站的 Origin、JSON、4 KB 上限；Turnstile 驗證並核對網域與用途；隱藏欄位與填寫時間；同 IP 60 秒一次、每天 5 次；同一信箱一天只送一次；文字只留安全字元、不能 @ 人；錯誤訊息不含內部資訊。
+限速用邊緣快取，只在同一個機房有效，所以人機驗證是必要條件。
+
+停止收件：刪掉 `TESTER_WEBHOOK_URL`。Webhook 外洩：在 Discord 刪掉舊的、建新的，再更新這個變數。

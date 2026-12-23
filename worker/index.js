@@ -3,6 +3,8 @@
 // - /download/windows、/download/mac：轉到 GitHub Releases 最新版安裝檔（連結固定，換版本不用改網站）
 // - /download/latest.json：最新版資訊（版本、檔名、大小），給下載按鈕顯示用
 
+import { handleTester } from './tester.js';
+
 const REPO = '992851qaz-bot/-';
 const STORE_URL = 'https://apps.microsoft.com/detail/9N19LCKX2NSW';
 const FALLBACK_PAGE = '/exe.html#download';
@@ -77,6 +79,7 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === '/api/beta') return handleBeta(request, env, ctx);
+    if (url.pathname === '/api/tester') return handleTester(request, env, ctx);
     if (url.pathname === '/api/cheer') return handleCheer(request, env, ctx);
     if (url.pathname === '/api/lottery') return handleLottery(request, env, ctx);
     if (url.pathname === '/download' || url.pathname.startsWith('/download/')) {

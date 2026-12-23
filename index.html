@@ -7,7 +7,7 @@
     // 舊連結相容：以前首頁直接跳到聲骸分析儀，帶參數或錨點的舊分享連結（例如 ?uid=）繼續轉過去
     (function () {
       // 首頁自己的區塊（頁籤、內部連結用），帶這些 # 時留在首頁，不轉走
-      var OWN = ['home', 'top', 'routes', 'compare', 'analyzer', 'hud', 'tools', 'report', 'about'];
+      var OWN = ['home', 'top', 'routes', 'compare', 'analyzer', 'hud', 'app', 'tools', 'report', 'about'];
       var h = decodeURIComponent(location.hash.slice(1));
       var foreignHash = h && OWN.indexOf(h) === -1;
       var q = location.search.replace(/^\?/, '').split('&').filter(function (p) { return p && p.indexOf('source=') !== 0 && p.indexOf('lang=') !== 0; });
@@ -420,6 +420,7 @@
         <a data-en="Two ways" href="#routes">兩種用法</a>
         <a data-en="Echo Analyzer" href="#analyzer">聲骸分析儀</a>
         <a data-en="PC HUD" href="#hud">電腦版 HUD</a>
+        <a data-en="Android app" href="#app">手機版</a>
         <a data-en="More tools" href="#tools">其他工具</a>
         <a data-en="Report" href="#report">回報問題</a>
         <a data-only="zh" href="lottery.html">4.0 抽獎</a>
@@ -554,6 +555,115 @@
         </a>
       </div>
     </section>
+
+    <!-- 手機版 App：放在首頁 #hud 區塊後面。圖片放 img/app/ -->
+    <style>
+      .app-shots { position: relative; display: flex; justify-content: center; align-items: flex-start; gap: 18px; min-width: 0; }
+      .app-shots img { width: 46%; max-width: 270px; border: 6px solid #232a3d; border-radius: 26px; box-shadow: 0 24px 60px rgba(0,0,0,.55); }
+      .app-shots img + img { margin-top: 48px; }
+      .app-note { margin-top: 14px; font-size: 13px; color: var(--dim); }
+      .tester { margin-top: 26px; padding: 20px; border: 1px solid var(--line-2); background: var(--panel); }
+      .tester h3 { font: 900 20px/1.4 var(--serif); }
+      .tester > p { color: var(--muted); font-size: 14px; }
+      .tester .hp { position: absolute; left: -9999px; }
+      .tester .agree { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0; font-size: 13.5px; color: var(--muted); }
+      .tester .agree input { width: 20px; height: 20px; flex: none; margin: 1px 0 0; }
+    </style>
+    <section class="sec" id="app">
+      <div class="wrap split">
+        <div>
+          <div class="sec-head" style="margin-bottom:24px;">
+            <span class="num" data-en="Android app">手機版 App</span>
+            <h2 data-en="Echo scores,&lt;br&gt;now on your phone">聲骸評分，<br>手機也能用</h2>
+            <p data-en="Scores appear right beside the stats. PS5 players can take a photo of the screen.">分數直接標在遊戲數值旁；PS5 玩家拍一張螢幕也能評分。</p>
+          </div>
+          <ul class="checks">
+            <li data-en="&lt;b&gt;Check the reading&lt;/b&gt;: tap the floating ball to see what was read."><span><b>核對辨識</b>：點一下懸浮球，右下角列出讀到的文字。</span></li>
+            <li data-en="&lt;b&gt;Works without the overlay&lt;/b&gt;: screenshots, photos or manual input."><span><b>不開懸浮也能用</b>：截圖、拍照、手動輸入都可以。</span></li>
+            <li data-en="&lt;b&gt;Two standards&lt;/b&gt;: GAMEZH or WWUID, weights and scores together."><span><b>兩種評分</b>：GAMEZH 或 WWUID，權重和評分一起換。</span></li>
+            <li data-en="&lt;b&gt;More inside&lt;/b&gt;: rankings, pull planning and a pull simulator."><span><b>還有更多</b>：查排行、星聲計算、模擬抽卡。</span></li>
+          </ul>
+          <div class="route-actions">
+            <!-- 上架後改成 <a class="btn gold" href="Google Play 網址">Google Play 下載</a> -->
+            <span class="btn" aria-disabled="true" data-en="Coming soon to Google Play">Google Play 即將推出</span>
+          </div>
+          <form class="tester" id="testerForm" novalidate hidden>
+            <h3 data-en="Become an Android tester">報名 Android 測試者</h3>
+            <p data-en="Join the closed test for at least 14 days in a row. We send the invite to this account.">需要連續參加至少 14 天，邀請會寄給這個帳號。</p>
+            <label class="f" for="ttEmail" data-en="Google account used on Google Play">Google Play 使用的帳號</label>
+            <input class="inp" id="ttEmail" type="email" autocomplete="email" maxlength="254" required placeholder="name@gmail.com">
+            <label class="f" for="ttDevice" data-en="Phone model (optional)">手機型號（選填）</label>
+            <input class="inp" id="ttDevice" type="text" maxlength="60" autocomplete="off">
+            <div class="hp" aria-hidden="true"><label>Website<input id="ttWeb" type="text" tabindex="-1" autocomplete="off"></label></div>
+            <label class="agree"><input type="checkbox" id="ttAgree"><span data-en="I agree that my account is used only for test invites and contact. It is stored in GAMEZH's private Discord channel and deleted after testing.">我同意帳號只用於寄送測試邀請與聯絡，存放在 GAMEZH 的私人 Discord 頻道，測試結束後刪除。</span></label>
+            <div id="ttCaptcha"></div>
+            <button class="btn gold submit" id="ttSend" type="submit" disabled data-en="Sign up">送出報名</button>
+            <p class="msg" id="ttMsg" role="status" aria-live="polite"></p>
+          </form>
+          <p class="app-note" data-en="Free, no ads. Android 8.0 or later. The interface is in Traditional Chinese.">免費、無廣告。支援 Android 8.0 以上。</p>
+        </div>
+        <div>
+          <div class="app-shots">
+            <img src="img/app/app_main.webp" width="720" height="1500" loading="lazy" alt="手機版主畫面：角色、評分標準與各項功能">
+            <img src="img/app/app_manual.webp" width="720" height="1500" loading="lazy" alt="手機版手動評分：分數、等級與開滿機率">
+          </div>
+          <p class="app-note" style="text-align:center" data-en="Illustrative screens">畫面為示意</p>
+        </div>
+      </div>
+    </section>
+    <script>
+    (function () {
+      var API = 'https://www.992851qaz.workers.dev/api/tester';
+      var form = document.getElementById('testerForm'), send = document.getElementById('ttSend'), msg = document.getElementById('ttMsg');
+      var el = function (id) { return document.getElementById(id); };
+      var opened = 0, widget = null, token = '', busy = false, started = false, sitekey = '';
+      var en = function () { return document.documentElement.lang.indexOf('en') === 0; };
+      function say(zh, e, kind) { msg.textContent = en() ? e : zh; msg.className = 'msg' + (kind ? ' ' + kind : ''); }
+      function refresh() { send.disabled = busy || !token; }
+      // 捲到附近才問後端有沒有開放；沒開放就不顯示表單
+      function check() {
+        fetch(API).then(function (r) { return r.json(); }).then(function (c) {
+          if (c.open && c.sitekey) { sitekey = c.sitekey; form.hidden = false; }
+        }).catch(function () {});
+      }
+      if ('IntersectionObserver' in window) {
+        var io = new IntersectionObserver(function (e) { if (e[0].isIntersecting) { io.disconnect(); check(); } }, { rootMargin: '600px' });
+        io.observe(el('app'));
+      } else check();
+      // 用戶點進表單才載入人機驗證，平常不影響首頁速度
+      function start() {
+        if (started) return; started = true; opened = Date.now();
+        var s = document.createElement('script');
+        s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; s.async = true;
+        s.onerror = function () { say('人機驗證載入失敗，請關閉擋廣告工具後重新整理。', 'Verification failed to load. Disable ad blockers and reload.', 'err'); };
+        s.onload = function () {
+          widget = window.turnstile.render('#ttCaptcha', { sitekey: sitekey, action: 'tester', theme: 'dark',
+            callback: function (t) { token = t; refresh(); },
+            'expired-callback': function () { token = ''; refresh(); }, 'error-callback': function () { token = ''; refresh(); } });
+        };
+        document.head.appendChild(s);
+      }
+      form.addEventListener('focusin', start);
+      form.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        if (busy || !token) return;
+        if (!el('ttEmail').value.trim() || !el('ttEmail').checkValidity()) return say('請填正確的 Google 帳號。', 'Enter a valid Google account.', 'err');
+        if (!el('ttAgree').checked) return say('請先勾選同意。', 'Please tick the consent box.', 'err');
+        busy = true; refresh(); say('送出中…', 'Sending…');
+        fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+          email: el('ttEmail').value.trim(), device: el('ttDevice').value.trim(), agree: true, website: el('ttWeb').value, elapsed: Date.now() - opened, token: token }) })
+          .then(function (r) { return r.json().then(function (b) { return { ok: r.ok, error: b.error }; }); })
+          .then(function (r) {
+            if (r.ok) { form.reset(); return say('收到報名！邀請會寄到你的帳號。', 'You are signed up! The invite will be sent to your account.', 'ok'); }
+            var m = { email: ['帳號格式不對，請再檢查。', 'That account looks wrong. Please check it.'], rate: ['送出太頻繁，請稍後再試。', 'Too many tries. Please wait.'],
+              captcha: ['人機驗證沒通過，請等一分鐘再試。', 'Verification failed. Wait a minute and retry.'], closed: ['目前尚未開放報名。', 'Sign-ups are not open yet.'] }[r.error] || ['送出失敗，請稍後再試。', 'Could not send. Please try later.'];
+            say(m[0], m[1], 'err');
+          })
+          .catch(function () { say('連線失敗，請稍後再試。', 'Connection failed. Please try later.', 'err'); })
+          .then(function () { busy = false; token = ''; if (window.turnstile && widget !== null) window.turnstile.reset(widget); refresh(); });
+      });
+    })();
+    </script>
 
     <section class="sec" id="tools">
       <div class="wrap">
