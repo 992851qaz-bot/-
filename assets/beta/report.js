@@ -13,7 +13,7 @@
     }
     return cache.get(key);
   }
-  GZ.clearRankCache = () => { for (const k of cache.keys()) if (/^(sum|place)/.test(k)) cache.delete(k); };
+  GZ.clearRankCache = () => { for (const k of cache.keys()) if (/^(sum|place|page)/.test(k)) cache.delete(k); };
   GZ.dropResource = (key) => cache.delete(key);
   const summary = (role, build) => (rank.info ? resource(`sum|${GZ.ww.mode}|${role}|${build}`, () => rank.ask('summary', { role, build })) : undefined);
   const place = (role, uid, score) => (rank.info ? resource(`place|${GZ.ww.mode}|${role}|${uid}|${score.toFixed(3)}`, () => rank.ask('place', { role, uid, score })) : undefined);
@@ -63,7 +63,7 @@
     const retry = ['pending', 'wait_fix', 'error'].includes(item.uploadStatus);
     return `<div class="who">${avatar(g.role, 'b-av l')}
       <div><h1>${esc(roleName(g.role))}</h1><p class="sub">${esc(g.weapon || T('未辨識武器', 'Unknown weapon'))}　${T(`${ev.chain} 鏈`, `S${ev.chain}`)}</p>
-        <div class="b-row" style="margin-top:8px">${builds.length > 1 ? `<label class="b-row"><span class="sr">${T('評分流派', 'Build')}</span><select id="build" data-role="${esc(g.role)}">${builds.map((b, i) => `<option value="${i}"${i === ev.index ? ' selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label>` : ''}
+        <div class="b-row" style="margin-top:8px">${builds.length > 1 ? `<label class="b-row"><span class="sr">${T('評分流派', 'Build')}</span><select id="build" data-role="${esc(g.role)}">${builds.map((b, i) => `<option value="${i}"${i === ev.index ? ' selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label>` : ''}${!isWw() && builds.length ? `<button type="button" class="lnk b-row" data-act="weights" style="gap:5px">${icon('sliders')}${T('自訂權重', 'Custom weights')}</button>` : ''}
         <span class="b-mut">${esc(item.ts || '')}</span>${st ? `<span class="b-chip${retry ? ' warn' : ''}">${retry ? icon('warn') : ''}${T(...st)}</span>` : ''}${retry ? `<button type="button" class="btn" data-act="edit">${T('檢查並上傳', 'Review and upload')}</button>` : ''}</div></div>
       ${ev.missing ? '' : `<div class="total ${gr.cls}"><div class="big num">${totalNum(ev.pct)}${totalUnit()}</div><div class="b-row end" style="margin-top:8px"><span class="badge">${gr.letter}</span><b>${gr.name}</b></div></div>`}</div>`;
   }
@@ -108,7 +108,7 @@
       <div class="two"><section><div class="head"><h2>${T('接下來這樣練', 'What to do next')}</h2></div>${steps.length ? `<ol class="steps">${steps.map((s) => {
         const next = s.gain && pos ? place(role, uid, s.score) : null;
         return `<li><h3>${esc(s.title)}</h3>${s.gain ? `<span class="gain">${deltaText(s.gain)}<small>${next && next.rank < pos.rank ? `#${int(pos.rank)} → #${int(next.rank)}` : T('總分', 'total')}</small></span>` : ''}<p>${esc(s.text)}</p></li>`; }).join('')}</ol>` : `<p class="sub">${T('五顆都在同角色前 25% 以上，主詞條和套裝也是主流配法，目前沒有明顯該換的。', 'All five echoes are already in the top 25%. Nothing obvious to replace.')}</p>`}
-        <div class="b-row" style="margin-top:14px"><button type="button" class="btn" data-act="edit">${icon('edit')}${T('試換聲骸，看分數怎麼變', 'Try changes and see the score')}</button></div></section>
+        <div class="b-row" style="margin-top:14px"><button type="button" class="btn" data-act="edit">${icon('edit')}${T('試換聲骸，看分數怎麼變', 'Try changes and see the score')}</button></div>${GZ.plan.swapsFor(item)}</section>
       <section><div class="head"><h2>${T('分數從哪裡來', 'Where the score comes from')}</h2></div><div class="src">${src.map(([k, v]) => `<div data-tip="${esc(label(k))} ${k in totals ? statVal(k, totals[k]) : ''}　${fmt(v * ev.k)} ${T('分', 'pts')}"><span>${esc(label(k))}</span><span class="b-bar"><i style="width:${(v / first) * 100}%"></i></span><span class="num">${Math.round((v / ev.raw) * 100)}%</span></div>`).join('')}</div>
         <dl class="facts" style="margin-top:18px"><div><dt>${T('有效詞條', 'Useful substats')}</dt><dd>${useful}<small> / ${lines}</small></dd></div><div><dt>${T('聲骸總分', 'Echo score')}</dt><dd>${fmt(ev.score)}</dd></div><div><dt>${T('副詞條暴擊', 'Crit rate from substats')}</dt><dd>${fmt(cr)}<small>%</small></dd></div><div><dt>${T('副詞條暴擊傷害', 'Crit damage from substats')}</dt><dd>${fmt(cd)}<small>%</small></dd></div></dl></section></div>
       <section class="gap"><div class="head"><h2>${T('五顆聲骸', 'Echoes')}</h2><span class="b-mut">${T('小格子是詞條檔位，灰色代表對這個角色沒加分', 'Bars show roll tier; grey adds nothing here')}</span></div>${echoRow(item, ev)}</section>`;
@@ -118,11 +118,12 @@
     const role = item.global.role, sum = ev.missing ? null : summary(role, ev.index), mine = subTotals(item.echoes);
     const past = GZ.history().filter((h) => h.global.role === role && (!h.global.uid || !item.global.uid || String(h.global.uid) === String(item.global.uid))).sort((a, b) => (+b.id || 0) - (+a.id || 0));
     const log = past.length ? `<section class="gap"><div class="head"><h2>${T('這個角色的歷次紀錄', 'Past records')}</h2></div><div class="scroll"><table><thead><tr><th>${T('時間', 'Date')}</th><th>${T('武器', 'Weapon')}</th><th class="rt">${T('總分', 'Score')}</th><th class="rt">${T('和這筆差', 'vs. this')}</th><th></th></tr></thead><tbody>${past.slice(0, 60).map((h) => { const x = evaluate(h, ev.index), d = x.pct - ev.pct; return `<tr><td>${esc(h.ts)}${GZ.isLocal(h) ? ` <span class="b-chip">${T('試算', 'Draft')}</span>` : ''}</td><td>${esc(h.global.weapon)}</td><td class="rt">${totalText(x.pct)}</td><td class="rt ${d > .05 ? 'b-good' : d < -.05 ? 'b-bad' : ''}">${Math.abs(d) < .05 ? '–' : deltaText(d)}</td><td class="rt">${String(h.id) === String(item.id) ? `<span class="b-mut">${T('目前這筆', 'Viewing')}</span>` : `<a href="#/c/${encodeURIComponent(h.id)}/report">${T('打開', 'Open')}</a>`}</td></tr>`; }).join('')}</tbody></table></div></section>` : '';
-    if (!sum) return `<div class="hero">${header(item, ev)}${ev.missing ? '' : scale(ev, sum)}</div>${log}`;
+    const grow = ev.missing ? '' : GZ.plan.trend(past, ev, item);
+    if (!sum) return `<div class="hero">${header(item, ev)}${ev.missing ? '' : scale(ev, sum)}</div>${grow}${log}`;
     const keys = Object.keys(ui.COLS).filter((k) => ev.weights[k] > 0 || mine[k]).sort((a, b) => (ev.weights[b] || 0) * (parseFloat(tiersOf(b).at(-1)) || 0) - (ev.weights[a] || 0) * (parseFloat(tiersOf(a).at(-1)) || 0));
     const rows = keys.map((k) => { const a = mine[k] || 0, m = sum.median[k] || 0, b = sum.best[k] || 0, top = Math.max(a, m, b, 1e-9) * 1.04; return `<div data-tip="${esc(stat(k))}　${T('你', 'You')} ${statVal(k, a)}　${T('中位數', 'Median')} ${statVal(k, m)}　${T('前五名', 'Top 5')} ${statVal(k, b)}"><span>${esc(stat(k))}</span><span class="track"><i class="you" style="width:${(a / top) * 100}%"></i><i class="mk" style="left:${(m / top) * 100}%"></i><i class="mk top" style="left:${(b / top) * 100}%"></i></span><span class="b-v"><b>${statVal(k, a)}</b><span>${statVal(k, m)}</span><span>${statVal(k, b)}</span></span></div>`; }).join('');
     const mySets = new Set(item.echoes.map((e) => splitCost(e).set));
-    return `<div class="hero">${header(item, ev)}</div>
+    return `<div class="hero">${header(item, ev)}</div>${grow}
       <section class="gap"><div class="head"><h2>${T(`副詞條合計，和 ${int(sum.n)} 位玩家比`, `Substat totals vs. ${int(sum.n)} players`)}</h2><p class="b-key"><span><i></i>${T('你', 'You')}</span><span><i class="m"></i>${T('中位數', 'Median')}</span><span><i class="m top"></i>${T('前五名平均', 'Top 5 average')}</span></p></div>
         <div class="cmp"><div class="b-mut" aria-hidden="true"><span></span><span class="none"></span><span class="b-v" style="font-size:13px"><span>${T('你', 'You')}</span><span>${T('中位數', 'Median')}</span><span>${T('前五名', 'Top 5')}</span></span></div>${rows}</div></section>
       <section class="gap">${usage(sum, { weapon: item.global.weapon, sets: mySets, mains: item.echoes.map((e) => splitCost(e).cost + fixMainStatName(e.main1)) })}</section>${log}`;
@@ -133,11 +134,11 @@
     return `<div class="head"><h2>${T('大家怎麼配', 'What others use')}</h2></div><div class="cols">${block(T('武器', 'Weapon'), sum.weapons, (n) => n === ui.canon(me.weapon))}${block(T('主要套裝', 'Main set'), sum.sets, (n) => !!me.sets && me.sets.has(n), sonataName)}${[4, 3, 1].map((c) => block(T(`${c}C 主詞條`, `${c}C main stat`), sum.mains[c], (n) => !!me.mains && me.mains.includes(c + n), ui.mainStat)).join('')}</div>`;
   }
 
-  const TABS = [['report', '診斷', 'Report'], ['compare', '比較', 'Compare'], ['damage', '傷害', 'Damage'], ['dps', 'DPS', 'DPS'], ['share', '分享', 'Share']];
+  const TABS = [['report', '診斷', 'Report'], ['compare', '比較', 'Compare'], ['damage', '傷害', 'Damage'], ['dps', 'DPS', 'DPS'], ['share', '圖片', 'Images']];
   function character(item, tab) {
     const ev = evaluate(item), tools = `<div class="b-row acts"><button type="button" class="btn" data-act="edit">${icon('edit')}<span class="txt">${T('修改／試算', 'Edit / try')}</span></button>${item.url && item.url.startsWith(ALLOWED_DOMAIN) ? `<a class="btn" href="${esc(item.url)}" target="_blank" rel="noopener">${icon('out')}<span class="txt">${T('原圖', 'Image')}</span></a>` : ''}${item.id === 'demo' ? '' : `<button type="button" class="ib" data-act="delete" aria-label="${T('從這台裝置移除這筆紀錄', 'Remove from this device')}">${icon('trash')}</button>`}</div>`;
     const tabs = `<div class="tabrow"><nav class="b-tabs" aria-label="${T('角色分頁', 'Character tabs')}">${TABS.map(([id, zh, en]) => `<a href="#/c/${encodeURIComponent(item.id)}/${id}"${id === tab ? ' aria-current="page"' : ''}>${T(zh, en)}</a>`).join('')}</nav>${tools}</div>`;
-    return tabs + (tab === 'dps' ? GZ.tools.dps(item) : tab === 'share' ? GZ.tools.sharePage(item) : tab === 'compare' ? compare(item, ev) : tab === 'damage' ? '<div id="damage"></div>' : diagnose(item, ev));
+    return tabs + (tab === 'dps' ? GZ.tools.dps(item) : tab === 'share' ? GZ.media.page(item) : tab === 'compare' ? compare(item, ev) : tab === 'damage' ? '<div id="damage"></div>' : diagnose(item, ev));
   }
   Object.assign(GZ, { character, usage, summary, echoCard, weakest, subTotals, mainKey, resource });
 })();

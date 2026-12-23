@@ -11,6 +11,7 @@
     more: 'M4 7h16M4 12h16M4 17h10',
     search: 'M10.500 17a6.500 6.500 0 1 0 0-13 6.500 6.500 0 0 0 0 13ZM15.500 15.500 20 20',
     team: 'M12 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM5 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM19 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM12 10v5M8 16h8', dice: 'M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1ZM8.500 8.500v.1M15.500 8.500v.1M12 12v.1M8.500 15.500v.1M15.500 15.500v.1', flag: 'M5 21V4h12l-2 4 2 4H5', bolt: 'M13 3 5 14h6l-1 7 8-11h-6l1-7Z', clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 7v5l3.500 2', image: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 4M15.500 9v.1', bars: 'M5 20V10M12 20V4M19 20v-7',
+    target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 16.500a4.500 4.500 0 1 0 0-9 4.500 4.500 0 0 0 0 9ZM12 12v.1', swap: 'M4 8.500h15M15 4.500l4 4-4 4M20 15.500H5M9 11.500l-4 4 4 4', sliders: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM9 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z',
     back: 'M14.500 5 8 12l6.500 7', next: 'm9.500 5 6.500 7-6.500 7', close: 'M6 6l12 12M18 6 6 18', edit: 'M4 20h4L19 9l-4-4L4 16v4Z', trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
     check: 'm5 12.500 4.500 4.500L19 7.500', warn: 'M12 4 2.500 20h19L12 4ZM12 10v5M12 17.500v.5', up: 'M12 19V5M6 11l6-6 6 6', out: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', sync: 'M19.500 9A8 8 0 0 0 5 8M4.500 15A8 8 0 0 0 19 16M5 4v4h4M19 20v-4h-4',
   };
@@ -103,7 +104,7 @@
   function evaluateZh(item, forceBuild) {
     const role = item.global.role, builds = buildsOf(role), chain = item.chains.filter(Boolean).length;
     if (!builds.length) return { builds, chain, k: 1.25, echoes: item.echoes.map(() => null), pct: 0, score: 0, max: 0, missing: true };
-    const index = forceBuild != null ? forceBuild : picks.has(role) ? picks.get(role) : autoSelectBuild(role, chain);
+    const own = GZ.custom.active(role), index = forceBuild != null ? forceBuild : picks.has(role) ? picks.get(role) : own >= 0 ? own : autoSelectBuild(role, chain);
     const build = builds[index] || builds[0], echoes = item.echoes.map((e) => calculateEchoScore(e, build.weights));
     const raw = echoes.reduce((n, r) => n + (r ? r.score : 0), 0), max = echoes.reduce((n, r) => n + (r ? r.maxTheoretical : 0), 0);
     return { builds, build, index, weights: build.weights, chain, echoes, raw, score: raw * 1.25, max, k: 1.25, unit: (key, val) => (build.weights[key] || 0) * val, pct: max ? Math.min(100, (raw / max) * 125) : 0 };
@@ -159,7 +160,7 @@
     tip.style.top = (r.top - h - 8 < 4 ? r.bottom + 8 : r.top - h - 8) + 'px';
   }
   addEventListener('pointerover', showTip); addEventListener('focusin', showTip); addEventListener('scroll', () => { tip.hidden = true; }, { passive: true, capture: true });
-  addEventListener('error', (e) => { const el = e.target; if (el.tagName !== 'IMG') return; if (el.dataset.backup) { el.src = el.dataset.backup; delete el.dataset.backup; } else el.classList.add('broken'); }, true);
+  addEventListener('error', (e) => { const el = e.target; if (el.tagName !== 'IMG') return; if (el.dataset.backup) { el.src = el.dataset.backup; delete el.dataset.backup; } else if (el.alt) { const s = document.createElement('span'); s.className = el.className + ' noimg'; s.title = el.alt; s.setAttribute('aria-hidden', 'true'); s.textContent = el.alt.slice(0, 1); el.replaceWith(s); } else el.classList.add('broken'); }, true);
 
   GZ.ui = { aliases, canon, esc, $, icon, fmt, int, roleName, stat, mainStat, statKey, statVal, isPct, avatar, setIcon, splitCost, grade, grades, gradeCls, isWw, totalNum, totalText, totalUnit, deltaText, echoText, goalText, roleUrls, setUrls, canScore, scorer, majorSet, roleList, buildsOf, picks, evaluate, evaluateZh, echoPct, tiersOf, tier, pips, toast, dialog, confirmBox, COLS };
   GZ.hooks.toast = toast;

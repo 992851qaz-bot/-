@@ -17,10 +17,20 @@
   GZ.autoRank = () => GZ.read('gzbeta_autorank', navigator.connection && navigator.connection.saveData ? 0 : 1) !== 0;
   GZ.rankText = (p) => (p ? T(`正在下載全服資料：${ui.int(p.count)} 筆，${fmt(p.bytes / 1048576, 0)} MB`, `Loading server data: ${ui.int(p.count)} records`) : T('正在準備全服資料…', 'Preparing server data…'));
 
+  /* ---- 外觀：beta.html 開頭會先套一次，避免閃一下深色 ---- */
+  GZ.theme = () => { const v = GZ.read('gzbeta_theme', 'dark'); return ['light', 'auto'].includes(v) ? v : 'dark'; };
+  const sysLight = matchMedia('(prefers-color-scheme: light)');
+  function paintTheme() {
+    const light = GZ.theme() === 'light' || (GZ.theme() === 'auto' && sysLight.matches);
+    document.documentElement.dataset.theme = light ? 'light' : 'dark';
+    $('meta[name=theme-color]').content = light ? '#f4f5f7' : '#111317';
+  }
+  sysLight.addEventListener('change', () => { paintTheme(); if (ready) GZ.hooks.refresh(); });
+
   /* ---- 路由 ---- */
-  const NAV = [['', 'users', '我的角色', 'Roster'], ['rank', 'trophy', '排行', 'Ranking'], ['library', 'grid', '聲骸庫', 'Library'], ['teams', 'team', '編隊', 'Teams'], ['sim', 'dice', '模擬', 'Simulator'], ['more', 'more', '備份設定', 'Settings']];
+  const NAV = [['', 'users', '我的角色', 'Roster'], ['plan', 'target', '養成', 'Planner'], ['rank', 'trophy', '排行', 'Ranking'], ['library', 'grid', '聲骸庫', 'Library'], ['teams', 'team', '編隊', 'Teams'], ['sim', 'dice', '模擬', 'Simulator'], ['more', 'more', '備份設定', 'Settings']];
   /* 直接開到角色的某個分頁：用正在看的角色，沒有的話用分數最高的 */
-  const TOOL_TABS = [['report', 'check', '診斷建議', 'Report'], ['compare', 'bars', '和大家比', 'Compare'], ['damage', 'bolt', '傷害表', 'Damage'], ['dps', 'clock', 'DPS 循環', 'DPS'], ['share', 'image', '分享圖', 'Share']];
+  const TOOL_TABS = [['report', 'check', '診斷建議', 'Report'], ['compare', 'bars', '和大家比', 'Compare'], ['damage', 'bolt', '傷害表', 'Damage'], ['dps', 'clock', 'DPS 循環', 'DPS'], ['share', 'image', '圖片／GIF', 'Images and GIF']];
   let lastId = '';
   const bestId = () => { const list = GZ.roster(GZ.uid()); if (lastId && find(lastId)) return lastId; const top = list.map((h) => [h.id, evaluate(h).pct]).sort((a, b) => b[1] - a[1])[0]; return top ? String(top[0]) : 'demo'; };
   const find = (id) => (id === 'demo' ? pages.DEMO : GZ.history().find((h) => String(h.id) === id));
@@ -43,7 +53,7 @@
     }
     if (r.page === 'c' && r.tab === 'damage' && shown === r.key && $('#damage')) return strip(r); // 傷害表自己管理畫面
     const focus = document.activeElement && document.activeElement.id, caret = focus && document.activeElement.selectionStart;
-    main.innerHTML = jobBar() + (r.page === 'c' ? (item ? GZ.character(item, r.tab) : `<div class="empty"><p>${T('找不到這筆紀錄，可能已經被移除。', 'Record not found.')}</p><a class="btn" href="#/">${T('回到我的角色', 'Back to roster')}</a></div>`) : r.page === 'rank' ? pages.ranking(r.query) : r.page === 'library' ? pages.library(r.query) : r.page === 'teams' ? GZ.tools.teams() : r.page === 'sim' ? GZ.tools.simulator() : r.page === 'more' ? pages.more() : pages.home());
+    main.innerHTML = jobBar() + (r.page === 'c' ? (item ? GZ.character(item, r.tab) : `<div class="empty"><p>${T('找不到這筆紀錄，可能已經被移除。', 'Record not found.')}</p><a class="btn" href="#/">${T('回到我的角色', 'Back to roster')}</a></div>`) : r.page === 'rank' ? pages.ranking(r.query) : r.page === 'library' ? pages.library(r.query) : r.page === 'plan' ? GZ.plan.page() : r.page === 'teams' ? GZ.tools.teams() : r.page === 'sim' ? GZ.tools.simulator() : r.page === 'more' ? pages.more() : pages.home());
     if (r.page === 'rank' && rank.info === null && !rank.loading && !rank.error && GZ.autoRank()) setTimeout(loadRank, 50);
     strip(r);
     if (focus && focus !== 'main') { const el = document.getElementById(focus); if (el && el !== document.activeElement) { el.focus({ preventScroll: true }); if (caret != null && el.setSelectionRange) el.setSelectionRange(caret, caret); } }
@@ -67,7 +77,10 @@
   }
   let go2 = '';
   let queued = 0;
-  GZ.hooks.refresh = () => { if (!queued) queued = requestAnimationFrame(() => { queued = 0; render(); }); };
+  let composing = false, held = false; // 注音等輸入法選字途中不能重畫，否則正在組的字會被打斷
+  addEventListener('compositionstart', () => { composing = true; });
+  addEventListener('compositionend', (e) => { composing = false; search(e.target); if (held) { held = false; GZ.hooks.refresh(); } });
+  GZ.hooks.refresh = () => { if (composing) { held = true; return; } if (!queued) queued = requestAnimationFrame(() => { queued = 0; render(); }); };
   addEventListener('hashchange', render);
 
   function top() {
@@ -310,24 +323,32 @@
     const { id, value } = e.target, { view, lib } = pages, tool = e.target.closest('dialog') ? null : GZ.tools.change(e);
     if (tool === true) return render();
     if (tool === false) return;
-    if (id === 'build') ui.picks.set(e.target.dataset.role, +value);
+    if (GZ.plan.change(e) || GZ.media.change(e)) return render();
+    if (id === 'build') { ui.picks.set(e.target.dataset.role, +value); GZ.custom.choose(e.target.dataset.role, +value); }
+    else if (id === 'theme') { GZ.write('gzbeta_theme', JSON.stringify(value)); paintTheme(); }
     else if (id === 'sort') GZ.write('gzbeta_sort', JSON.stringify(value));
     else if (id === 'rk-role') { history.replaceState(null, '', '#/rank?role=' + encodeURIComponent(value)); shown = route().key; }
     else if (id === 'rk-build') Object.assign(view, { build: +value, page: 0, open: null });
     else if (id === 'rk-weapon') Object.assign(view, { weapon: value, page: 0, open: null });
     else if (id === 'lb-role') { lib.role = value; lib.limit = 40; history.replaceState(null, '', '#/library' + (value ? '?role=' + encodeURIComponent(value) : '')); }
     else if (/^lb-/.test(id)) { lib[id.slice(3)] = value; lib.limit = 40; }
-    else if (id === 'lang') { g_lang = value; localStorage.setItem('ww_lang', value); top(); }
+    else if (id === 'lang') { g_lang = value; localStorage.setItem('ww_lang', value); top(); GZ.custom.sync(); }
     else if (id === 'auto-rank') GZ.write('gzbeta_autorank', value);
     else return;
     render();
   });
   let typing = 0;
-  addEventListener('input', (e) => { if (e.target.id !== 'rk-find') return; clearTimeout(typing); typing = setTimeout(() => { Object.assign(pages.view, { find: e.target.value, page: 0, open: null }); render(); }, 250); });
+  function search(el) {
+    if (el.id !== 'rk-find' && el.id !== 'home-find') return;
+    clearTimeout(typing);
+    typing = setTimeout(() => { if (composing) return; if (el.id === 'home-find') pages.find.text = el.value; else Object.assign(pages.view, { find: el.value, page: 0, open: null }); render(); }, el.id === 'home-find' ? 80 : 250);
+  }
+  addEventListener('input', (e) => { if (!e.isComposing) search(e.target); });
   addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && ready && !$('dialog[open]')) { e.preventDefault(); palette(); } });
 
   async function boot() {
-    failed = ''; top(); render();
+    failed = ''; paintTheme(); top(); render();
+    GZ.custom.sync();
     GZ.loadIcons().then(() => rank.alias(ui.aliases())).then(() => { GZ.clearRankCache(); GZ.hooks.refresh(); }, () => {}); // 圖示晚點到沒關係
     const ww = GZ.ww.load().then(() => rank.wwuid(WW)).then(() => rank.alias(ui.aliases()));
     try { await Promise.all([GZ.loadWeights(), GZ.ww.mode === 'ww' ? ww : void ww.then(() => ready && GZ.hooks.refresh(), () => {})]); ready = true; } catch (e) { failed = e.message; }

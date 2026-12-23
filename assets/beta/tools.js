@@ -1,4 +1,4 @@
-/* 工具：錯誤回報、詞條模擬、DPS 循環、編隊、分享圖 */
+/* 工具：錯誤回報、詞條模擬、DPS 循環、編隊 */
 (function () {
   'use strict';
   const { T, rank, ui } = GZ;
@@ -261,46 +261,6 @@
   };
   async function ask(title, value) { const box = dialog(title, `<form method="dialog"><input class="in" id="ask-name" maxlength="40" value="${esc(value)}" aria-label="${esc(title)}"><div class="b-row end" style="margin-top:16px"><button type="button" class="btn" data-close>${T('取消', 'Cancel')}</button><button class="btn pri" value="ok">${T('確定', 'OK')}</button></div></form>`, { cls: 'small' }), input = $('#ask-name', box.el); input.select(); return (await box) === 'ok' ? input.value.trim() : ''; }
 
-  /* ================= 分享圖：直接畫在 canvas，不靠截圖 ================= */
-  const pics = new Map();
-  const pic = (url) => { if (!url) return Promise.resolve(null); if (!pics.has(url)) pics.set(url, loadImage(url).catch(() => null)); return pics.get(url); };
-  const share = Object.assign({ name: true, uid: false }, GZ.read('gzbeta_share', {}));
-  async function paint(canvas, item) {
-    const W = 1600, H = 900, ev = evaluate(item), g = item.global, gr = grade(ev.pct), c = canvas.getContext('2d'), css = getComputedStyle(document.documentElement), col = (n) => css.getPropertyValue(n).trim();
-    const first = async (urls) => { for (const u of urls) { const p = await pic(u); if (p) return p; } return null; };
-    const [face, ...sets] = await Promise.all([first(ui.roleUrls(g.role)), ...item.echoes.map((e) => first(ui.setUrls(splitCost(e).set)))]);
-    canvas.width = W; canvas.height = H;
-    const F = '"Microsoft JhengHei UI","PingFang TC","Noto Sans TC",sans-serif', text = (s, x, y, size, color, { w = 400, a = 'left', max } = {}) => { c.font = `${w} ${size}px ${F}`; c.fillStyle = color; c.textAlign = a; let t = String(s); if (max) while (t.length > 1 && c.measureText(t).width > max) t = t.slice(0, -2) + '…'; c.fillText(t, x, y); return c.measureText(t).width; }, box = (x, y, w, h, r, color) => { c.fillStyle = color; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); };
-    c.fillStyle = col('--bg'); c.fillRect(0, 0, W, H);
-    box(40, 40, 1520, 330, 24, col('--p1'));
-    c.save(); c.beginPath(); c.roundRect(70, 70, 270, 270, 24); c.fillStyle = col('--p3'); c.fill(); if (face) { c.clip(); c.drawImage(face, 70, 70, 270, 270); } c.restore();
-    text(roleName(g.role), 380, 140, 62, col('--t'), { w: 800, max: 560 });
-    text(`${g.weapon || ''}　${T(`${ev.chain} 鏈`, `S${ev.chain}`)}`, 382, 192, 28, col('--t2'), { max: 560 });
-    const who = [share.name && g.player, share.uid && g.uid && 'UID ' + g.uid].filter(Boolean).join('　'); if (who) text(who, 382, 236, 24, col('--t3'), { max: 560 });
-    const pw = text(isWw() ? ' / 250' : '%', 1520, 168, isWw() ? 40 : 56, col('--t2'), { w: 700, a: 'right' }); text(totalNum(ev.pct), 1514 - pw, 168, 132, col('--t'), { w: 800, a: 'right' });
-    const tint = col('--' + gr.cls); box(1520 - 190, 192, 190, 46, 10, tint); text(`${gr.letter}　${gr.name}`, 1425, 224, 26, '#14161b', { w: 800, a: 'center' });
-    const x0 = 382, x1 = 1520, y = 306, bands = [...grades()].reverse(); bands.forEach(([min, letter, zh], i) => { const to = i < bands.length - 1 ? bands[i + 1][0] : 100, a = x0 + (x1 - x0) * min / 100, z = x0 + (x1 - x0) * to / 100 - 3; c.fillStyle = min === gr.min ? tint : col('--p3'); c.fillRect(a, y, z - a, 34); text(isWw() ? letter : T(zh, letter), (a + z) / 2, y + 24, 19, min === gr.min ? '#14161b' : col('--t2'), { a: 'center', w: min === gr.min ? 700 : 400 }); });
-    const nx = x0 + (x1 - x0) * ev.pct / 100; c.fillStyle = col('--t'); c.beginPath(); c.moveTo(nx, y - 2); c.lineTo(nx - 11, y - 20); c.lineTo(nx + 11, y - 20); c.fill();
-    const n = item.echoes.length, gap = 16, cw = (1520 - gap * (n - 1)) / n, weak = GZ.weakest(ev);
-    item.echoes.forEach((e, i) => {
-      const x = 40 + i * (cw + gap), top = 394, r = ev.echoes[i], k = splitCost(e); box(x, top, cw, 436, 18, col('--p1'));
-      if (sets[i]) c.drawImage(sets[i], x + 18, top + 18, 34, 34); text(sonataName(k.set), x + (sets[i] ? 60 : 20), top + 42, 20, col('--t2'), { max: cw - 130 }); text(k.cost + 'C', x + cw - 18, top + 43, 24, col('--t'), { a: 'right', w: 800 });
-      text(stat(GZ.mainKey(e)), x + 20, top + 92, 27, col('--t'), { w: 700, max: cw - 40 });
-      (e.subs || []).slice(0, 5).forEach((s, j) => { const key = statKey(s), live = !ev.weights || ev.weights[key] > 0, yy = top + 136 + j * 47, t = tier(key, s.val), color = live ? col('--t') : col('--t3'); text(stat(key), x + 20, yy, 21, color, { max: cw - 120 }); text(s.val, x + cw - 18, yy, 21, color, { a: 'right', w: 600 }); const pwid = (cw - 38 - 3 * (t.of - 1)) / (t.of || 1); for (let q = 0; q < t.of; q++) { c.fillStyle = q < t.at ? (live ? col('--you') : '#5c6270') : col('--p3'); c.fillRect(x + 20 + q * (pwid + 3), yy + 10, pwid, 6); } });
-      if (r) { const p = echoPct(r), q = grade(p); text(echoText(r), x + 20, top + 412, 30, col('--t'), { w: 700 }); box(x + cw - 66, top + 382, 48, 38, 8, col('--' + q.cls)); text(q.letter, x + cw - 42, top + 409, 24, '#14161b', { a: 'center', w: 800 }); if (i === weak) { c.strokeStyle = col('--warn'); c.lineWidth = 2; c.beginPath(); c.roundRect(x + 1, top + 1, cw - 2, 434, 18); c.stroke(); } }
-    });
-    text(`GAMEZH 鳴潮聲骸分析　${T('評分標準', 'Scoring')}：${isWw() ? 'WWUID' : 'GAME ZH'}`, 40, 872, 22, col('--t3')); text('992851qaz-bot.github.io/-/', 1560, 872, 22, col('--t3'), { a: 'right' });
-  }
-  function sharePage(item) {
-    setTimeout(async () => { const cv = $('#share-cv'); if (!cv) return; try { await paint(cv, item); const st = $('#share-st'); if (st) st.textContent = ''; } catch (e) { const st = $('#share-st'); if (st) st.textContent = T('圖片產生失敗：', 'Could not draw: ') + e.message; } }, 0);
-    return `<div class="b-row" style="margin-bottom:14px"><button type="button" class="btn pri" data-act="share-save">${T('下載圖片', 'Download image')}</button><button type="button" class="btn" data-act="share-copy">${T('複製圖片', 'Copy image')}</button><label class="ck"><input type="checkbox" id="share-name"${share.name ? ' checked' : ''}>${T('顯示玩家名稱', 'Show player name')}</label><label class="ck"><input type="checkbox" id="share-uid"${share.uid ? ' checked' : ''}>${T('顯示 UID', 'Show UID')}</label><span class="b-mut" id="share-st" role="status">${T('正在產生…', 'Drawing…')}</span></div><canvas id="share-cv" width="1600" height="900" role="img" aria-label="${T('分享圖預覽', 'Share image preview')}"></canvas>`;
-  }
-  const shareBlob = () => new Promise((resolve, reject) => $('#share-cv').toBlob((b) => (b ? resolve(b) : reject(new Error('blob'))), 'image/png'));
-  const shareActs = {
-    async 'share-save'(b, item) { try { const a = document.createElement('a'); a.href = URL.createObjectURL(await shareBlob()); a.download = `GAMEZH-${item.global.role}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); } catch (e) { toast(T('下載失敗：', 'Download failed: ') + e.message, 'bad'); } },
-    async 'share-copy'() { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': shareBlob() })]); toast(T('已複製，可以直接貼上', 'Copied'), 'ok'); } catch (e) { toast(T('這個瀏覽器不能複製圖片，請改用下載', 'Copying is not supported here. Please download instead.'), 'bad'); } },
-  };
-
   function change(e) {
     const { id, value, dataset, checked } = e.target;
     if (id === 'sim-role') { sim.role = value; sim.rolls = 0; } else if (id === 'sim-cost') { sim.cost = value; sim.rolls = 0; } else if (id === 'sim-goal') { sim.goal = +value; sim.rolls = 0; }
@@ -310,10 +270,9 @@
     else if (id === 'tm-plan') { const b = book(); b.st.activeId = value; GZ.write(projKey(), b.st); }
     else if (id === 'tm-season') { const b = book(); b.p.seasonId = value; keep(b); }
     else if (dataset.note) { const b = book(); b.p.teamNotes = Array.isArray(b.p.teamNotes) ? b.p.teamNotes : Object.values(b.p.teamNotes || {}); b.p.teamNotes[dataset.note] = value; keep(b); return false; }
-    else if (id === 'share-name' || id === 'share-uid') { share[id.slice(6)] = checked; GZ.write('gzbeta_share', share); }
     else return null;
     return true;
   }
-  GZ.tools = { feedback, simulator, dps, teams, sharePage, change, computeDps, dpsSet, loadDb, sim, resetSim,
-    acts: { ...simActs, ...teamActs, ...shareActs, 'dps-retry': () => GZ.dropResource('dpsdb'), 'dps-src': (b, item) => { dpsSources(item, b.dataset.key); return false; }, 'dps-rot': (b, item) => { dpsEdit(item); return false; } } };
+  GZ.tools = { feedback, simulator, dps, teams, change, computeDps, dpsSet, loadDb, sim, resetSim,
+    acts: { ...GZ.plan.acts, ...simActs, ...teamActs, ...GZ.media.acts, 'dps-retry': () => GZ.dropResource('dpsdb'), 'dps-src': (b, item) => { dpsSources(item, b.dataset.key); return false; }, 'dps-rot': (b, item) => { dpsEdit(item); return false; } } };
 })();

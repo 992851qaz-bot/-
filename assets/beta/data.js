@@ -38,7 +38,7 @@
   }
   let weightsJob = null, iconsJob = null;
   const once = (get, set, run) => get() || set(run().catch((e) => { set(null); throw e; }));
-  const loadWeights = () => once(() => weightsJob, (v) => (weightsJob = v), () => cached('ww_wc', 'd', () => getJson(api('getWeights'), 25e3), (json) => processWeightsData(json)));
+  const loadWeights = () => once(() => weightsJob, (v) => (weightsJob = v), () => cached('ww_wc', 'd', () => getJson(api('getWeights'), 25e3), (json) => { processWeightsData(json); GZ.custom.apply(); }));
   const SHEETS = ['角色 Characters', '武器 Weapons', '聲骸 Echoes', '套裝 Echo Sets', '固有技能∕命座', '圖示索引 Icons'];
   const loadIcons = () => once(() => iconsJob, (v) => (iconsJob = v), () => cached('ww_zh_db_cache', 'data', async () => {
     const json = await getJson(api('getZHDataBatch', '&sheets=' + encodeURIComponent(SHEETS.join(','))), 30e3);
@@ -49,9 +49,16 @@
 
   /* ---- 紀錄 ---- */
   const isLocal = (item) => !!(item.isCustomRole || item.uploadStatus === 'custom_local');
+  /* 畫面每次重畫都會讀好幾次，內容沒變就不重新解析。回傳的物件是共用的，要改請先複製或改完呼叫 save */
+  let seenRaw = null, seenList = [];
   function history() {
-    const list = read('ww_history', []);
-    return (Array.isArray(list) ? list : []).filter((h) => h && h.global && h.global.role && Array.isArray(h.echoes));
+    let raw = null;
+    try { raw = localStorage.getItem('ww_history'); } catch (e) { /* 讀不到就當成沒有紀錄 */ }
+    if (raw !== seenRaw) {
+      const list = read('ww_history', []);
+      seenRaw = raw; seenList = (Array.isArray(list) ? list : []).filter((h) => h && h.global && h.global.role && Array.isArray(h.echoes));
+    }
+    return seenList.slice();
   }
   const timeOf = (item) => { const t = Date.parse(item.ts); return t || (+item.id > 1e12 ? +item.id : 0); };
   /* 每個角色最新一筆；本機試算稿另外列 */

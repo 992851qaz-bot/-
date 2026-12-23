@@ -5,7 +5,7 @@
   /* 這個函式會轉成文字放進 Worker，不能用外面的變數 */
   function body() {
     const KEEP = 12 * 36e5, SCHEMA = 1, W = 7; // 每顆聲骸 7 格：Cost／主詞條／5 條副詞條
-    let meta = null, job = null, alias = {};
+    let meta = null, job = null, alias = {}, custom = { map: {}, name: '' };
     const canon = (name) => alias[name] || name;
     const roles = new Map(), scored = new Map();
     const kv = (mode, run) => new Promise((resolve, reject) => {
@@ -90,7 +90,9 @@
       }
       return { uid: g.uid[i], player: g.player[i], role, weapon: canon(t[g.weapon[i]]), chain: g.chain[i], ts: g.ts[i], echoes };
     }
-    function useMeta(m) { meta = m; roles.clear(); scored.clear(); rank_weights = {}; rank_processWeights(m.weights); }
+    function useMeta(m) { meta = m; roles.clear(); scored.clear(); rank_weights = {}; rank_processWeights(m.weights); addCustom(); }
+    /* 自訂權重接在原本的流派後面，順序和 plan.js 的 applyCustom 相同 */
+    function addCustom() { for (const r in rank_weights) { rank_weights[r] = rank_weights[r].filter((b) => !b.isCustom); if (custom.map[r]) rank_weights[r].push({ name: custom.name, weights: custom.map[r], isCustom: true }); } }
     async function ensure(url, force) {
       if (!meta) { const saved = await kv('readonly', (s) => s.get('meta')).catch(() => null); if (saved && saved.schema === SCHEMA) useMeta(saved); }
       const stale = !meta || Date.now() - meta.ts > KEEP;
@@ -153,6 +155,7 @@
     const methods = {
       ensure: ({ url, force }) => ensure(url, force),
       alias: ({ map }) => { alias = map; scored.clear(); },
+      custom: ({ map, name }) => { custom = { map, name }; addCustom(); for (const k of scored.keys()) if (k.startsWith('zh')) scored.delete(k); },
       wwuid: ({ data }) => { WW = data; for (const k of scored.keys()) if (k.startsWith('ww')) scored.delete(k); },
       async summary({ role, build, mode }) {
         const t = await table(role, build, mode);
@@ -231,5 +234,6 @@
   rank.ask = ask;
   rank.alias = (map) => ask('alias', { map });
   rank.wwuid = (data) => ask('wwuid', { data });
+  rank.custom = (map, name) => ask('custom', { map, name });
   GZ.rank = rank;
 })();

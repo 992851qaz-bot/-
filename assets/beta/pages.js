@@ -17,6 +17,7 @@
     ].map(([cost, main1, main2, s]) => ({ cost, main1, main2, subs: sub(s), note: '' })),
   };
 
+  const find = { text: '' };
   function home() {
     const uid = GZ.uid(), list = GZ.roster(uid), drafts = GZ.history().filter(GZ.isLocal);
     if (!list.length && !drafts.length) {
@@ -27,12 +28,12 @@
         <p style="margin-top:18px"><a href="#/c/demo/report">${T('先看一份範例報告', 'View a sample report')}</a></p></div>
         <div>${demo.missing ? '' : `<p class="b-mut" style="margin-bottom:8px">${T('範例資料', 'Sample data')}</p><div class="b-echoes">${[0, w].map((i) => GZ.echoCard(DEMO.echoes[i], demo.echoes[i], i, i === w, demo.weights)).join('')}</div>`}</div></section>`;
     }
-    const sort = GZ.read('gzbeta_sort', 'score'), rows = list.map((h) => ({ h, ev: evaluate(h) }));
+    const sort = GZ.read('gzbeta_sort', 'score'), q = find.text.trim().toLowerCase(), hit = (h) => !q || [h.global.role, roleName(h.global.role), h.global.weapon].some((x) => String(x || '').toLowerCase().includes(q)), rows = list.filter(hit).map((h) => ({ h, ev: evaluate(h) }));
     rows.sort(sort === 'new' ? (a, b) => GZ.timeOf(b.h) - GZ.timeOf(a.h) : sort === 'low' ? (a, b) => a.ev.pct - b.ev.pct : (a, b) => b.ev.pct - a.ev.pct);
     const card = ({ h, ev }) => { const g = grade(ev.pct), bad = ['pending', 'wait_fix', 'error'].includes(h.uploadStatus); return `<a class="rc ${g.cls}" href="#/c/${encodeURIComponent(h.id)}/report">${avatar(h.global.role)}<b>${esc(roleName(h.global.role))}</b><span class="pct">${ev.missing ? '–' : totalText(ev.pct)}</span><span class="b-mut">${T(`${ev.chain} 鏈`, `S${ev.chain}`)}　${esc(h.global.weapon)}</span>${bad ? `<span class="b-chip warn">${T('待處理', 'Fix')}</span>` : ev.missing ? '<span></span>' : `<span class="b-mut" style="text-align:right">${g.name}</span>`}<span class="b-bar"><i style="width:${ev.pct}%"></i></span></a>`; };
     const player = (list[0] && list[0].global.player) || '';
-    return `<div class="head"><div><h1>${esc(player || T('我的角色', 'My characters'))}</h1><p class="b-mut">${uid ? `UID ${esc(uid)}　` : ''}${T(`${list.length} 個角色`, `${list.length} characters`)}</p></div><label class="b-row"><span class="b-mut">${T('排序', 'Sort')}</span><select id="sort"><option value="score"${sort === 'score' ? ' selected' : ''}>${T('分數高到低', 'Highest score')}</option><option value="low"${sort === 'low' ? ' selected' : ''}>${T('分數低到高', 'Lowest score')}</option><option value="new"${sort === 'new' ? ' selected' : ''}>${T('最近更新', 'Most recent')}</option></select></label></div>
-      <div class="roster">${rows.map(card).join('')}</div>${drafts.length ? `<section class="gap"><div class="head"><h2>${T('本機試算稿', 'Local drafts')}</h2></div><div class="roster">${drafts.map((h) => card({ h, ev: evaluate(h) })).join('')}</div></section>` : ''}`;
+    return `<div class="head"><div><h1>${esc(player || T('我的角色', 'My characters'))}</h1><p class="b-mut">${uid ? `UID ${esc(uid)}　` : ''}${T(`${list.length} 個角色`, `${list.length} characters`)}</p></div>${list.length > 5 ? `<input class="in home-find" id="home-find" type="search" value="${esc(find.text)}" placeholder="${T('找角色或武器', 'Character or weapon')}" aria-label="${T('找角色或武器', 'Character or weapon')}">` : ''}${list.length ? `<button type="button" class="btn" data-act="mk-roster" data-id="${encodeURIComponent(list[0].id)}">${icon('image')}${T('做成圖片', 'Make an image')}</button>` : ''}<label class="b-row"><span class="b-mut">${T('排序', 'Sort')}</span><select id="sort"><option value="score"${sort === 'score' ? ' selected' : ''}>${T('分數高到低', 'Highest score')}</option><option value="low"${sort === 'low' ? ' selected' : ''}>${T('分數低到高', 'Lowest score')}</option><option value="new"${sort === 'new' ? ' selected' : ''}>${T('最近更新', 'Most recent')}</option></select></label></div>
+      <div class="roster">${rows.map(card).join('') || `<p class="empty">${T('沒有符合的角色', 'No matching characters')}</p>`}</div>${drafts.length ? `<section class="gap"><div class="head"><h2>${T('本機試算稿', 'Local drafts')}</h2></div><div class="roster">${drafts.map((h) => card({ h, ev: evaluate(h) })).join('')}</div></section>` : ''}`;
   }
 
   /* ---- 排行 ---- */
@@ -86,7 +87,7 @@
 
   /* ---- 更多：備份、工具、診斷資訊 ---- */
   /* 還沒搬進新版的項目，全部搬完就拿掉這一段 */
-  const TOOLS = [['活動與獎勵', 'Events and rewards', '問卷領獎、積分、挑戰抽獎、兌換碼'], ['自訂權重', 'Custom weights', '自己調評分比重'], ['角色成就', 'Achievements', '個人統計與獎章']];
+  const TOOLS = [['活動與獎勵', 'Events and rewards', '問卷領獎、積分、挑戰抽獎、兌換碼'], ['角色成就', 'Achievements', '個人統計與獎章']];
   const REASON = { auto: ['每日自動', 'Daily'], 'before-restore': ['還原前自動', 'Before restore'], manual: ['手動', 'Manual'] };
   function more() {
     const list = GZ.resource('backups', () => GZ.backups());
@@ -96,10 +97,11 @@
         <ul class="list" style="margin-top:8px">${(list || []).map((b) => `<li><div>${esc(new Date(b.ts).toLocaleString())}<p class="b-mut">${T(...(REASON[b.reason] || REASON.manual))}　${fmt(b.size / 1024, 0)} KB</p></div><button type="button" class="btn" data-act="restore" data-id="${esc(b.id)}">${T('還原', 'Restore')}</button></li>`).join('') || `<li><p class="b-mut">${list === undefined ? T('讀取中…', 'Loading…') : T('還沒有備份', 'No backups yet')}</p></li>`}</ul></section>
       <section class="gap"><div class="head"><div><h2>${T('還在舊版的項目', 'Still in the old version')}</h2><p class="b-mut">${T('之後會陸續搬過來，目前先開舊版使用。', 'These are being moved over. For now they open the old version.')}</p></div></div><div class="tools">${TOOLS.map(([zh, en, d]) => `<a href="20260828.html" target="_blank" rel="noopener"><b>${T(zh, en)}${icon('out')}</b>${g_lang === 'en' ? '' : `<span class="b-mut">${d}</span>`}</a>`).join('')}</div></section>
       <section class="gap"><h2>${T('設定', 'Settings')}</h2><ul class="list"><li><div>${T('評分標準', 'Scoring standard')}<p class="b-mut">${isWw() ? T('WWUID：主詞條和副詞條都算，單顆滿分 50、總分 250，等級 SSS 到 C。', 'WWUID: main and substats, 50 per echo, 250 total, SSS to C.') : T('GAME ZH：只算副詞條，用理論最高分的百分比，等級 S+ 到 C。', 'GAME ZH: substats only, percent of the best possible, S+ to C.')}</p></div>${GZ.modeSwitch()}</li><li><div>${T('語言', 'Language')}</div><select id="lang" aria-label="Language"><option value="zh"${g_lang === 'en' ? '' : ' selected'}>繁體中文</option><option value="en"${g_lang === 'en' ? ' selected' : ''}>English</option></select></li>
+        <li><div>${T('外觀', 'Appearance')}</div><select id="theme" aria-label="${T('外觀', 'Appearance')}">${[['dark', '深色', 'Dark'], ['light', '淺色', 'Light'], ['auto', '跟隨系統', 'Match system']].map(([v, zh, en]) => `<option value="${v}"${GZ.theme() === v ? ' selected' : ''}>${T(zh, en)}</option>`).join('')}</select></li>
         <li><div>${T('自動下載全服資料', 'Load server data automatically')}<p class="b-mut">${T('約 10 MB，每 12 小時最多一次。關掉後要看名次時再手動載入。', 'About 10 MB, at most every 12 hours.')}</p></div><select id="auto-rank" aria-label="${T('自動下載全服資料', 'Load server data automatically')}"><option value="1">${T('開', 'On')}</option><option value="0"${GZ.autoRank() ? '' : ' selected'}>${T('關', 'Off')}</option></select></li>
         <li><div>${T('清除快取並重新載入', 'Clear cache and reload')}<p class="b-mut">${T('權重、圖示和全服資料會重新下載，紀錄不受影響。', 'Weights, icons and server data are re-downloaded. Records are kept.')}</p></div><button type="button" class="btn" data-act="flush">${T('清除', 'Clear')}</button></li>
         <li><div>${T('複製診斷資訊', 'Copy diagnostics')}<p class="b-mut">${T('回報問題時一起貼上。不含 UID 和紀錄內容。', 'Paste this when reporting a problem. No UID or records included.')}</p></div><button type="button" class="btn" data-act="diag">${T('複製', 'Copy')}</button></li></ul></section>`;
   }
   GZ.modeSwitch = () => `<div class="seg2" role="group" aria-label="${T('評分標準', 'Scoring standard')}">${[['zh', 'GAME ZH'], ['ww', 'WWUID']].map(([m, n]) => `<button type="button" data-act="score-mode" data-mode="${m}" aria-pressed="${GZ.ww.mode === m}">${n}</button>`).join('')}</div>`;
-  GZ.pages = { home, ranking, library, more, DEMO, view, lib };
+  GZ.pages = { home, ranking, library, more, DEMO, view, lib, find };
 })();
