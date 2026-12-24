@@ -1,0 +1,11 @@
+ASPECT 1:1
+BLOCK load  x=0  y=0  w=50 h=25 : M3 M4 M4 M3 M3 M4 M4 M3
+BLOCK out_p x=55 y=0  w=45 h=25 : M5*8
+BLOCK input x=10 y=30 w=30 h=40 : _ M1 M2 M2 M1 _ / _ M2 M1 M1 M2 _
+BLOCK bias  x=0  y=75 w=35 h=25 : (XBIAS/MB1 XBIAS/MB2)*2
+BLOCK out_n x=50 y=75 w=50 h=25 : M6*8
+NET VDD 1.0
+NET VSS 1.0
+PIN INP left 45%
+PIN INN left 55%
+PIN OUT right 50%

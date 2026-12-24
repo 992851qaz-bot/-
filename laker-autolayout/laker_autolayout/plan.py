@@ -3,11 +3,15 @@
     ROW P : M3 M4 M4 M3 | M5*8        一行 ROW 是一列電晶體，由上到下、由左到右，和畫面相同
     ROW N : _ M1 M2 M2 M1 _ + M6*4    一個名稱 = 一根 finger
     NET VDD 1.0                       線寬 um
-    PIN INP left                      出 pin 的邊
+    PIN INP left 40%                  出 pin 的邊與沿該邊的位置
+    ROW N : @25% M1*4 @75% M2*4       @ 之後的群組，中心放在該列寬度的比例位置
+    BLOCK in x=30 y=40 w=40 h=20 : M1 M2 M2 M1 / M2 M1 M1 M2      平面圖比例（與 ROW 擇一）
+    ASPECT 1:1                        希望的整體寬:高
     NOTE 說明文字
 
 擺法只決定怎麼擺，不能改電路：每顆元件的總 W 固定，finger 寬 = 總 W / 出現次數。
 """
+import math
 import re
 from collections import Counter, OrderedDict, namedtuple
 
@@ -17,9 +21,15 @@ SIDES = ("top", "bottom", "left", "right", "any")
 MAX_FINGERS = 50000
 _SUPPLY = re.compile(r"^(a|d|p|io)?(vdd|vss|vcc|vee|gnd|pwr)[\w!]*$", re.I)
 
-Finger = namedtuple("Finger", "device d g s b model w l group dummy tap")
-Group = namedtuple("Group", "seq dummy tap")          # tap: 群組前強制放 tap
-Plan = namedtuple("Plan", "rows nets pins notes")      # rows: [(名稱, [Group])]，由上到下
+Finger = namedtuple("Finger", "device d g s b model w l group dummy tap at block")
+# tap: 群組前強制放 tap；at: 從這裡開始的區段中心位置（0~1，None = 接在前面後面）
+Group = namedtuple("Group", "seq dummy tap at block")
+Group.__new__.__defaults__ = (None, "")
+# rows: [(名稱, [Group])]，由上到下；pins: {port: (邊, 比例或 None)}；aspect: 寬/高
+Plan = namedtuple("Plan", "rows nets pins notes blocks aspect")
+Plan.__new__.__defaults__ = ((), None)
+# x, y: 左上角；w, h: 大小，全部 0~1；lines: [[Group]] 由上到下
+Block = namedtuple("Block", "name x y w h lines")
 
 DEFAULTS = {"lib": "MYLIB", "cell": "", "create_lib": False, "tech_file": "", "attach_lib": "",
             "w_is_total": True, "case_sensitive": False, "max_finger_w": 10.0, "max_row_width": 40.0, "net_width": {}}
@@ -152,7 +162,9 @@ def dump(plan):
     for name, groups in plan.rows:
         parts = []
         for i, g in enumerate(groups):
-            if i:
+            if g.at is not None:
+                parts.append("@%g%%" % round(g.at * 100, 1))
+            elif i or g.tap:
                 parts.append("+" if g.tap else "|")
             if g.dummy:
                 parts.append("_")
@@ -167,16 +179,18 @@ def dump(plan):
                 parts.append("_")
         out.append("ROW %s : %s" % (name, " ".join(parts)))
     out += ["NET %s %g" % kv for kv in plan.nets.items()]
-    out += ["PIN %s %s" % kv for kv in plan.pins.items()]
+    out += ["PIN %s %s%s" % (n, s, "" if a is None else " %g%%" % round(a * 100, 1)) for n, (s, a) in plan.pins.items()]
+    if plan.aspect:
+        out.append("ASPECT %g" % round(plan.aspect, 3))
     return "\n".join(out) + "\n"
 
 
-_WIDE = {ord(a): b for a, b in zip("：｜＊（）＋＿，、×　", ":|*()+_,,* ")}
-_KEY = re.compile(r"^(ROW|NET|PIN|NOTE)\b[ \t]*:?(.*)$", re.I)
+_WIDE = {ord(a): b for a, b in zip("：｜＊（）＋＿，、×　＠％／＝", ":|*()+_,,* @%/=")}
+_KEY = re.compile(r"^(ROW|BLOCK|ASPECT|NET|PIN|NOTE)\b[ \t]*:?(.*)$", re.I)
 
 
 def _lines(text):
-    """從模型的回覆中取出擺法。有 ``` 區塊就用最後一個含 ROW 的；否則只看關鍵字開頭的行。
+    """從模型的回覆中取出擺法。有 ``` 區塊就用最後一個含 ROW / BLOCK 的；否則只看關鍵字開頭的行。
     回傳 [(行號, 內容)], 是否嚴格（區塊內不認得的行要報錯）。"""
     rows = list(enumerate(text.splitlines(), 1))
     blocks, cur = [], None
@@ -191,12 +205,73 @@ def _lines(text):
             cur.append((no, line))
     if cur is not None:                      # 複製時漏掉結尾的 ```
         blocks.append(cur)
-    good = [b for b in blocks if any(re.match(r"\s*ROW\b", ln, re.I) for _, ln in b)]
+    good = [b for b in blocks if any(re.match(r"\W*(ROW|BLOCK)\b", ln, re.I) for _, ln in b)]
     return (good[-1], True) if good else (rows, False)
+
+
+def _ratio(text, what):
+    """'30%' / '30' / '0.3' → 0.3。"""
+    m = re.match(r"^(\d+\.?\d*|\.\d+)(%?)$", text.strip())
+    v = float(m[1]) if m else -1.0
+    if m and not (v <= 1 and "." in m[1] and not m[2]):
+        v /= 100.0
+    if not 0 <= v <= 1:
+        raise LayoutError("%s 的比例要在 0%% ~ 100%% 之間：%s" % (what, text))
+    return float(v)
+
+
+def _block(body, names):
+    """BLOCK 名稱 x= y= w= h= : 內容；也接受四個數字，或 x=30-70 這種範圍。"""
+    head, colon, rest = body.partition(":")
+    words = head.replace(",", " ").split()
+    usage = "BLOCK 的格式是  BLOCK 名稱 x=30 y=40 w=40 h=20 : 元件 …（百分比，x y 是左上角）"
+    if not colon or len(words) < 2:
+        raise LayoutError(usage)
+    text = " ".join(words[1:])
+    num = r"(?:\d+\.?\d*|\.\d+)\s*%?"
+    pairs = re.findall(r"(?i)\b([xywh])\s*=\s*(%s)(?:\s*[-~]\s*(%s))?" % (num, num), text)
+    left = re.sub(r"(?i)\b[xywh]\s*=\s*%s(?:\s*[-~]\s*%s)?" % (num, num), "", text).strip()
+    raw = {}
+    if pairs:
+        if left or len({k.lower() for k, _, _ in pairs}) != len(pairs):
+            raise LayoutError(usage)
+        for k, a, b in pairs:
+            raw[k.lower()] = (a, b)
+    else:
+        if not re.match(r"^%s(\s+%s){3}$" % (num, num), text):
+            raise LayoutError(usage)
+        raw = {k: (v, "") for k, v in zip("xywh", re.findall(num, text))}
+    # 全部不超過 1 且沒有 %：視為 0~1 的小數
+    vals = [v for ab in raw.values() for v in ab if v]
+    unit = 1.0 if all("%" not in v and float(v) <= 1 for v in vals) else 100.0
+    get = {k: tuple(float(v.strip(" %")) / unit if v else None for v in ab) for k, ab in raw.items()}
+    out = {}
+    for pos, size in (("x", "w"), ("y", "h")):
+        if pos not in get or (size in get and get[pos][1] is not None):
+            raise LayoutError(usage)
+        a, b = get[pos]
+        s = b - a if b is not None else get.get(size, (None,))[0]
+        if s is None:
+            raise LayoutError(usage)
+        if not (0 <= a <= 1 and s > 0 and a + s <= 1.005):
+            raise LayoutError("區塊 %s 的 %s 超出 0%% ~ 100%% 或大小不正確"
+                              % (words[0], pos))
+        out[pos], out[size] = a, s
+    lines = []
+    for part in re.split(r"\s/\s|\s/$|^/\s", rest + " "):      # 元件名稱本身可含 /，所以要有空白
+        gs = _sequence(part, names, str.lower)
+        if any(g.at is not None for g in gs):
+            raise LayoutError("BLOCK 裡不能再用 @")
+        if gs:
+            lines.append(gs)
+    if not lines:
+        raise LayoutError("區塊 %s 沒有元件" % words[0])
+    return Block(words[0], out["x"], out["y"], out["w"], out["h"], lines)
 
 
 def _sequence(body, names, fold):
     """ROW 的內容 → [Group]。names: 已知元件名稱（用來分辨名稱裡的特殊字元）。"""
+    body = re.sub(r"@\s*=?\s*(\d+\.?\d*|\.\d+)\s*(%?)", r" @\1\2 ", body)
     body = re.sub(r"\s*\*\s*(?=\d+(?:[\s|)(+,]|$))", "*", body.replace(",", " "))
     toks = []
     for word in body.split():
@@ -213,6 +288,11 @@ def _sequence(body, names, fold):
         m = re.match(r"^\*(\d+)$", t)
         if t == "(":
             stack.append([])
+            last = None
+        elif t[0] == "@":
+            if len(stack) > 1:
+                raise LayoutError("@ 位置不能寫在括號裡")
+            stack[-1].append(_ratio(t[1:], "@"))
             last = None
         elif t == ")":
             if len(stack) == 1:
@@ -239,13 +319,14 @@ def _sequence(body, names, fold):
             raise LayoutError("finger 總數超過 %d" % MAX_FINGERS)
     if len(stack) > 1:
         raise LayoutError("少了一個 )")
-    groups, seq, dummy, tap = [], [], False, False
+    groups, seq, dummy, tap, at = [], [], False, False, None
     for t in stack[0] + ["|"]:
-        if t in ("|", "+"):
+        if t in ("|", "+") or isinstance(t, float):
             if seq:
-                groups.append(Group(seq, dummy, tap))
-                seq, dummy, tap = [], False, False
+                groups.append(Group(seq, dummy, tap, at))
+                seq, dummy, tap, at = [], False, False, None
             tap = tap or t == "+"
+            at = t if isinstance(t, float) else at
         elif t == "_":
             dummy = True
         else:
@@ -260,6 +341,7 @@ def parse(text, circuit):
     lines, strict = _lines(text)
     names = {d.name.lower() for d in circuit.devices}
     rows, nets, pins, notes, errors = [], OrderedDict(), OrderedDict(), [], []
+    blocks, aspect = [], None
     for no, raw in lines:
         line = raw.translate(_WIDE).strip()
         line = re.sub(r"^(?:[-*•]\s+)", "", line).strip("`").strip()
@@ -287,25 +369,106 @@ def parse(text, circuit):
                 if not groups:
                     raise LayoutError("這一列沒有元件")
                 rows.append((a.strip(), groups))
+            elif key == "BLOCK":
+                b = _block(body, names)
+                if any(b.name == o.name for o in blocks):
+                    raise LayoutError("區塊名稱 %s 重複" % b.name)
+                blocks.append(b)
+            elif key == "ASPECT":
+                m = re.match(r"^=?\s*(\d+\.?\d*)(?:\s*[:/xX]\s*(\d+\.?\d*))?$", body)
+                v = float(m[1]) / float(m[2] or 1) if m and float(m[2] or 1) else 0
+                if not 0.05 <= v <= 20:
+                    raise LayoutError("ASPECT 的格式是  ASPECT 寬:高，例如 1:1")
+                aspect = v
             elif key == "NET":
                 m = re.match(r"^(\S+?)[\s:=]+([\d.]+)\s*(?:um|u|µm)?$", body, re.I)
                 if not m or not re.match(r"^(\d+\.?\d*|\.\d+)$", m[2]) or float(m[2]) <= 0:
                     raise LayoutError("NET 的格式是  NET 名稱 線寬um")
                 nets[m[1]] = float(m[2])
             else:
-                m = re.match(r"^(\S+?)[\s:=]+(\w+)$", body)
+                m = re.match(r"^(\S+?)[\s:=]+([a-zA-Z]+)(?:[\s@=]+([\d.]+\s*%?))?$", body)
                 if not m or m[2].lower() not in SIDES:
-                    raise LayoutError("PIN 的格式是  PIN 名稱 top|bottom|left|right")
-                pins[m[1]] = m[2].lower()
+                    raise LayoutError("PIN 的格式是  PIN 名稱 top|bottom|left|right [位置%]")
+                pins[m[1]] = (m[2].lower(), _ratio(m[3], "PIN") if m[3] else None)
         except LayoutError as e:
             errors.append("第 %d 行：%s" % (no, e))
-    if not rows and not errors:
-        errors.append("找不到任何 ROW 行")
-    if sum(len(g.seq) for _, gs in rows for g in gs) > MAX_FINGERS:
+    if not rows and not blocks and not errors:
+        errors.append("找不到任何 ROW 或 BLOCK 行")
+    if rows and blocks:
+        errors.append("ROW 與 BLOCK 請擇一使用（要在 ROW 裡指定位置請用 @30%）")
+    if sum(len(g.seq) for gs in [r[1] for r in rows] + [ln for b in blocks for ln in b.lines] for g in gs) > MAX_FINGERS:
         errors.append("finger 總數超過 %d" % MAX_FINGERS)
     if errors:
         raise LayoutError("\n".join(errors))
-    return Plan(rows, nets, pins, notes)
+    return Plan(rows, nets, pins, notes, tuple(blocks), aspect)
+
+
+def _fold(groups, k):
+    """把一行 finger 依序折成 k 行，保留群組界線與標記。"""
+    flat = [(gi, n) for gi, g in enumerate(groups) for n in g.seq]
+    size = -(-len(flat) // k)
+    out = []
+    for i in range(0, len(flat), size):
+        part = OrderedDict()
+        for gi, n in flat[i:i + size]:
+            part.setdefault(gi, []).append(n)
+        out.append([groups[gi]._replace(seq=seq) for gi, seq in part.items()])
+    return out
+
+
+def floorplan(plan, circuit, tech, cfg):
+    """BLOCK 平面圖 → ROW。回傳 (rows, 說明)。
+
+    沒有用 / 分行的區塊，依要求的寬高比自動決定折成幾行；高度相近、左右不重疊、
+    同 type 同 bulk 的行併成同一列，並用 at 記住水平位置。
+    """
+    low = {d.name.lower(): d for d in circuit.devices}
+    count = Counter(n.lower() for b in plan.blocks for ln in b.lines for g in ln for n in g.seq)
+    pitch = tech["cont_size"] + 2 * tech["cont_gate_space"]
+    items, notes = [], []
+    for order, b in enumerate(plan.blocks):
+        lines = b.lines
+        known = [low[n.lower()] for ln in lines for g in ln for n in g.seq if n.lower() in low]
+        if len(lines) == 1 and len(known) > 1 and len({(d.type, d.b) for d in known}) == 1:
+            n = len(known)
+            width = sum(d.l + pitch for d in known) / 1000.0
+            tall = max(d.w / count[d.name.lower()] for d in known) / 1000.0 + 5.0       # 加上通道的概略高度
+            goal = b.w / b.h * (plan.aspect or 1.0)
+            k = min((k for k in range(1, n + 1) if n % k == 0),
+                    key=lambda k: abs(math.log(width / k / (k * tall) / goal)))
+            if k > 1:
+                lines = _fold(lines[0], k)
+                notes.append("區塊 %s 依比例折成 %d 行" % (b.name, k))
+        split = []
+        for ln in lines:                         # 一行內混用 type/bulk 時先拆開，PMOS 在上
+            lanes = OrderedDict()
+            for g in ln:
+                for kind in OrderedDict.fromkeys((low[n.lower()].type, low[n.lower()].b) if n.lower() in low else None
+                                                 for n in g.seq):
+                    seq = [n for n in g.seq if ((low[n.lower()].type, low[n.lower()].b) if n.lower() in low else None) == kind]
+                    lanes.setdefault(kind, []).append(g._replace(seq=seq))
+            split += sorted(lanes.items(), key=lambda kv: (kv[0] or ("z",))[0], reverse=True)
+        for i, (kind, gs) in enumerate(split):
+            step = b.h / len(split)
+            items.append((b.y + step * (i + 0.5), step, order, b, kind, gs))
+    rows = []                                    # [y, 半高, kind, [(區塊, groups)]]
+    for yc, step, order, b, kind, gs in sorted(items, key=lambda i: i[:3]):
+        for r in rows:
+            near = abs(r[0] - yc) <= 0.5 * min(r[1], step) + 1e-9
+            free = all(o.name != b.name and (o.x + o.w <= b.x + 0.2 * min(o.w, b.w) or b.x + b.w <= o.x + 0.2 * min(o.w, b.w))
+                       for o, _ in r[3])
+            if near and free and r[2] == kind:
+                r[3].append((b, gs))
+                break
+        else:
+            rows.append([yc, step, kind, [(b, gs)]])
+    out = []
+    for i, r in enumerate(sorted(rows, key=lambda r: r[0])):
+        groups = []
+        for b, gs in sorted(r[3], key=lambda v: v[0].x):
+            groups += [g._replace(at=min(1.0, b.x + b.w / 2) if j == 0 else None, block=b.name) for j, g in enumerate(gs)]
+        out.append(("R%d" % (i + 1), groups))
+    return out, notes
 
 
 def _refit(rows, name, have, want):
@@ -348,10 +511,19 @@ def adapt(plan, circuit, tech, cfg, strict=False):
         c = low.get(n.lower(), [])
         return n if n in devs else c[0] if len(c) == 1 else None
     notes, gone, rows = [], [], []
-    for rn, groups in plan.rows:
+    info = []                                    # 不算錯誤的說明
+    if plan.blocks:
+        source, info = floorplan(plan, circuit, tech, cfg)
+    else:
+        source = plan.rows
+    for rn, groups in source:
         lanes = OrderedDict()
+        carry = None                             # 有 @ 的群組整個被略過時，位置留給下一組
         for g in groups:
-            parts, tap = OrderedDict(), g.tap
+            parts = OrderedDict()
+            if g.at is None and carry is not None:
+                g = g._replace(at=carry)
+            carry = None if any(dev(n) for n in g.seq) else g.at
             for n in g.seq:
                 k = dev(n)
                 if k is None:
@@ -360,7 +532,7 @@ def adapt(plan, circuit, tech, cfg, strict=False):
                 else:
                     parts.setdefault((devs[k].type, devs[k].b), []).append(k)
             for kind, seq in parts.items():
-                lanes.setdefault(kind, []).append(Group(seq, g.dummy, tap))
+                lanes.setdefault(kind, []).append(g._replace(seq=seq))
         if len(lanes) > 1:
             notes.append("ROW %s 混用了不同的 type 或 bulk（%s），%s"
                          % (rn, "、".join("%s/%s" % k for k in lanes), "請拆成不同列" if strict else "已拆成 %d 列" % len(lanes)))
@@ -404,7 +576,7 @@ def adapt(plan, circuit, tech, cfg, strict=False):
     pins = pick(plan.pins, circuit.ports, "port")
     if strict and notes:
         raise LayoutError("\n".join(notes))
-    return Plan(rows, nets, pins, plan.notes), notes
+    return Plan(rows, nets, pins, plan.notes, (), plan.aspect), info + notes
 
 
 def resolve(plan, circuit, tech, cfg):
@@ -439,6 +611,6 @@ def resolve(plan, circuit, tech, cfg):
             for i, n in enumerate(grp.seq):
                 d = devs[n]
                 out.append(Finger(n, d.d, d.g, d.s, d.b, d.model, d.w // count[n], d.l, (ri, gi), grp.dummy,
-                                  grp.tap and i == 0))
+                                  grp.tap and i == 0, grp.at if i == 0 else None, grp.block))
         rows.append((name, devs[out[0].device].type, out))
-    return rows[::-1], widths, {k: v for k, v in plan.pins.items() if v != "any"}, warnings
+    return rows[::-1], widths, dict(plan.pins), warnings

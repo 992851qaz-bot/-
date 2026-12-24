@@ -26,7 +26,6 @@ M3N Y Y2 VSS VSS nch W=3u L=0.18u
 M3P Y Y2 VDD VDD pch W=6u L=0.18u
 .ENDS
 """
-PLACE = open(os.path.join(so.ROOT, "examples", "ota_place.txt"), encoding="utf-8").read()
 INV = open(os.path.join(so.ROOT, "examples", "inv.cdl"), encoding="utf-8").read()
 
 
@@ -43,10 +42,12 @@ def test_examples(text, ref, top):
         assert not r["drc"], r["drc"]
 
 
-def test_pasted_placement():
+@pytest.mark.parametrize("name", ["ota_place", "ota_block"])
+def test_pasted_placement(name):
     tech, cfg = Tech(TECH), P.settings({})
     c = flow.load_circuit(OTA, tech, cfg)
-    r = so.run(flow.run(c, tech, cfg, PLACE, verify=False)[0]["ota_auto.gds"], OTA, "ota", TECH)
+    text = open(os.path.join(so.ROOT, "examples", name + ".txt"), encoding="utf-8").read()
+    r = so.run(flow.run(c, tech, cfg, text, verify=False)[0]["ota_auto.gds"], OTA, "ota", TECH)
     assert r["lvs_ok"] and not r["drc"], r["comp"]
 
 

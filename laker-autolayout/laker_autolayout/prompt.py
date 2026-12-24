@@ -13,8 +13,19 @@ ROW 名稱 : 元件 元件 元件 ...
   - +  分隔群組，並在此處強制放一條 tap
   - _  寫在群組頭尾，表示群組兩端加 dummy poly，例： _ M1 M2 M2 M1 _
 NET 名稱 線寬um        指定電源、大電流或重要 net 的線寬，其他不用寫
-PIN 名稱 left|right|top|bottom    指定 port 從哪一邊出，不寫就放在最近的位置
+PIN 名稱 left|right|top|bottom [位置%]    指定 port 從哪一邊、沿該邊幾 % 處出（由左或由上算起），不寫就放在最近的位置
 NOTE 說明              你的考量，以及需要設計者確認的事
+
+【用比例規劃位置】
+如果你已經有整體版面的構想，可以直接用百分比描述，工具會盡量照做並回報實際位置：
+ASPECT 寬:高           希望的整體長寬比
+ROW 名稱 : @25% M1*4 @75% M2*4
+  - @ 之後的群組，中心放在整體寬度的該比例位置（由左到右遞增），中間自動留空並補 tap
+BLOCK 名稱 x=30 y=40 w=40 h=20 : M1 M2 M2 M1 / M2 M1 M1 M2
+  - 平面圖寫法，用來取代 ROW（兩者擇一）。x y 是左上角，w h 是大小，都是佔整體的百分比，左上角為 (0,0)
+  - 用「 / 」（前後空白）分行，由上到下；不分行時工具依區塊比例自動折行
+  - 高度相同、左右並排、同 type 同 bulk 的區塊會併成同一列；NMOS 與 PMOS 一定在不同列
+  - 元件實際大小是固定的，所以比例代表相對位置與形狀，不會把元件放大縮小
 
 【規則】
 1. 每顆元件都要出現，名稱照抄。同一列只能放相同 type 且相同 bulk 的元件。
@@ -38,6 +49,16 @@ ROW N3 : MT*4 + MB*2
 NET VDD 1.0
 PIN INP left
 PIN INN left
+```
+同一個電路改用平面圖比例：
+```
+ASPECT 1:1
+BLOCK load  x=20 y=0  w=60 h=25 : M3 M4 M4 M3 M3 M4 M4 M3
+BLOCK input x=30 y=30 w=40 h=40 : _ M1 M2 M2 M1 _ / _ M2 M1 M1 M2 _
+BLOCK tail  x=5  y=75 w=40 h=25 : MT*4
+BLOCK bias  x=65 y=75 w=30 h=25 : MB*2
+PIN INP left 45%
+PIN INN left 55%
 ```
 """
 
@@ -75,6 +96,12 @@ def improve(circuit, tech, cfg, plan, report, note=""):
              "擴散區斷開 %d 處；M2 總長 %g um，M3 總長 %g um" % (s["diffusion_breaks"], s["m2_length_um"], s["m3_length_um"]),
              "各 net 金屬長度 um：%s" % ", ".join("%s=%g" % kv for kv in
                                               sorted(s["net_length_um"].items(), key=lambda kv: -kv[1])[:40])]
+    if plan.aspect:
+        lines.append("寬:高 要求 %.2f，實際 %.2f" % (plan.aspect, s["width_um"] / s["height_um"]))
+    for b in report["floorplan"]:
+        lines.append("區塊 %s（x y w h %%，實際只算電晶體、不含接線通道）要求 %s，實際 %s，中心偏差 %s" % (
+            b["block"], " ".join("%g" % x for x in b["want"]), " ".join("%g" % x for x in b["got"]) if b["got"] else "無",
+            "(%+g, %+g)" % tuple(b["center_off"]) if b["got"] else "無"))
     if v:
         lines.append("DRC %s，LVS %s" % ("通過" if v["drc_clean"] else "違規 %s" % v["drc_violations"],
                                          "一致" if v["lvs_match"] else "不一致 %s" % v["lvs_messages"]))

@@ -34,6 +34,8 @@ def _run(circuit, tech, cfg, text, out, verify=True, strict=False):
           % (rep["cell"], s["devices"], s["fingers"], s["width_um"], s["height_um"], s["nets_routed"]))
     for n in rep["plan_changes"]:
         print("  擺法已依實際 CDL 調整：" + n)
+    for b in rep["floorplan"]:
+        print("  區塊 %s：要求 x,y,w,h = %s%%  實際 %s%%  中心偏差 %s" % (b["block"], b["want"], b["got"], b["center_off"]))
     for w in rep["warnings"]:
         print("  注意：" + w)
     if not v:

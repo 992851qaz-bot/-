@@ -67,6 +67,7 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/example":
             self._json(200, {"cdl": {k: resource("examples", k.lower() + ".cdl") for k in ("INV", "OTA", "LOGIC")},
                              "place": {k: resource("examples", k.lower() + "_place.txt") for k in ("INV", "OTA")},
+                             "plan2d": resource("examples", "ota_block.txt"),
                              "tech": resource("tech", "demo180.json"),
                              "settings": resource("examples", "settings.json")})
         else:

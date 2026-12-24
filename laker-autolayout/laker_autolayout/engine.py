@@ -85,9 +85,32 @@ def _orient(fingers):
     return out[::-1]
 
 
+def _positions(marks, width, full, g):
+    """把一列的各區段放到最接近要求位置的地方，不重疊、不超出 full。
+
+    marks: [(起點 x, 中心 x 的兩倍, 要求的中心比例或 None)]，是緊密排列時的座標。
+    回傳 [(起點 x, 位移)]，位移遞增（保序最小平方，PAV 演算法）。
+    """
+    if all(w is None for _, _, w in marks):
+        return [(m, (full - width) // 2 // g * g) for m, _, _ in marks]
+    want = [None if w is None else w * full - c2 / 2.0 for _, c2, w in marks]
+    want = [w if w is not None else next((v for v in want[i:] + want[:i][::-1] if v is not None))
+            for i, w in enumerate(want)]
+    blocks = []                                   # [平均, 個數]
+    for w in want:
+        blocks.append([w, 1])
+        while len(blocks) > 1 and blocks[-2][0] > blocks[-1][0]:
+            b, n = blocks.pop()
+            a, m = blocks[-1]
+            blocks[-1] = [(a * m + b * n) / (m + n), m + n]
+    move = [min(max(b, 0), full - width) for b, n in blocks for _ in range(n)]
+    return [(m, int(d // g) * g) for (m, _, _), d in zip(marks, move)]
+
+
 def generate(circuit, tech, rows, widths, pins=None):
-    """rows / widths / pins 來自 plan.resolve()。"""
-    pins = {k: v for k, v in (pins or {}).items() if v != "any"}
+    """rows / widths / pins 來自 plan.resolve()；pins: {port: (邊, 比例或 None)}。"""
+    spots = {k: v[1] for k, v in (pins or {}).items() if v[1] is not None}     # port -> 沿該邊的比例
+    pins = {k: v[0] for k, v in (pins or {}).items() if v[0] != "any"}
     t, g, L = tech, tech.grid, Layout()
     ct = t["cont_size"]
     m1w = _width_for(t["m1_width"], [(ct, t["m1_enc_cont"]), (t["via1_size"], t["m1_enc_via1"])], g)
@@ -109,7 +132,6 @@ def generate(circuit, tech, rows, widths, pins=None):
 
     # ---------- 1. 擺放：每列算出 x 座標與端點 ----------
     placed = []                 # 每列 dict
-    terms = defaultdict(list)   # net -> [(channel, M1 x0)]
     broken = 0
     for ri, (rname, typ, fingers) in enumerate(rows):
         hrow = max(f.w for f in fingers)
@@ -135,11 +157,10 @@ def generate(circuit, tech, rows, widths, pins=None):
         tgap = _up(max(t["diff_space"], 2 * t["implant_enc_diff"], m1gap), g)
         tcc = _center(0, tapw, ct, g)
         bulk, x = fingers[0].b, 0
-        gates, cols, actives, taps = [], [], [], []
+        gates, cols, actives, taps, marks = [], [], [], [], []
 
         def tap(at):
             taps.append(at)
-            terms[bulk].append((2 * ri + 1, at + tcc - cc))
             return at + tapw + tgap
         x = tap(x)
         reach = 2 * t["tap_max_distance"]
@@ -177,7 +198,8 @@ def generate(circuit, tech, rows, widths, pins=None):
             strip(x - tgap + w0 - dsp - df.l, df)
             x += w0 - tgap
         for i, (f, (left, right, shared)) in enumerate(zip(fingers, orient)):
-            tap_here = (f.tap and i > 0) or want_tap(i, x)
+            here = i == 0 or f.at is not None                # 新的定位區段：一定斷開並放 tap
+            tap_here = i > 0 and (f.tap or here) or want_tap(i, x)
             shared = shared and not tap_here
             if not shared:
                 if start is not None:          # 收尾前一段擴散區
@@ -202,6 +224,8 @@ def generate(circuit, tech, rows, widths, pins=None):
                             strip(x + dsp if before.dummy else x + w0 - dsp - df.l, df)
                         x += w0
                 start = x
+                if here:
+                    marks.append((taps[-1] if i else 0, x, f.at, i))
                 cols.append((x + t["diff_enc_cont"] - cc, f.w, left))
                 x += ow_l
             else:
@@ -215,32 +239,47 @@ def generate(circuit, tech, rows, widths, pins=None):
         if df:
             strip(x + ow_r + dsp, df)
         x = tap(x + ow_r + w0) - tgap
-        far = max(b - a for a, b in zip(taps, taps[1:]))
-        if far > reach:
-            L.warnings.append("列 %s：tap 間距 %.2fum，元件到 tap 可能超過 %.2fum；請把該列拆短"
-                              % (rname, far / 1000.0, reach / 2000.0))
-        for c, _, net in cols:
-            terms[net].append((2 * ri + 1, c))
-        for gx, f in gates:
-            terms[f.g].append((2 * ri, gx + _center(0, f.l, padw, g) + _center(0, padw, ct, g) - cc))
+        # 每個定位區段的範圍 (起始 tap, 中心的兩倍, 要求比例)
+        ends = [max(b for a, b, _ in actives if a < m) for m, _, _, _ in marks[1:]] + [actives[-1][1]]
+        marks = [(m, a + b, want) for (m, a, want, _), b in zip(marks, ends)]
         for a, b, w in actives:
             if (b - a) * w < t["diff_min_area"]:
                 raise LayoutError("列 %s 有擴散區面積小於 diff_min_area，請增加 finger 數或 W" % rname)
         placed.append(dict(name=rname, type=typ, h=hrow, gates=gates, cols=cols, actives=actives, taps=taps,
-                           dummies=dummies, tapw=tapw, tcc=tcc, x1=x, bulk=bulk))
+                           dummies=dummies, tapw=tapw, tcc=tcc, x1=x, bulk=bulk, marks=marks))
 
-    # 各列水平置中：讓匹配元件對齊中線
+    # 水平定位：沒有指定位置的列置中；有 @ 的群組盡量靠近要求的比例位置
     full = max(p["x1"] for p in placed)
-    shift = [(full - p["x1"]) // 2 // g * g for p in placed]
-    for p, dx in zip(placed, shift):
-        p["w"] = p["x1"]
-        p["x1"] += dx
-        p["taps"] = [a + dx for a in p["taps"]]
-        p["gates"] = [(a + dx, f) for a, f in p["gates"]]
-        p["cols"] = [(a + dx, w, n) for a, w, n in p["cols"]]
-        p["actives"] = [(a + dx, b + dx, w) for a, b, w in p["actives"]]
-        p["dummies"] = [(a + dx, ln, w) for a, ln, w in p["dummies"]]
-    terms = defaultdict(list, {n: [(c, a + shift[c // 2]) for c, a in v] for n, v in terms.items()})
+    terms = defaultdict(list)
+    for ri, p in enumerate(placed):
+        moves = _positions(p["marks"], p["x1"], full, g)       # [(從這個 x 起, 位移)]
+
+        def at(x):
+            return x + next(d for m, d in reversed(moves) if x >= m)
+        taps = []
+        for a in p["taps"]:
+            k = next((k for k, (m, _) in enumerate(moves) if k and m == a), 0)
+            extra = moves[k][1] - moves[k - 1][1] if k else 0
+            room = max(t["diff_space"], t["implant_space"] + 2 * t["implant_enc_diff"], colsp) + p["tapw"]
+            if extra >= room:                                   # 分得夠開：兩側各自有 tap
+                taps.append(a + moves[k - 1][1])
+            taps.append(at(a))
+        p["w"], p["x1"] = p["x1"], p["x1"] + moves[-1][1]
+        p["taps"] = taps
+        p["gates"] = [(at(a), f) for a, f in p["gates"]]
+        p["cols"] = [(at(a), w, n) for a, w, n in p["cols"]]
+        p["actives"] = [(at(a), b - a + at(a), w) for a, b, w in p["actives"]]
+        p["dummies"] = [(at(a), ln, w) for a, ln, w in p["dummies"]]
+        for a, b in zip(taps, taps[1:]):
+            if b - a > 2 * t["tap_max_distance"] and any(a < x < b for x, _, _ in p["actives"]):
+                L.warnings.append("列 %s：tap 間距 %.2fum，元件到 tap 可能超過 %.2fum；請把該列拆短"
+                                  % (p["name"], (b - a) / 1000.0, t["tap_max_distance"] / 1000.0))
+        for a in taps:
+            terms[p["bulk"]].append((2 * ri + 1, a + p["tcc"] - cc))
+        for c, _, net in p["cols"]:
+            terms[net].append((2 * ri + 1, c))
+        for gx, f in p["gates"]:
+            terms[f.g].append((2 * ri, gx + _center(0, f.l, padw, g) + _center(0, padw, ct, g) - cc))
 
     ports = set(circuit.ports)
     # 只在擴散區內部共用、沒有其他端點的 net 不需要金屬
@@ -259,6 +298,12 @@ def generate(circuit, tech, rows, widths, pins=None):
     # ---------- 2. M3：為跨通道的 net 指定直向欄位 ----------
     span = {n: (min(c for c, _ in terms[n]), max(c for c, _ in terms[n])) for n in routed}
     last = 2 * len(rows) - 1
+
+    def side_channel(n):
+        """左右出 pin 的 net 從哪個通道出去：最接近要求高度的那個。"""
+        want = spots.get(n)
+        cs = sorted({c for c, _ in terms[n]})
+        return cs[0] if want is None else min(cs, key=lambda c: abs((last - c + 0.5) / (last + 1.0) - want))
     for n, s in pins.items():                   # 上下出 pin：M3 佔用到 cell 邊
         lo, hi = span[n]
         span[n] = (lo, last) if s == "top" else (0, hi) if s == "bottom" else (lo, hi)
@@ -268,6 +313,8 @@ def generate(circuit, tech, rows, widths, pins=None):
         w, (lo, hi) = w3(n), span[n]
         xs = sorted(x for _, x in terms[n])
         want = xs[len(xs) // 2] + _center(0, m1w, w, g)
+        if pins.get(n) in ("top", "bottom") and n in spots:
+            want = _center(0, 2 * int(spots[n] * full), w, g)
         busy = [m3[o] for o in m3 if span[o][0] <= hi and span[o][1] >= lo]
         sp = m3sp
         cand = [want] + [b[1] + sp for b in busy] + [b[0] - sp - w for b in busy]
@@ -299,7 +346,7 @@ def generate(circuit, tech, rows, widths, pins=None):
         right_edge = max(right_edge, left_edge + _up(-(-t["m2_min_area"] // m2min), g))
     for n, s in pins.items():
         if s in ("left", "right"):
-            c = min(c for c, _ in terms[n])
+            c = side_channel(n)
             iv = chan[c][n]
             if s == "left":
                 iv[0] = min(iv[0], left_edge)
@@ -395,6 +442,8 @@ def generate(circuit, tech, rows, widths, pins=None):
             L.rect("m1", cx, y0 + m1_bot, cx + m1w, via1_col(p["bulk"], 2 * ri + 1, cx)[1], p["bulk"])
         for ta, tb in zip(p["taps"], p["taps"][1:]):
             inside = [a for a in p["actives"] if ta < a[0] < tb]
+            if not inside:
+                continue
             L.rect(dev_imp, min(a[0] for a in inside) - ie, y0 - ie, max(a[1] for a in inside) + ie, y0 + h + ie)
         if pm:
             e = t["nwell_enc_diff"]
@@ -449,7 +498,7 @@ def generate(circuit, tech, rows, widths, pins=None):
         where[n] = ("m3_label", (x0 + x1) // 2 // g * g, my // g * g)
     for n, s in pins.items():
         if s in ("left", "right"):
-            c = min(c for c, _ in terms[n])
+            c = side_channel(n)
             a, b = next((a, b) for _, it in tracks[c] for m, a, b in it if m == n)
             y0, y1 = trk_y[c, n]
             half = (y1 - y0) // 2
@@ -463,7 +512,19 @@ def generate(circuit, tech, rows, widths, pins=None):
         for a, b, c, d, n in L.shapes.get(k, []):
             if n:
                 netlen[n].append(max(c - a, d - b) / 1000.0)
+    # 各區塊實際位置（百分比，左上為原點），供比對要求的平面圖
+    blocks, bx0, by0, bx1, by1 = {}, *L.bbox()
+    for p in placed:
+        for gx, f in p["gates"]:
+            if f.block:
+                b = blocks.setdefault(f.block, [gx, p["y"], gx + f.l, p["y"] + f.w])
+                b[:] = min(b[0], gx), min(b[1], p["y"]), max(b[2], gx + f.l), max(b[3], p["y"] + f.w)
+
+    def pct(v, lo, hi):
+        return round(100.0 * (v - lo) / (hi - lo), 1)
     L.stats = {
+        "blocks": {n: [pct(b[0], bx0, bx1), pct(by1 - b[3], 0, by1 - by0), pct(b[2] - b[0], 0, bx1 - bx0),
+                       pct(b[3] - b[1], 0, by1 - by0)] for n, b in blocks.items()},
         "cell": circuit.name, "devices": len(circuit.devices),
         "fingers": sum(len(r[2]) for r in rows), "rows": len(rows), "diffusion_breaks": broken,
         "nets_total": len(terms), "nets_routed": len(routed),

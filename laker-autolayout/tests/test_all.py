@@ -61,7 +61,8 @@ def rand_cdl(r):
 def spice_up(pl, c, r):
     """隨機打開 dummy、強制 tap 與 pin 位置。"""
     rows = [(n, [g._replace(dummy=r.random() < 0.5, tap=r.random() < 0.3) for g in gs]) for n, gs in pl.rows]
-    return pl._replace(rows=rows, pins={p: r.choice(P.SIDES) for p in c.ports})
+    rows = [(n, [g._replace(at=round(r.random(), 3)) if r.random() < 0.3 else g for g in gs]) for n, gs in rows]
+    return pl._replace(rows=rows, pins={p: (r.choice(P.SIDES), r.choice([None, round(r.random(), 3)])) for p in c.ports})
 
 
 def rand_tech(r):
@@ -219,7 +220,7 @@ def test_pasted_reply_makes_exactly_that_layout():
     assert [n for n, _ in plan.rows] == ["P1", "N1", "N2", "N3"]
     rows, widths, pins, _ = P.resolve(plan, c, tech, cfg)
     assert [f.device for f in rows[1][2]] == ["M2", "M1", "M1", "M2"]              # 引擎由下到上：倒數第二列
-    assert {f.w for f in rows[1][2]} == {2000} and pins["OUT"] == "right" and widths["VDD"] == 1000
+    assert {f.w for f in rows[1][2]} == {2000} and pins["OUT"] == ("right", None) and widths["VDD"] == 1000
     lay = engine.generate(c, tech, rows, widths, pins)
     assert max(s[3] for s in lay.shapes["nwell"]) > max(s[3] for s in lay.shapes["diff"])        # 第一行 ROW（PMOS）在最上面
     assert P.parse(P.dump(plan), c) == plan
@@ -275,7 +276,7 @@ def test_heuristic_finds_matched_groups():
 # ---- pin / dummy ----
 def test_pins_reach_cell_edges_and_dummies_exist():
     c, tech, cfg, pl, base = build(OTA)
-    pl = pl._replace(pins={"INP": "left", "OUT": "right", "IREF": "bottom", "VDD": "top"},
+    pl = pl._replace(pins={"INP": ("left", None), "OUT": ("right", .5), "IREF": ("bottom", .9), "VDD": ("top", None)},
                      rows=[(n, [g._replace(dummy=True) for g in gs]) for n, gs in pl.rows])
     lay = check(OTA, plan=pl)
     x0, y0, x1, y1 = lay.bbox()
@@ -306,6 +307,88 @@ def test_rows_are_centered():
     assert abs((min(s[0] for s in gates) + max(s[2] for s in gates)) / 2 - mids[0]) <= 50
 
 
+# ---- 比例與平面圖 ----
+BLOCKS = open(os.path.join(ROOT, "examples", "ota_block.txt"), encoding="utf-8").read()
+
+
+def test_floorplan_positions():
+    c, tech, cfg = ota()
+    _, rep, plan = flow.run(c, tech, cfg, BLOCKS)
+    assert flow.clean(rep) and rep["verify"]
+    got = {f["block"]: f["got"] for f in rep["floorplan"]}
+    assert all(abs(v) < 12 for f in rep["floorplan"] for v in f["center_off"]), rep["floorplan"]
+    assert got["load"][0] < got["out_p"][0] and got["load"][1] < got["input"][1] < got["bias"][1]
+    assert got["bias"][1] == got["out_n"][1]                       # 並排的區塊在同一列
+    assert "中心偏差" in prompt.improve(c, tech, cfg, plan, rep)
+    again = P.adapt(P.parse(P.dump(plan), c), c, tech, cfg)[0]      # 輸出的 ROW 版本等價
+    assert [[(g.seq, g.at) for g in gs] for _, gs in again.rows] == [[(g.seq, g.at) for g in gs] for _, gs in plan.rows]
+
+
+def test_row_positions():
+    text = "ROW a : @%s M1*2 @%s M2*2\nROW p : M3*4 M4*4 M5*8\nROW b : XBIAS/MB1*2 XBIAS/MB2*2 M6*8"
+    c, tech, cfg = ota()
+
+    def mid(a, b):
+        lay = build(OTA, plan=P.adapt(P.parse(text % (a, b), c), c, tech, cfg)[0])[4]
+        x0, _, x1, _ = lay.bbox()
+        out = []
+        for n in ("INP", "INN"):
+            xs = [v for s in lay.shapes["poly"] if s[4] == n for v in (s[0], s[2])]
+            out.append(((min(xs) + max(xs)) / 2 - x0) / (x1 - x0))
+        return out
+    a, b = mid("25%", "75%")
+    assert abs(a - .25) < .04 and abs(b - .75) < .04
+    a, b = mid("0.5", "0.5")                                        # 同一位置：以該點為中心並排，不重疊
+    assert a < .5 < b and abs((a + b) / 2 - .5) < .03
+    a, b = mid("90%", "10%")                                        # 順序矛盾：維持左右順序
+    assert a < b
+    a, b = mid("0%", "100%")
+    assert a < .15 and b > .85
+
+
+def test_block_forms():
+    c = ota()[0]
+    want = [(.3, .4, .4, .2)] * 5
+    got = [P.parse("BLOCK b %s : M1 M2" % f, c).blocks[0][1:5] for f in (
+        "x=30 y=40 w=40 h=20", "x=30%, y=40%, w=40%, h=20%", "30 40 40 20", "x=0.3 y=0.4 w=0.4 h=0.2", "x=30-70 y=40~60")]
+    assert [tuple(round(v, 6) for v in b) for b in got] == want
+    b = P.parse("BLOCK b 0 0 100 100 : XBIAS/MB1 XBIAS/MB2 / M1", c).blocks[0]
+    assert [[g.seq for g in ln] for ln in b.lines] == [[["XBIAS/MB1", "XBIAS/MB2"]], [["M1"]]]
+
+
+@pytest.mark.parametrize("line,msg", [
+    ("BLOCK b x=80 y=0 w=40 h=10 : M1", "超出"), ("BLOCK b x=0 y=0 w=0 h=10 : M1", "大小"), ("BLOCK b x=0 y=0 : M1", "格式"),
+    ("BLOCK b 0 0 9 9 M1", "格式"), ("BLOCK b 0 0 9 9 :", "沒有元件"), ("BLOCK b 0 0 9 9 : @3 M1", "不能再用"),
+    ("BLOCK b 0 0 9 9 : M1\nBLOCK b 9 9 9 9 : M2", "重複"), ("ASPECT 0:1", "ASPECT"), ("ASPECT 1:0", "ASPECT"),
+    ("ROW a : (@3 M1)", "括號"), ("ROW a : @130 M1", "之間"), ("PIN INP left 200%", "之間"),
+    ("ROW a : M1\nBLOCK b 0 0 9 9 : M2", "擇一")])
+def test_block_errors(line, msg):
+    with pytest.raises(LayoutError, match=msg):
+        P.parse(line, ota()[0])
+
+
+def test_random_floorplans_stay_clean():
+    """任意重疊、混用 type、奇怪比例的平面圖都要能完成且乾淨。"""
+    tech, cfg = Tech(TECH), P.settings({})
+    for seed in range(*map(int, os.environ.get("PLANS", "0,60").split(","))):
+        r = random.Random(seed)
+        c = flow.load_circuit(rand_cdl(r), tech, cfg)
+        names = [d.name for d in c.devices for _ in range(r.choice([k for k in range(1, 9) if P._splittable(d, k, tech)]))]
+        r.shuffle(names)
+        lines, i = ["ASPECT %g" % r.choice([.2, 1, 5])], 0
+        while names:
+            k = r.randint(1, 16)
+            part, names[:k] = names[:k], []
+            w, h = r.randint(1, 100), r.randint(1, 100)
+            lines.append("BLOCK b%d %d %d %d %d : %s" % (i, r.randint(0, 100 - w), r.randint(0, 100 - h), w, h, " ".join(
+                x + r.choice([""] * 5 + [" |", " +", " _", " /"]) for x in part)))
+            i += 1
+        lines += ["PIN %s %s %d%%" % (p, r.choice(P.SIDES), r.randint(0, 100)) for p in c.ports]
+        _, rep, _ = flow.run(c, tech, cfg, "\n".join(lines))
+        assert flow.clean(rep) or any("tap 間距" in w for w in rep["warnings"]), (seed, rep["verify"])
+        assert all(f["got"] for f in rep["floorplan"]), seed
+
+
 # ---- 提示詞 ----
 def test_prompts():
     c, tech, cfg = ota(net_width={"VDD": 2})
@@ -316,8 +399,11 @@ def test_prompts():
     _, rep, plan = flow.run(c, tech, cfg, PLACE)
     assert "面積" in prompt.improve(c, tech, cfg, plan, rep)
     # 提示詞裡的範例本身必須是合法的擺法
-    ex = P.parse(prompt.RULES, c)
-    assert len(ex.rows) == 4 and ex.pins == {"INP": "left", "INN": "left"}
+    first, second = re.findall(r"(?s)```\n.*?```", prompt.RULES)
+    ex = P.parse(first, c)
+    assert len(ex.rows) == 4 and ex.pins == {"INP": ("left", None), "INN": ("left", None)}
+    ex = P.parse(second, c)
+    assert len(ex.blocks) == 4 and ex.aspect == 1 and ex.pins["INP"] == ("left", 0.45)
 
 
 # ---- 單檔版 ----

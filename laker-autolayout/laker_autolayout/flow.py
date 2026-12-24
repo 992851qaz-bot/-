@@ -11,9 +11,11 @@ def run(circuit, tech, cfg, text="", verify=True, strict=False):
 
     text 空白時用內建規則。strict=False 時會把擺法對齊到實際 CDL 並列出調整。
     """
-    notes = []
+    notes, asked = [], ()
     if text.strip():
-        plan, notes = planmod.adapt(planmod.parse(text, circuit), circuit, tech, cfg, strict)
+        plan = planmod.parse(text, circuit)
+        asked = plan.blocks
+        plan, notes = planmod.adapt(plan, circuit, tech, cfg, strict)
     else:
         plan = planmod.heuristic(circuit, tech, cfg)
     rows, widths, pins, warnings = planmod.resolve(plan, circuit, tech, cfg)
@@ -26,6 +28,12 @@ def run(circuit, tech, cfg, text="", verify=True, strict=False):
              cell + ".svg": export.svg(layout).encode("utf-8")}
     report = {"cell": cell, "stats": layout.stats, "plan_changes": notes, "warnings": list(circuit.notes) + warnings + layout.warnings,
               "verify": None, "plan": planmod.dump(plan)}
+    # 要求的平面圖 vs 實際結果（x, y 為左上角，皆為百分比；實際值只算電晶體本身，不含接線通道）
+    report["floorplan"] = [{"block": b.name, "want": [round(100 * v, 1) for v in (b.x, b.y, b.w, b.h)],
+                            "got": layout.stats["blocks"].get(b.name)} for b in asked]
+    for f in report["floorplan"]:
+        w, a = f["want"], f["got"]
+        f["center_off"] = a and [round(a[i] + a[i + 2] / 2 - w[i] - w[i + 2] / 2, 1) for i in (0, 1)]
     if verify:
         from . import verify as v
         try:

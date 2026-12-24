@@ -400,11 +400,15 @@ SOURCES["plan"] = """\
     ROW P : M3 M4 M4 M3 | M5*8        一行 ROW 是一列電晶體，由上到下、由左到右，和畫面相同
     ROW N : _ M1 M2 M2 M1 _ + M6*4    一個名稱 = 一根 finger
     NET VDD 1.0                       線寬 um
-    PIN INP left                      出 pin 的邊
+    PIN INP left 40%                  出 pin 的邊與沿該邊的位置
+    ROW N : @25% M1*4 @75% M2*4       @ 之後的群組，中心放在該列寬度的比例位置
+    BLOCK in x=30 y=40 w=40 h=20 : M1 M2 M2 M1 / M2 M1 M1 M2      平面圖比例（與 ROW 擇一）
+    ASPECT 1:1                        希望的整體寬:高
     NOTE 說明文字
 
 擺法只決定怎麼擺，不能改電路：每顆元件的總 W 固定，finger 寬 = 總 W / 出現次數。
 \"\"\"
+import math
 import re
 from collections import Counter, OrderedDict, namedtuple
 
@@ -414,9 +418,15 @@ SIDES = ("top", "bottom", "left", "right", "any")
 MAX_FINGERS = 50000
 _SUPPLY = re.compile(r"^(a|d|p|io)?(vdd|vss|vcc|vee|gnd|pwr)[\\w!]*$", re.I)
 
-Finger = namedtuple("Finger", "device d g s b model w l group dummy tap")
-Group = namedtuple("Group", "seq dummy tap")          # tap: 群組前強制放 tap
-Plan = namedtuple("Plan", "rows nets pins notes")      # rows: [(名稱, [Group])]，由上到下
+Finger = namedtuple("Finger", "device d g s b model w l group dummy tap at block")
+# tap: 群組前強制放 tap；at: 從這裡開始的區段中心位置（0~1，None = 接在前面後面）
+Group = namedtuple("Group", "seq dummy tap at block")
+Group.__new__.__defaults__ = (None, "")
+# rows: [(名稱, [Group])]，由上到下；pins: {port: (邊, 比例或 None)}；aspect: 寬/高
+Plan = namedtuple("Plan", "rows nets pins notes blocks aspect")
+Plan.__new__.__defaults__ = ((), None)
+# x, y: 左上角；w, h: 大小，全部 0~1；lines: [[Group]] 由上到下
+Block = namedtuple("Block", "name x y w h lines")
 
 DEFAULTS = {"lib": "MYLIB", "cell": "", "create_lib": False, "tech_file": "", "attach_lib": "",
             "w_is_total": True, "case_sensitive": False, "max_finger_w": 10.0, "max_row_width": 40.0, "net_width": {}}
@@ -549,7 +559,9 @@ def dump(plan):
     for name, groups in plan.rows:
         parts = []
         for i, g in enumerate(groups):
-            if i:
+            if g.at is not None:
+                parts.append("@%g%%" % round(g.at * 100, 1))
+            elif i or g.tap:
                 parts.append("+" if g.tap else "|")
             if g.dummy:
                 parts.append("_")
@@ -564,16 +576,18 @@ def dump(plan):
                 parts.append("_")
         out.append("ROW %s : %s" % (name, " ".join(parts)))
     out += ["NET %s %g" % kv for kv in plan.nets.items()]
-    out += ["PIN %s %s" % kv for kv in plan.pins.items()]
+    out += ["PIN %s %s%s" % (n, s, "" if a is None else " %g%%" % round(a * 100, 1)) for n, (s, a) in plan.pins.items()]
+    if plan.aspect:
+        out.append("ASPECT %g" % round(plan.aspect, 3))
     return "\\n".join(out) + "\\n"
 
 
-_WIDE = {ord(a): b for a, b in zip("：｜＊（）＋＿，、×　", ":|*()+_,,* ")}
-_KEY = re.compile(r"^(ROW|NET|PIN|NOTE)\\b[ \\t]*:?(.*)$", re.I)
+_WIDE = {ord(a): b for a, b in zip("：｜＊（）＋＿，、×　＠％／＝", ":|*()+_,,* @%/=")}
+_KEY = re.compile(r"^(ROW|BLOCK|ASPECT|NET|PIN|NOTE)\\b[ \\t]*:?(.*)$", re.I)
 
 
 def _lines(text):
-    \"\"\"從模型的回覆中取出擺法。有 ``` 區塊就用最後一個含 ROW 的；否則只看關鍵字開頭的行。
+    \"\"\"從模型的回覆中取出擺法。有 ``` 區塊就用最後一個含 ROW / BLOCK 的；否則只看關鍵字開頭的行。
     回傳 [(行號, 內容)], 是否嚴格（區塊內不認得的行要報錯）。\"\"\"
     rows = list(enumerate(text.splitlines(), 1))
     blocks, cur = [], None
@@ -588,12 +602,73 @@ def _lines(text):
             cur.append((no, line))
     if cur is not None:                      # 複製時漏掉結尾的 ```
         blocks.append(cur)
-    good = [b for b in blocks if any(re.match(r"\\s*ROW\\b", ln, re.I) for _, ln in b)]
+    good = [b for b in blocks if any(re.match(r"\\W*(ROW|BLOCK)\\b", ln, re.I) for _, ln in b)]
     return (good[-1], True) if good else (rows, False)
+
+
+def _ratio(text, what):
+    \"\"\"'30%' / '30' / '0.3' → 0.3。\"\"\"
+    m = re.match(r"^(\\d+\\.?\\d*|\\.\\d+)(%?)$", text.strip())
+    v = float(m[1]) if m else -1.0
+    if m and not (v <= 1 and "." in m[1] and not m[2]):
+        v /= 100.0
+    if not 0 <= v <= 1:
+        raise LayoutError("%s 的比例要在 0%% ~ 100%% 之間：%s" % (what, text))
+    return float(v)
+
+
+def _block(body, names):
+    \"\"\"BLOCK 名稱 x= y= w= h= : 內容；也接受四個數字，或 x=30-70 這種範圍。\"\"\"
+    head, colon, rest = body.partition(":")
+    words = head.replace(",", " ").split()
+    usage = "BLOCK 的格式是  BLOCK 名稱 x=30 y=40 w=40 h=20 : 元件 …（百分比，x y 是左上角）"
+    if not colon or len(words) < 2:
+        raise LayoutError(usage)
+    text = " ".join(words[1:])
+    num = r"(?:\\d+\\.?\\d*|\\.\\d+)\\s*%?"
+    pairs = re.findall(r"(?i)\\b([xywh])\\s*=\\s*(%s)(?:\\s*[-~]\\s*(%s))?" % (num, num), text)
+    left = re.sub(r"(?i)\\b[xywh]\\s*=\\s*%s(?:\\s*[-~]\\s*%s)?" % (num, num), "", text).strip()
+    raw = {}
+    if pairs:
+        if left or len({k.lower() for k, _, _ in pairs}) != len(pairs):
+            raise LayoutError(usage)
+        for k, a, b in pairs:
+            raw[k.lower()] = (a, b)
+    else:
+        if not re.match(r"^%s(\\s+%s){3}$" % (num, num), text):
+            raise LayoutError(usage)
+        raw = {k: (v, "") for k, v in zip("xywh", re.findall(num, text))}
+    # 全部不超過 1 且沒有 %：視為 0~1 的小數
+    vals = [v for ab in raw.values() for v in ab if v]
+    unit = 1.0 if all("%" not in v and float(v) <= 1 for v in vals) else 100.0
+    get = {k: tuple(float(v.strip(" %")) / unit if v else None for v in ab) for k, ab in raw.items()}
+    out = {}
+    for pos, size in (("x", "w"), ("y", "h")):
+        if pos not in get or (size in get and get[pos][1] is not None):
+            raise LayoutError(usage)
+        a, b = get[pos]
+        s = b - a if b is not None else get.get(size, (None,))[0]
+        if s is None:
+            raise LayoutError(usage)
+        if not (0 <= a <= 1 and s > 0 and a + s <= 1.005):
+            raise LayoutError("區塊 %s 的 %s 超出 0%% ~ 100%% 或大小不正確"
+                              % (words[0], pos))
+        out[pos], out[size] = a, s
+    lines = []
+    for part in re.split(r"\\s/\\s|\\s/$|^/\\s", rest + " "):      # 元件名稱本身可含 /，所以要有空白
+        gs = _sequence(part, names, str.lower)
+        if any(g.at is not None for g in gs):
+            raise LayoutError("BLOCK 裡不能再用 @")
+        if gs:
+            lines.append(gs)
+    if not lines:
+        raise LayoutError("區塊 %s 沒有元件" % words[0])
+    return Block(words[0], out["x"], out["y"], out["w"], out["h"], lines)
 
 
 def _sequence(body, names, fold):
     \"\"\"ROW 的內容 → [Group]。names: 已知元件名稱（用來分辨名稱裡的特殊字元）。\"\"\"
+    body = re.sub(r"@\\s*=?\\s*(\\d+\\.?\\d*|\\.\\d+)\\s*(%?)", r" @\\1\\2 ", body)
     body = re.sub(r"\\s*\\*\\s*(?=\\d+(?:[\\s|)(+,]|$))", "*", body.replace(",", " "))
     toks = []
     for word in body.split():
@@ -610,6 +685,11 @@ def _sequence(body, names, fold):
         m = re.match(r"^\\*(\\d+)$", t)
         if t == "(":
             stack.append([])
+            last = None
+        elif t[0] == "@":
+            if len(stack) > 1:
+                raise LayoutError("@ 位置不能寫在括號裡")
+            stack[-1].append(_ratio(t[1:], "@"))
             last = None
         elif t == ")":
             if len(stack) == 1:
@@ -636,13 +716,14 @@ def _sequence(body, names, fold):
             raise LayoutError("finger 總數超過 %d" % MAX_FINGERS)
     if len(stack) > 1:
         raise LayoutError("少了一個 )")
-    groups, seq, dummy, tap = [], [], False, False
+    groups, seq, dummy, tap, at = [], [], False, False, None
     for t in stack[0] + ["|"]:
-        if t in ("|", "+"):
+        if t in ("|", "+") or isinstance(t, float):
             if seq:
-                groups.append(Group(seq, dummy, tap))
-                seq, dummy, tap = [], False, False
+                groups.append(Group(seq, dummy, tap, at))
+                seq, dummy, tap, at = [], False, False, None
             tap = tap or t == "+"
+            at = t if isinstance(t, float) else at
         elif t == "_":
             dummy = True
         else:
@@ -657,6 +738,7 @@ def parse(text, circuit):
     lines, strict = _lines(text)
     names = {d.name.lower() for d in circuit.devices}
     rows, nets, pins, notes, errors = [], OrderedDict(), OrderedDict(), [], []
+    blocks, aspect = [], None
     for no, raw in lines:
         line = raw.translate(_WIDE).strip()
         line = re.sub(r"^(?:[-*•]\\s+)", "", line).strip("`").strip()
@@ -684,25 +766,106 @@ def parse(text, circuit):
                 if not groups:
                     raise LayoutError("這一列沒有元件")
                 rows.append((a.strip(), groups))
+            elif key == "BLOCK":
+                b = _block(body, names)
+                if any(b.name == o.name for o in blocks):
+                    raise LayoutError("區塊名稱 %s 重複" % b.name)
+                blocks.append(b)
+            elif key == "ASPECT":
+                m = re.match(r"^=?\\s*(\\d+\\.?\\d*)(?:\\s*[:/xX]\\s*(\\d+\\.?\\d*))?$", body)
+                v = float(m[1]) / float(m[2] or 1) if m and float(m[2] or 1) else 0
+                if not 0.05 <= v <= 20:
+                    raise LayoutError("ASPECT 的格式是  ASPECT 寬:高，例如 1:1")
+                aspect = v
             elif key == "NET":
                 m = re.match(r"^(\\S+?)[\\s:=]+([\\d.]+)\\s*(?:um|u|µm)?$", body, re.I)
                 if not m or not re.match(r"^(\\d+\\.?\\d*|\\.\\d+)$", m[2]) or float(m[2]) <= 0:
                     raise LayoutError("NET 的格式是  NET 名稱 線寬um")
                 nets[m[1]] = float(m[2])
             else:
-                m = re.match(r"^(\\S+?)[\\s:=]+(\\w+)$", body)
+                m = re.match(r"^(\\S+?)[\\s:=]+([a-zA-Z]+)(?:[\\s@=]+([\\d.]+\\s*%?))?$", body)
                 if not m or m[2].lower() not in SIDES:
-                    raise LayoutError("PIN 的格式是  PIN 名稱 top|bottom|left|right")
-                pins[m[1]] = m[2].lower()
+                    raise LayoutError("PIN 的格式是  PIN 名稱 top|bottom|left|right [位置%]")
+                pins[m[1]] = (m[2].lower(), _ratio(m[3], "PIN") if m[3] else None)
         except LayoutError as e:
             errors.append("第 %d 行：%s" % (no, e))
-    if not rows and not errors:
-        errors.append("找不到任何 ROW 行")
-    if sum(len(g.seq) for _, gs in rows for g in gs) > MAX_FINGERS:
+    if not rows and not blocks and not errors:
+        errors.append("找不到任何 ROW 或 BLOCK 行")
+    if rows and blocks:
+        errors.append("ROW 與 BLOCK 請擇一使用（要在 ROW 裡指定位置請用 @30%）")
+    if sum(len(g.seq) for gs in [r[1] for r in rows] + [ln for b in blocks for ln in b.lines] for g in gs) > MAX_FINGERS:
         errors.append("finger 總數超過 %d" % MAX_FINGERS)
     if errors:
         raise LayoutError("\\n".join(errors))
-    return Plan(rows, nets, pins, notes)
+    return Plan(rows, nets, pins, notes, tuple(blocks), aspect)
+
+
+def _fold(groups, k):
+    \"\"\"把一行 finger 依序折成 k 行，保留群組界線與標記。\"\"\"
+    flat = [(gi, n) for gi, g in enumerate(groups) for n in g.seq]
+    size = -(-len(flat) // k)
+    out = []
+    for i in range(0, len(flat), size):
+        part = OrderedDict()
+        for gi, n in flat[i:i + size]:
+            part.setdefault(gi, []).append(n)
+        out.append([groups[gi]._replace(seq=seq) for gi, seq in part.items()])
+    return out
+
+
+def floorplan(plan, circuit, tech, cfg):
+    \"\"\"BLOCK 平面圖 → ROW。回傳 (rows, 說明)。
+
+    沒有用 / 分行的區塊，依要求的寬高比自動決定折成幾行；高度相近、左右不重疊、
+    同 type 同 bulk 的行併成同一列，並用 at 記住水平位置。
+    \"\"\"
+    low = {d.name.lower(): d for d in circuit.devices}
+    count = Counter(n.lower() for b in plan.blocks for ln in b.lines for g in ln for n in g.seq)
+    pitch = tech["cont_size"] + 2 * tech["cont_gate_space"]
+    items, notes = [], []
+    for order, b in enumerate(plan.blocks):
+        lines = b.lines
+        known = [low[n.lower()] for ln in lines for g in ln for n in g.seq if n.lower() in low]
+        if len(lines) == 1 and len(known) > 1 and len({(d.type, d.b) for d in known}) == 1:
+            n = len(known)
+            width = sum(d.l + pitch for d in known) / 1000.0
+            tall = max(d.w / count[d.name.lower()] for d in known) / 1000.0 + 5.0       # 加上通道的概略高度
+            goal = b.w / b.h * (plan.aspect or 1.0)
+            k = min((k for k in range(1, n + 1) if n % k == 0),
+                    key=lambda k: abs(math.log(width / k / (k * tall) / goal)))
+            if k > 1:
+                lines = _fold(lines[0], k)
+                notes.append("區塊 %s 依比例折成 %d 行" % (b.name, k))
+        split = []
+        for ln in lines:                         # 一行內混用 type/bulk 時先拆開，PMOS 在上
+            lanes = OrderedDict()
+            for g in ln:
+                for kind in OrderedDict.fromkeys((low[n.lower()].type, low[n.lower()].b) if n.lower() in low else None
+                                                 for n in g.seq):
+                    seq = [n for n in g.seq if ((low[n.lower()].type, low[n.lower()].b) if n.lower() in low else None) == kind]
+                    lanes.setdefault(kind, []).append(g._replace(seq=seq))
+            split += sorted(lanes.items(), key=lambda kv: (kv[0] or ("z",))[0], reverse=True)
+        for i, (kind, gs) in enumerate(split):
+            step = b.h / len(split)
+            items.append((b.y + step * (i + 0.5), step, order, b, kind, gs))
+    rows = []                                    # [y, 半高, kind, [(區塊, groups)]]
+    for yc, step, order, b, kind, gs in sorted(items, key=lambda i: i[:3]):
+        for r in rows:
+            near = abs(r[0] - yc) <= 0.5 * min(r[1], step) + 1e-9
+            free = all(o.name != b.name and (o.x + o.w <= b.x + 0.2 * min(o.w, b.w) or b.x + b.w <= o.x + 0.2 * min(o.w, b.w))
+                       for o, _ in r[3])
+            if near and free and r[2] == kind:
+                r[3].append((b, gs))
+                break
+        else:
+            rows.append([yc, step, kind, [(b, gs)]])
+    out = []
+    for i, r in enumerate(sorted(rows, key=lambda r: r[0])):
+        groups = []
+        for b, gs in sorted(r[3], key=lambda v: v[0].x):
+            groups += [g._replace(at=min(1.0, b.x + b.w / 2) if j == 0 else None, block=b.name) for j, g in enumerate(gs)]
+        out.append(("R%d" % (i + 1), groups))
+    return out, notes
 
 
 def _refit(rows, name, have, want):
@@ -745,10 +908,19 @@ def adapt(plan, circuit, tech, cfg, strict=False):
         c = low.get(n.lower(), [])
         return n if n in devs else c[0] if len(c) == 1 else None
     notes, gone, rows = [], [], []
-    for rn, groups in plan.rows:
+    info = []                                    # 不算錯誤的說明
+    if plan.blocks:
+        source, info = floorplan(plan, circuit, tech, cfg)
+    else:
+        source = plan.rows
+    for rn, groups in source:
         lanes = OrderedDict()
+        carry = None                             # 有 @ 的群組整個被略過時，位置留給下一組
         for g in groups:
-            parts, tap = OrderedDict(), g.tap
+            parts = OrderedDict()
+            if g.at is None and carry is not None:
+                g = g._replace(at=carry)
+            carry = None if any(dev(n) for n in g.seq) else g.at
             for n in g.seq:
                 k = dev(n)
                 if k is None:
@@ -757,7 +929,7 @@ def adapt(plan, circuit, tech, cfg, strict=False):
                 else:
                     parts.setdefault((devs[k].type, devs[k].b), []).append(k)
             for kind, seq in parts.items():
-                lanes.setdefault(kind, []).append(Group(seq, g.dummy, tap))
+                lanes.setdefault(kind, []).append(g._replace(seq=seq))
         if len(lanes) > 1:
             notes.append("ROW %s 混用了不同的 type 或 bulk（%s），%s"
                          % (rn, "、".join("%s/%s" % k for k in lanes), "請拆成不同列" if strict else "已拆成 %d 列" % len(lanes)))
@@ -801,7 +973,7 @@ def adapt(plan, circuit, tech, cfg, strict=False):
     pins = pick(plan.pins, circuit.ports, "port")
     if strict and notes:
         raise LayoutError("\\n".join(notes))
-    return Plan(rows, nets, pins, plan.notes), notes
+    return Plan(rows, nets, pins, plan.notes, (), plan.aspect), info + notes
 
 
 def resolve(plan, circuit, tech, cfg):
@@ -836,9 +1008,9 @@ def resolve(plan, circuit, tech, cfg):
             for i, n in enumerate(grp.seq):
                 d = devs[n]
                 out.append(Finger(n, d.d, d.g, d.s, d.b, d.model, d.w // count[n], d.l, (ri, gi), grp.dummy,
-                                  grp.tap and i == 0))
+                                  grp.tap and i == 0, grp.at if i == 0 else None, grp.block))
         rows.append((name, devs[out[0].device].type, out))
-    return rows[::-1], widths, {k: v for k, v in plan.pins.items() if v != "any"}, warnings
+    return rows[::-1], widths, dict(plan.pins), warnings
 """
 
 SOURCES["prompt"] = """\
@@ -857,8 +1029,19 @@ ROW 名稱 : 元件 元件 元件 ...
   - +  分隔群組，並在此處強制放一條 tap
   - _  寫在群組頭尾，表示群組兩端加 dummy poly，例： _ M1 M2 M2 M1 _
 NET 名稱 線寬um        指定電源、大電流或重要 net 的線寬，其他不用寫
-PIN 名稱 left|right|top|bottom    指定 port 從哪一邊出，不寫就放在最近的位置
+PIN 名稱 left|right|top|bottom [位置%]    指定 port 從哪一邊、沿該邊幾 % 處出（由左或由上算起），不寫就放在最近的位置
 NOTE 說明              你的考量，以及需要設計者確認的事
+
+【用比例規劃位置】
+如果你已經有整體版面的構想，可以直接用百分比描述，工具會盡量照做並回報實際位置：
+ASPECT 寬:高           希望的整體長寬比
+ROW 名稱 : @25% M1*4 @75% M2*4
+  - @ 之後的群組，中心放在整體寬度的該比例位置（由左到右遞增），中間自動留空並補 tap
+BLOCK 名稱 x=30 y=40 w=40 h=20 : M1 M2 M2 M1 / M2 M1 M1 M2
+  - 平面圖寫法，用來取代 ROW（兩者擇一）。x y 是左上角，w h 是大小，都是佔整體的百分比，左上角為 (0,0)
+  - 用「 / 」（前後空白）分行，由上到下；不分行時工具依區塊比例自動折行
+  - 高度相同、左右並排、同 type 同 bulk 的區塊會併成同一列；NMOS 與 PMOS 一定在不同列
+  - 元件實際大小是固定的，所以比例代表相對位置與形狀，不會把元件放大縮小
 
 【規則】
 1. 每顆元件都要出現，名稱照抄。同一列只能放相同 type 且相同 bulk 的元件。
@@ -882,6 +1065,16 @@ ROW N3 : MT*4 + MB*2
 NET VDD 1.0
 PIN INP left
 PIN INN left
+```
+同一個電路改用平面圖比例：
+```
+ASPECT 1:1
+BLOCK load  x=20 y=0  w=60 h=25 : M3 M4 M4 M3 M3 M4 M4 M3
+BLOCK input x=30 y=30 w=40 h=40 : _ M1 M2 M2 M1 _ / _ M2 M1 M1 M2 _
+BLOCK tail  x=5  y=75 w=40 h=25 : MT*4
+BLOCK bias  x=65 y=75 w=30 h=25 : MB*2
+PIN INP left 45%
+PIN INN left 55%
 ```
 \"\"\"
 
@@ -919,6 +1112,12 @@ def improve(circuit, tech, cfg, plan, report, note=""):
              "擴散區斷開 %d 處；M2 總長 %g um，M3 總長 %g um" % (s["diffusion_breaks"], s["m2_length_um"], s["m3_length_um"]),
              "各 net 金屬長度 um：%s" % ", ".join("%s=%g" % kv for kv in
                                               sorted(s["net_length_um"].items(), key=lambda kv: -kv[1])[:40])]
+    if plan.aspect:
+        lines.append("寬:高 要求 %.2f，實際 %.2f" % (plan.aspect, s["width_um"] / s["height_um"]))
+    for b in report["floorplan"]:
+        lines.append("區塊 %s（x y w h %%，實際只算電晶體、不含接線通道）要求 %s，實際 %s，中心偏差 %s" % (
+            b["block"], " ".join("%g" % x for x in b["want"]), " ".join("%g" % x for x in b["got"]) if b["got"] else "無",
+            "(%+g, %+g)" % tuple(b["center_off"]) if b["got"] else "無"))
     if v:
         lines.append("DRC %s，LVS %s" % ("通過" if v["drc_clean"] else "違規 %s" % v["drc_violations"],
                                          "一致" if v["lvs_match"] else "不一致 %s" % v["lvs_messages"]))
@@ -1017,9 +1216,32 @@ def _orient(fingers):
     return out[::-1]
 
 
+def _positions(marks, width, full, g):
+    \"\"\"把一列的各區段放到最接近要求位置的地方，不重疊、不超出 full。
+
+    marks: [(起點 x, 中心 x 的兩倍, 要求的中心比例或 None)]，是緊密排列時的座標。
+    回傳 [(起點 x, 位移)]，位移遞增（保序最小平方，PAV 演算法）。
+    \"\"\"
+    if all(w is None for _, _, w in marks):
+        return [(m, (full - width) // 2 // g * g) for m, _, _ in marks]
+    want = [None if w is None else w * full - c2 / 2.0 for _, c2, w in marks]
+    want = [w if w is not None else next((v for v in want[i:] + want[:i][::-1] if v is not None))
+            for i, w in enumerate(want)]
+    blocks = []                                   # [平均, 個數]
+    for w in want:
+        blocks.append([w, 1])
+        while len(blocks) > 1 and blocks[-2][0] > blocks[-1][0]:
+            b, n = blocks.pop()
+            a, m = blocks[-1]
+            blocks[-1] = [(a * m + b * n) / (m + n), m + n]
+    move = [min(max(b, 0), full - width) for b, n in blocks for _ in range(n)]
+    return [(m, int(d // g) * g) for (m, _, _), d in zip(marks, move)]
+
+
 def generate(circuit, tech, rows, widths, pins=None):
-    \"\"\"rows / widths / pins 來自 plan.resolve()。\"\"\"
-    pins = {k: v for k, v in (pins or {}).items() if v != "any"}
+    \"\"\"rows / widths / pins 來自 plan.resolve()；pins: {port: (邊, 比例或 None)}。\"\"\"
+    spots = {k: v[1] for k, v in (pins or {}).items() if v[1] is not None}     # port -> 沿該邊的比例
+    pins = {k: v[0] for k, v in (pins or {}).items() if v[0] != "any"}
     t, g, L = tech, tech.grid, Layout()
     ct = t["cont_size"]
     m1w = _width_for(t["m1_width"], [(ct, t["m1_enc_cont"]), (t["via1_size"], t["m1_enc_via1"])], g)
@@ -1041,7 +1263,6 @@ def generate(circuit, tech, rows, widths, pins=None):
 
     # ---------- 1. 擺放：每列算出 x 座標與端點 ----------
     placed = []                 # 每列 dict
-    terms = defaultdict(list)   # net -> [(channel, M1 x0)]
     broken = 0
     for ri, (rname, typ, fingers) in enumerate(rows):
         hrow = max(f.w for f in fingers)
@@ -1067,11 +1288,10 @@ def generate(circuit, tech, rows, widths, pins=None):
         tgap = _up(max(t["diff_space"], 2 * t["implant_enc_diff"], m1gap), g)
         tcc = _center(0, tapw, ct, g)
         bulk, x = fingers[0].b, 0
-        gates, cols, actives, taps = [], [], [], []
+        gates, cols, actives, taps, marks = [], [], [], [], []
 
         def tap(at):
             taps.append(at)
-            terms[bulk].append((2 * ri + 1, at + tcc - cc))
             return at + tapw + tgap
         x = tap(x)
         reach = 2 * t["tap_max_distance"]
@@ -1109,7 +1329,8 @@ def generate(circuit, tech, rows, widths, pins=None):
             strip(x - tgap + w0 - dsp - df.l, df)
             x += w0 - tgap
         for i, (f, (left, right, shared)) in enumerate(zip(fingers, orient)):
-            tap_here = (f.tap and i > 0) or want_tap(i, x)
+            here = i == 0 or f.at is not None                # 新的定位區段：一定斷開並放 tap
+            tap_here = i > 0 and (f.tap or here) or want_tap(i, x)
             shared = shared and not tap_here
             if not shared:
                 if start is not None:          # 收尾前一段擴散區
@@ -1134,6 +1355,8 @@ def generate(circuit, tech, rows, widths, pins=None):
                             strip(x + dsp if before.dummy else x + w0 - dsp - df.l, df)
                         x += w0
                 start = x
+                if here:
+                    marks.append((taps[-1] if i else 0, x, f.at, i))
                 cols.append((x + t["diff_enc_cont"] - cc, f.w, left))
                 x += ow_l
             else:
@@ -1147,32 +1370,47 @@ def generate(circuit, tech, rows, widths, pins=None):
         if df:
             strip(x + ow_r + dsp, df)
         x = tap(x + ow_r + w0) - tgap
-        far = max(b - a for a, b in zip(taps, taps[1:]))
-        if far > reach:
-            L.warnings.append("列 %s：tap 間距 %.2fum，元件到 tap 可能超過 %.2fum；請把該列拆短"
-                              % (rname, far / 1000.0, reach / 2000.0))
-        for c, _, net in cols:
-            terms[net].append((2 * ri + 1, c))
-        for gx, f in gates:
-            terms[f.g].append((2 * ri, gx + _center(0, f.l, padw, g) + _center(0, padw, ct, g) - cc))
+        # 每個定位區段的範圍 (起始 tap, 中心的兩倍, 要求比例)
+        ends = [max(b for a, b, _ in actives if a < m) for m, _, _, _ in marks[1:]] + [actives[-1][1]]
+        marks = [(m, a + b, want) for (m, a, want, _), b in zip(marks, ends)]
         for a, b, w in actives:
             if (b - a) * w < t["diff_min_area"]:
                 raise LayoutError("列 %s 有擴散區面積小於 diff_min_area，請增加 finger 數或 W" % rname)
         placed.append(dict(name=rname, type=typ, h=hrow, gates=gates, cols=cols, actives=actives, taps=taps,
-                           dummies=dummies, tapw=tapw, tcc=tcc, x1=x, bulk=bulk))
+                           dummies=dummies, tapw=tapw, tcc=tcc, x1=x, bulk=bulk, marks=marks))
 
-    # 各列水平置中：讓匹配元件對齊中線
+    # 水平定位：沒有指定位置的列置中；有 @ 的群組盡量靠近要求的比例位置
     full = max(p["x1"] for p in placed)
-    shift = [(full - p["x1"]) // 2 // g * g for p in placed]
-    for p, dx in zip(placed, shift):
-        p["w"] = p["x1"]
-        p["x1"] += dx
-        p["taps"] = [a + dx for a in p["taps"]]
-        p["gates"] = [(a + dx, f) for a, f in p["gates"]]
-        p["cols"] = [(a + dx, w, n) for a, w, n in p["cols"]]
-        p["actives"] = [(a + dx, b + dx, w) for a, b, w in p["actives"]]
-        p["dummies"] = [(a + dx, ln, w) for a, ln, w in p["dummies"]]
-    terms = defaultdict(list, {n: [(c, a + shift[c // 2]) for c, a in v] for n, v in terms.items()})
+    terms = defaultdict(list)
+    for ri, p in enumerate(placed):
+        moves = _positions(p["marks"], p["x1"], full, g)       # [(從這個 x 起, 位移)]
+
+        def at(x):
+            return x + next(d for m, d in reversed(moves) if x >= m)
+        taps = []
+        for a in p["taps"]:
+            k = next((k for k, (m, _) in enumerate(moves) if k and m == a), 0)
+            extra = moves[k][1] - moves[k - 1][1] if k else 0
+            room = max(t["diff_space"], t["implant_space"] + 2 * t["implant_enc_diff"], colsp) + p["tapw"]
+            if extra >= room:                                   # 分得夠開：兩側各自有 tap
+                taps.append(a + moves[k - 1][1])
+            taps.append(at(a))
+        p["w"], p["x1"] = p["x1"], p["x1"] + moves[-1][1]
+        p["taps"] = taps
+        p["gates"] = [(at(a), f) for a, f in p["gates"]]
+        p["cols"] = [(at(a), w, n) for a, w, n in p["cols"]]
+        p["actives"] = [(at(a), b - a + at(a), w) for a, b, w in p["actives"]]
+        p["dummies"] = [(at(a), ln, w) for a, ln, w in p["dummies"]]
+        for a, b in zip(taps, taps[1:]):
+            if b - a > 2 * t["tap_max_distance"] and any(a < x < b for x, _, _ in p["actives"]):
+                L.warnings.append("列 %s：tap 間距 %.2fum，元件到 tap 可能超過 %.2fum；請把該列拆短"
+                                  % (p["name"], (b - a) / 1000.0, t["tap_max_distance"] / 1000.0))
+        for a in taps:
+            terms[p["bulk"]].append((2 * ri + 1, a + p["tcc"] - cc))
+        for c, _, net in p["cols"]:
+            terms[net].append((2 * ri + 1, c))
+        for gx, f in p["gates"]:
+            terms[f.g].append((2 * ri, gx + _center(0, f.l, padw, g) + _center(0, padw, ct, g) - cc))
 
     ports = set(circuit.ports)
     # 只在擴散區內部共用、沒有其他端點的 net 不需要金屬
@@ -1191,6 +1429,12 @@ def generate(circuit, tech, rows, widths, pins=None):
     # ---------- 2. M3：為跨通道的 net 指定直向欄位 ----------
     span = {n: (min(c for c, _ in terms[n]), max(c for c, _ in terms[n])) for n in routed}
     last = 2 * len(rows) - 1
+
+    def side_channel(n):
+        \"\"\"左右出 pin 的 net 從哪個通道出去：最接近要求高度的那個。\"\"\"
+        want = spots.get(n)
+        cs = sorted({c for c, _ in terms[n]})
+        return cs[0] if want is None else min(cs, key=lambda c: abs((last - c + 0.5) / (last + 1.0) - want))
     for n, s in pins.items():                   # 上下出 pin：M3 佔用到 cell 邊
         lo, hi = span[n]
         span[n] = (lo, last) if s == "top" else (0, hi) if s == "bottom" else (lo, hi)
@@ -1200,6 +1444,8 @@ def generate(circuit, tech, rows, widths, pins=None):
         w, (lo, hi) = w3(n), span[n]
         xs = sorted(x for _, x in terms[n])
         want = xs[len(xs) // 2] + _center(0, m1w, w, g)
+        if pins.get(n) in ("top", "bottom") and n in spots:
+            want = _center(0, 2 * int(spots[n] * full), w, g)
         busy = [m3[o] for o in m3 if span[o][0] <= hi and span[o][1] >= lo]
         sp = m3sp
         cand = [want] + [b[1] + sp for b in busy] + [b[0] - sp - w for b in busy]
@@ -1231,7 +1477,7 @@ def generate(circuit, tech, rows, widths, pins=None):
         right_edge = max(right_edge, left_edge + _up(-(-t["m2_min_area"] // m2min), g))
     for n, s in pins.items():
         if s in ("left", "right"):
-            c = min(c for c, _ in terms[n])
+            c = side_channel(n)
             iv = chan[c][n]
             if s == "left":
                 iv[0] = min(iv[0], left_edge)
@@ -1327,6 +1573,8 @@ def generate(circuit, tech, rows, widths, pins=None):
             L.rect("m1", cx, y0 + m1_bot, cx + m1w, via1_col(p["bulk"], 2 * ri + 1, cx)[1], p["bulk"])
         for ta, tb in zip(p["taps"], p["taps"][1:]):
             inside = [a for a in p["actives"] if ta < a[0] < tb]
+            if not inside:
+                continue
             L.rect(dev_imp, min(a[0] for a in inside) - ie, y0 - ie, max(a[1] for a in inside) + ie, y0 + h + ie)
         if pm:
             e = t["nwell_enc_diff"]
@@ -1381,7 +1629,7 @@ def generate(circuit, tech, rows, widths, pins=None):
         where[n] = ("m3_label", (x0 + x1) // 2 // g * g, my // g * g)
     for n, s in pins.items():
         if s in ("left", "right"):
-            c = min(c for c, _ in terms[n])
+            c = side_channel(n)
             a, b = next((a, b) for _, it in tracks[c] for m, a, b in it if m == n)
             y0, y1 = trk_y[c, n]
             half = (y1 - y0) // 2
@@ -1395,7 +1643,19 @@ def generate(circuit, tech, rows, widths, pins=None):
         for a, b, c, d, n in L.shapes.get(k, []):
             if n:
                 netlen[n].append(max(c - a, d - b) / 1000.0)
+    # 各區塊實際位置（百分比，左上為原點），供比對要求的平面圖
+    blocks, bx0, by0, bx1, by1 = {}, *L.bbox()
+    for p in placed:
+        for gx, f in p["gates"]:
+            if f.block:
+                b = blocks.setdefault(f.block, [gx, p["y"], gx + f.l, p["y"] + f.w])
+                b[:] = min(b[0], gx), min(b[1], p["y"]), max(b[2], gx + f.l), max(b[3], p["y"] + f.w)
+
+    def pct(v, lo, hi):
+        return round(100.0 * (v - lo) / (hi - lo), 1)
     L.stats = {
+        "blocks": {n: [pct(b[0], bx0, bx1), pct(by1 - b[3], 0, by1 - by0), pct(b[2] - b[0], 0, bx1 - bx0),
+                       pct(b[3] - b[1], 0, by1 - by0)] for n, b in blocks.items()},
         "cell": circuit.name, "devices": len(circuit.devices),
         "fingers": sum(len(r[2]) for r in rows), "rows": len(rows), "diffusion_breaks": broken,
         "nets_total": len(terms), "nets_routed": len(routed),
@@ -1770,9 +2030,11 @@ def run(circuit, tech, cfg, text="", verify=True, strict=False):
 
     text 空白時用內建規則。strict=False 時會把擺法對齊到實際 CDL 並列出調整。
     \"\"\"
-    notes = []
+    notes, asked = [], ()
     if text.strip():
-        plan, notes = planmod.adapt(planmod.parse(text, circuit), circuit, tech, cfg, strict)
+        plan = planmod.parse(text, circuit)
+        asked = plan.blocks
+        plan, notes = planmod.adapt(plan, circuit, tech, cfg, strict)
     else:
         plan = planmod.heuristic(circuit, tech, cfg)
     rows, widths, pins, warnings = planmod.resolve(plan, circuit, tech, cfg)
@@ -1785,6 +2047,12 @@ def run(circuit, tech, cfg, text="", verify=True, strict=False):
              cell + ".svg": export.svg(layout).encode("utf-8")}
     report = {"cell": cell, "stats": layout.stats, "plan_changes": notes, "warnings": list(circuit.notes) + warnings + layout.warnings,
               "verify": None, "plan": planmod.dump(plan)}
+    # 要求的平面圖 vs 實際結果（x, y 為左上角，皆為百分比；實際值只算電晶體本身，不含接線通道）
+    report["floorplan"] = [{"block": b.name, "want": [round(100 * v, 1) for v in (b.x, b.y, b.w, b.h)],
+                            "got": layout.stats["blocks"].get(b.name)} for b in asked]
+    for f in report["floorplan"]:
+        w, a = f["want"], f["got"]
+        f["center_off"] = a and [round(a[i] + a[i + 2] / 2 - w[i] - w[i + 2] / 2, 1) for i in (0, 1)]
     if verify:
         from . import verify as v
         try:
@@ -1871,6 +2139,7 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/example":
             self._json(200, {"cdl": {k: resource("examples", k.lower() + ".cdl") for k in ("INV", "OTA", "LOGIC")},
                              "place": {k: resource("examples", k.lower() + "_place.txt") for k in ("INV", "OTA")},
+                             "plan2d": resource("examples", "ota_block.txt"),
                              "tech": resource("tech", "demo180.json"),
                              "settings": resource("examples", "settings.json")})
         else:
@@ -1963,6 +2232,8 @@ def _run(circuit, tech, cfg, text, out, verify=True, strict=False):
           % (rep["cell"], s["devices"], s["fingers"], s["width_um"], s["height_um"], s["nets_routed"]))
     for n in rep["plan_changes"]:
         print("  擺法已依實際 CDL 調整：" + n)
+    for b in rep["floorplan"]:
+        print("  區塊 %s：要求 x,y,w,h = %s%%  實際 %s%%  中心偏差 %s" % (b["block"], b["want"], b["got"], b["center_off"]))
     for w in rep["warnings"]:
         print("  注意：" + w)
     if not v:
@@ -2067,6 +2338,7 @@ button.go{background:var(--go);border-color:var(--go);color:var(--bg);font-weigh
 #view svg{width:100%;height:auto;max-height:70vh;border:1px solid var(--line);display:block}
 .ok{color:var(--go);font-weight:600}.no{color:var(--bad);font-weight:600}.warn{color:var(--warn)}
 #layers label{display:inline-block;margin:0 10px 4px 0;color:var(--ink)}ul{margin:6px 0;padding-left:20px}summary{cursor:pointer}
+table{border-collapse:collapse;font-size:13px;margin:8px 0}td,th{border:1px solid var(--line);padding:3px 9px;text-align:left}
 .empty{color:var(--sub);padding:40px 0;text-align:center}
 </style></head><body>
 <header><h1>Laker 自動擺放接線</h1><p>設定 CDL 與參數 → 複製提示詞給你慣用的 AI → 貼回擺法文字 → 產生 Laker 用的 layout</p></header>
@@ -2102,7 +2374,9 @@ PIN INP left"></textarea>
 <details><summary>格式速查</summary><p class="note">
 ROW 名稱 : 元件…　一行一列，由上到下、由左到右；一個名稱＝一根 finger<br>
 M1*4 重複　(M1 M2)*2 整段重複　| 分群組　+ 插 tap　_ 群組兩端加 dummy poly<br>
-NET 名稱 線寬um　PIN 名稱 left/right/top/bottom　NOTE 說明</p></details></section>
+@30% 之後的群組放在寬度 30% 處　ASPECT 1:1 整體長寬比<br>
+BLOCK 名稱 x=30 y=40 w=40 h=20 : 元件… / 元件…　平面圖比例，左上角為原點（取代 ROW）<br>
+NET 名稱 線寬um　PIN 名稱 left/right/top/bottom 位置%　NOTE 說明</p></details></section>
 </div><div>
 <section><h2>3. 結果</h2><div id="rep"></div><div id="layers"></div><div id="view"><p class="empty">按「產生 layout」，版圖會顯示在這裡。</p></div></section>
 </div></main>
@@ -2132,6 +2406,7 @@ $('b_run').onclick=async()=>{say('擺放、接線、檢查中…');$('b_fix').hi
  if(r.verify){const v=r.verify,p=el('p');p.append(el('span','DRC '+(v.drc_clean?'通過':'違規 '+JSON.stringify(v.drc_violations)),v.drc_clean?'ok':'no'),'　',el('span','LVS '+(v.lvs_match?'一致':'不一致 '+v.lvs_messages.join('；')),v.lvs_match?'ok':'no'));box.append(p,el('p','以製程檔的規則自我檢查，投片前仍須跑正式的 DRC / LVS deck。','note'))}
  if(r.plan_changes.length){box.append(el('p','擺法已依實際 CDL 調整：'));const u=el('ul');r.plan_changes.forEach(w=>u.append(el('li',w)));box.append(u)}
  if(!$('place').value.trim())$('place').value=r.plan;
+ if(r.floorplan.length){const t=el('table'),h=el('tr');['區塊','要求 x y w h (%)','實際 (%)','中心偏差 (%)'].forEach(x=>h.append(el('th',x)));t.append(h);r.floorplan.forEach(b=>{const q=el('tr');[b.block,b.want.join('  '),(b.got||['無']).join('  '),(b.center_off||['無']).join('  ')].forEach(x=>q.append(el('td',x)));t.append(q)});box.append(t)}
  if(r.warnings.length){const u=el('ul',null,'warn');r.warnings.forEach(w=>u.append(el('li',w)));box.append(u)}
  urls.forEach(URL.revokeObjectURL);urls=[];
  for(const[n,b]of Object.entries(j.files)){const a=el('a','下載 '+n,'dl');const u=URL.createObjectURL(new Blob([Uint8Array.from(atob(b),c=>c.charCodeAt(0))]));urls.push(u);a.href=u;a.download=n;box.append(a)}
@@ -2141,7 +2416,7 @@ $('b_run').onclick=async()=>{say('擺放、接線、檢查中…');$('b_fix').hi
  const L=$('layers');L.replaceChildren();$('view').querySelectorAll('g[data-layer]').forEach(g=>{const l=el('label'),c=el('input');c.type='checkbox';c.checked=true;c.onchange=()=>g.style.display=c.checked?'':'none';l.append(c,' '+g.dataset.layer);L.append(l)})};
 function file(i,t){$(i).onchange=async e=>{if(e.target.files[0])$(t).value=await e.target.files[0].text()}}
 file('cdlf','cdl');file('techf','tech');file('placef','place');
-fetch('/api/example').then(r=>r.json()).then(j=>{for(const k in j.cdl)$('ex').append(new Option(k==='INV'?'INV 反相器 DEMO':k,k));$('ex').onchange=()=>{$('cdl').value=j.cdl[$('ex').value];$('place').value=j.place[$('ex').value]||'';$('s_cell').value='';$('top').value=''};$('ex').onchange();$('tech').value=j.tech;base=JSON.parse(j.settings);
+fetch('/api/example').then(r=>r.json()).then(j=>{for(const k in j.cdl)$('ex').append(new Option(k==='INV'?'INV 反相器 DEMO':k,k));$('ex').append(new Option('OTA（平面圖比例）','OTA2'));$('ex').onchange=()=>{$('cdl').value=j.cdl[$('ex').value];const v=$('ex').value;if(v==='OTA2'){$('cdl').value=j.cdl.OTA}$('place').value=v==='OTA2'?j.plan2d:j.place[v]||'';$('s_cell').value='';$('top').value=''};$('ex').onchange();$('tech').value=j.tech;base=JSON.parse(j.settings);
  base.cell='';for(const k of['lib',...NUM])$('s_'+k).value=base[k];$('s_w_is_total').checked=base.w_is_total;$('nets').value='VDD=1, VSS=1'});
 </script></body></html>
 """
@@ -2232,6 +2507,20 @@ PIN INN left
 PIN OUT right
 ```
 這樣 TAIL 最短。
+"""
+
+RESOURCES["examples/ota_block.txt"] = """\
+ASPECT 1:1
+BLOCK load  x=0  y=0  w=50 h=25 : M3 M4 M4 M3 M3 M4 M4 M3
+BLOCK out_p x=55 y=0  w=45 h=25 : M5*8
+BLOCK input x=10 y=30 w=30 h=40 : _ M1 M2 M2 M1 _ / _ M2 M1 M1 M2 _
+BLOCK bias  x=0  y=75 w=35 h=25 : (XBIAS/MB1 XBIAS/MB2)*2
+BLOCK out_n x=50 y=75 w=50 h=25 : M6*8
+NET VDD 1.0
+NET VSS 1.0
+PIN INP left 45%
+PIN INN left 55%
+PIN OUT right 50%
 """
 
 RESOURCES["examples/ota.cdl"] = """\
