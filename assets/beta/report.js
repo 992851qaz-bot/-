@@ -57,14 +57,14 @@
     return steps;
   }
 
-  const STATUS = { pending: ['尚未上傳', 'Not uploaded'], wait_fix: ['有欄位要修正', 'Needs a fix'], error: ['上傳失敗', 'Upload failed'], custom_local: ['本機試算稿', 'Local draft'], demo: ['範例資料', 'Sample data'] };
+  const STATUS = { success: ['已存到雲端', 'Saved to cloud'], duplicate: ['已存到雲端', 'Saved to cloud'], uploading: ['上傳中', 'Uploading'], pending: ['尚未上傳', 'Not uploaded'], wait_fix: ['有欄位要修正', 'Needs a fix'], error: ['上傳失敗', 'Upload failed'], custom_local: ['本機試算稿', 'Local draft'], demo: ['範例資料', 'Sample data'] };
   function header(item, ev, tab) {
     const g = item.global, gr = grade(ev.pct), st = STATUS[item.uploadStatus], builds = ev.builds;
     const retry = ['pending', 'wait_fix', 'error'].includes(item.uploadStatus);
     return `<div class="who">${avatar(g.role, 'b-av l')}
       <div><h1>${esc(roleName(g.role))}</h1><p class="sub">${esc(g.weapon || T('未辨識武器', 'Unknown weapon'))}　${T(`${ev.chain} 鏈`, `S${ev.chain}`)}</p>
         <div class="b-row" style="margin-top:8px">${builds.length > 1 ? `<label class="b-row"><span class="sr">${T('評分流派', 'Build')}</span><select id="build" data-role="${esc(g.role)}">${builds.map((b, i) => `<option value="${i}"${i === ev.index ? ' selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label>` : ''}${!isWw() && builds.length ? `<button type="button" class="lnk b-row" data-act="weights" style="gap:5px">${icon('sliders')}${T('自訂權重', 'Custom weights')}</button>` : ''}
-        <span class="b-mut">${esc(item.ts || '')}</span>${st ? `<span class="b-chip${retry ? ' warn' : ''}">${retry ? icon('warn') : ''}${T(...st)}</span>` : ''}${retry ? `<button type="button" class="btn" data-act="edit">${T('檢查並上傳', 'Review and upload')}</button>` : ''}</div></div>
+        <span class="b-mut">${esc(item.ts || '')}</span>${st ? `<span class="b-chip${retry ? ' warn' : ''}">${retry ? icon('warn') : GZ.inCloud(item) ? icon('cloud') : ''}${T(...st)}</span>` : ''}${retry && GZ.canUpload(item) ? `<button type="button" class="btn pri" data-act="up">${T('上傳', 'Upload')}</button>` : retry ? `<button type="button" class="btn" data-act="edit">${T('檢查並上傳', 'Review and upload')}</button>` : ''}</div></div>
       ${ev.missing ? '' : `<div class="total ${gr.cls}"><div class="big num">${totalNum(ev.pct)}${totalUnit()}</div><div class="b-row end" style="margin-top:8px"><span class="badge">${gr.letter}</span><b>${gr.name}</b></div></div>`}</div>`;
   }
   function scale(ev, sum) {

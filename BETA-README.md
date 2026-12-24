@@ -44,6 +44,8 @@ node tools/build_beta_core.mjs <acorn 資料夾>
 - 每天第一次開啟會自動備份，在「更多」可以還原、匯出、匯入。舊測試版做的備份也還在。
 - 已開放搜尋收錄，canonical 是 `beta.html` 自己。圖示、預覽圖與首頁示範動畫在 `assets/beta/img/`，用範例資料錄製，介面大改時要重錄。
 - 全服資料有存每筆的原圖網址後半段，排行與角色頁可以看原圖。
+- 開網站和恢復連線時，會自動補傳沒傳成功且沒有錯誤的紀錄（`app.js` 的 `resend`）。
+- 分享預覽圖 `preview.jpg` 只用自己的吉祥物與介面，不放官方美術。
 - 「重置這台裝置」不會動到雲端，會清掉這台裝置上和正式版共用的紀錄，清空前會先備份（永久刪除除外）。
 - 編隊和正式版的矩陣編隊共用同一份專案資料（`ww_matrix_projects_v2_<UID>`）。
 - 測試版問卷用正式版同一個後端動作 `submitSurvey`，欄位名稱相同。來源標記有三處：`communitySuggestions` 第一行自動加「【測試版問卷】來源：beta.html v…」、`teamEncouragement` 等文字欄開頭加「【測試版】」、另外送 `source: beta`、`version`、`remark`。後端一個 UID 只有一份問卷，正式版填過的人送出會更新同一份，原本的答案放在 `answers.stableAnswers`。

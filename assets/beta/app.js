@@ -197,8 +197,19 @@
     await send(item);
   });
   async function send(item) {
-    try { await GZ.upload(item); const n = GZ.rewards.uploaded(item); toast(T('分析完成，已上傳', 'Done and uploaded') + (n ? T(`，獲得 ${n} 積分`, `, +${n} points`) : ''), 'ok'); } catch (e) { toast(T('已存在這台裝置，但上傳失敗：', 'Saved here, but upload failed: ') + e.message, 'bad'); }
+    try { await GZ.upload(item); const n = GZ.rewards.uploaded(item); toast(T("分析完成，已存到雲端", "Saved to the cloud") + (n ? T(`，獲得 ${n} 積分`, `, +${n} points`) : ''), 'ok'); } catch (e) { toast(T('已存在這台裝置，但上傳失敗：', 'Saved here, but upload failed: ') + e.message, 'bad'); }
   }
+
+  /* 開網站時自動補傳先前沒傳成功的。後端會擋掉重複的，所以重傳是安全的 */
+  let resending = false;
+  async function resend() {
+    const list = GZ.history().filter((h) => GZ.canUpload(h) && String(h.global.uid) !== BLOCKED).slice(0, 20); if (resending || !list.length) return;
+    resending = true; let ok = 0;
+    for (const item of list) { try { await GZ.upload(item); GZ.rewards.uploaded(item); ok++; } catch (e) { break; } } // 一筆失敗多半是連線問題，下次再試
+    resending = false; GZ.hooks.refresh();
+    if (ok) toast(T(`已把先前沒傳成功的 ${ok} 筆補傳到雲端`, `Uploaded ${ok} earlier records`), 'ok');
+  }
+  addEventListener('online', () => { if (ready) resend(); });
 
   /* ---- 修改／試算：改一個詞條，分數馬上跟著變 ---- */
   function edit(item) {
@@ -322,6 +333,7 @@
     async restore(b) { if (!await confirmBox(T('還原這份備份？', 'Restore this backup?'), T('目前的紀錄會換成備份當時的內容。還原前會先自動備份一次，可以再換回來。', 'Current records are replaced. A backup is made first, so you can switch back.'), T('還原', 'Restore'))) return; try { await GZ.restore(b.dataset.id); location.reload(); } catch (e) { toast(e.message, 'bad'); } },
     export() { const a = document.createElement('a'), d = new Date(), p = (n) => String(n).padStart(2, '0'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'gamezh', ts: Date.now(), data: GZ.dump() })], { type: 'application/json' })); a.download = `gamezh-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); },
     import() { const f = document.createElement('input'); f.type = 'file'; f.accept = '.json,application/json'; f.onchange = async () => { if (!f.files[0]) return; try { const text = await f.files[0].text(); if (!await confirmBox(T('從檔案還原？', 'Restore from file?'), T('目前的紀錄會換成檔案內容，還原前會先自動備份。', 'Current records are replaced. A backup is made first.'), T('還原', 'Restore'))) return; await GZ.importFile(text); location.reload(); } catch (e) { toast(e instanceof SyntaxError ? T('檔案讀不懂，請確認是匯出的 .json', 'Not a valid backup file') : e.message, 'bad'); } }; f.click(); },
+    up: () => { const it = current(); if (it) withJob(T('正在上傳…', 'Uploading…'), () => send(it)); },
     'cloud-sync': () => { const uid = GZ.uid(); if (/^\d{9}$/.test(uid)) openUid(uid); },
     async reset() {
       const c = GZ.cloud(), opt = (v, t, d, cls = '') => `<button type="button" class="modec ${cls}" data-value="${v}"><b>${t}</b><span>${d}</span></button>`;
@@ -375,7 +387,7 @@
     GZ.loadIcons().then(() => rank.alias(ui.aliases())).then(() => { GZ.clearRankCache(); GZ.hooks.refresh(); }, () => {}); // 圖示晚點到沒關係
     const ww = GZ.ww.load().then(() => rank.wwuid(WW)).then(() => rank.alias(ui.aliases()));
     try { await Promise.all([GZ.loadWeights(), GZ.ww.mode === 'ww' ? ww : void ww.then(() => ready && GZ.hooks.refresh(), () => {})]); ready = true; } catch (e) { failed = e.message; }
-    render(); GZ.dailyBackup();
+    render(); GZ.dailyBackup(); if (ready) setTimeout(resend, 1500);
     if (ready && !GZ.ww.asked()) askMode();
   }
   boot();
