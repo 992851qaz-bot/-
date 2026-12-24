@@ -125,30 +125,41 @@
     }).map((line) => (/[防禦御]|效率/.test(line) ? line.replace(/(^|[^\d.])10[09](\s*%\S*)\s*$/, '$110$2') : line)).join('\n'); // 「10%」的 % 常被多讀出一個 9 或 0
   }
   const statOf = (text) => { if (/[a-z]{2}/i.test(text) && fromEn(text)) return fromEn(text); const s = String(text || '').replace(/\s/g, '').replace(/爆/g, '暴').replace(/[撃繫]/g, '擊').replace(/御/g, '禦'); return ['暴擊傷害', '暴擊', '攻擊', '生命', '防禦', '共鳴效率', '治療效果加成', '冷凝傷害加成', '熱熔傷害加成', '導電傷害加成', '氣動傷害加成', '衍射傷害加成', '湮滅傷害加成'].find((n) => s.includes(n)) || ''; };
+  /* 各 Cost 可能出現的主詞條；讀到不可能的就重讀 */
+  const CAN = { 4: /^(暴擊|暴擊傷害|攻擊|生命|防禦|治療效果加成)$/, 3: /^(攻擊|生命|防禦|共鳴效率|(冷凝|熱熔|導電|氣動|衍射|湮滅)傷害加成)$/, 1: /^(攻擊|生命|防禦)$/ };
   async function main(image, i, e) {
-    const cost = String(e.cost).slice(0, 1), clear = statOf(e.rawMain1);
+    const cost = String(e.cost).slice(0, 1), odd = CAN[cost] && !CAN[cost].test(e.main1), clear = statOf(e.rawMain1);
     if (e.main1 && /^\d+$/.test(e.main2 || '')) e.main2 = (cost === '1' ? '生命' : '攻擊') + e.main2;
     if (e.main1 && clear && clear !== e.main1) e.main1 = clear;
-    if (!e.main1 || (clear === e.main1 && !(cost === '4' && clear === '攻擊'))) return;
+    if (!e.main1 || (clear === e.main1 && !odd && !(cost === '4' && clear === '攻擊'))) return;
     const right = 376 + i * 374, worker = await getTesseractWorker(), say = async (y, h, w) => (await worker.recognize(gold(image, right - w, y, w, h), { tessedit_pageseg_mode: '7' })).data.text;
-    const again = statOf(await say(720, 32, 150)); if (again) { e.main1 = again; return; }
+    const again = statOf(await say(720, 32, 150)); if (again && !(CAN[cost] && !CAN[cost].test(again))) { e.main1 = again; return; }
     const m = /(\d{2}(?:\.\d+)?)\s*%/.exec((await say(752, 38, 74)).replace(/\s/g, '')), v = m && parseFloat(m[1]);
     const fit = v && Object.entries(FULL[cost] || {}).filter(([, x]) => Math.abs(x - v) < .35);
     if (fit && fit.length === 1) e.main1 = fit[0][0];
   }
-  /* 副詞條有讀不出來的，整塊放大再讀一次，讀得比較多才換 */
+  /* 圖上實際有幾條副詞條：數每一行前面的星號 */
+  function rows(image, i) {
+    const k = image.width / 1920, c = canvas(22, 170); pen(c).drawImage(image, (41 + i * 374) * k, 879 * k, 22 * k, 170 * k, 0, 0, 22, 170);
+    const d = pen(c).getImageData(0, 0, 22, 170).data; let n = 0;
+    for (let y = 0; y < 170; y += 34) { let on = 0; for (let p = y * 88; p < (y + 34) * 88; p += 4) if (Math.min(d[p], d[p + 1], d[p + 2]) > 130) on++; if (on >= 10) n++; }
+    return n;
+  }
+  /* 副詞條有讀不出來的，或比圖上的少，就整塊放大再讀，讀得比較多才換。還是少的補一格空的，請玩家檢查後才上傳 */
   async function subs(image, i, e) {
-    const lost = (list) => list.filter((s) => !s.valid).length, good = (list) => list.filter((s) => s.valid).length;
-    if (!e.main1 || !lost(e.subs)) return;
+    if (!e.main1) return;
+    const total = rows(image, i), good = (list) => list.filter((s) => s.valid).length, done = () => good(e.subs) === e.subs.length && e.subs.length >= total;
+    if (done()) return;
     const k = image.width / 1920, d = COORDS.echoes[i].sub, worker = await getTesseractWorker();
-    for (const zoom of [2, 3]) { const now = parseSubStats((await worker.recognize(cropAndScale(image, d.x * k, d.y * k, d.w * k, d.h * k, zoom), { tessedit_pageseg_mode: '6' })).data.text); if (good(now) > good(e.subs) || (good(now) === good(e.subs) && lost(now) < lost(e.subs))) e.subs = now; if (!lost(e.subs)) return; }
+    for (const zoom of [2, 3]) { const now = parseSubStats((await worker.recognize(cropAndScale(image, d.x * k, d.y * k, d.w * k, d.h * k, zoom), { tessedit_pageseg_mode: '6' })).data.text); if (good(now) > good(e.subs) || (good(now) === good(e.subs) && now.length < e.subs.length && now.length >= total)) e.subs = now; if (done()) return; }
+    while (e.subs.length < total) e.subs.push({ name: '', val: '', valid: false });
   }
 
   /* ---- 武器名：逐字對齊找最接近的，不夠像就交給玩家選 ---- */
   const lcs = (a, b) => { let row = new Array(b.length + 1).fill(0); for (const c of a) { const next = [0]; for (let j = 1; j <= b.length; j++) next[j] = c === b[j - 1] ? row[j - 1] + 1 : Math.max(row[j], next[j - 1]); row = next; } return row[b.length]; };
   const KIND = ['', 'Broadblade', 'Sword', 'Pistols', 'Gauntlets', 'Rectifier'];
   const EL = ['', 'Glacio', 'Fusion', 'Electro', 'Aero', 'Spectro', 'Havoc'], ELZH = { 冷凝: 'Glacio', 熱熔: 'Fusion', 導電: 'Electro', 氣動: 'Aero', 衍射: 'Spectro', 湮滅: 'Havoc' }, ROVER = { 風: 'Aero', 光: 'Spectro', 暗: 'Havoc', 電: 'Electro', 熱熔: 'Fusion' };
-  /* 角色的屬性和武器類型：先看資料庫，再看圖庫清單和 WWUID */
+  /* 角色的屬性和武器類型：先看圖庫清單，沒有再看資料庫和 WWUID */
   function about(role) {
     if (!role) return { element: '', weapon: '' };
     if (role.startsWith('漂泊者')) return { element: ROVER[role.slice(3)] || '', weapon: 'Sword' };
@@ -156,16 +167,52 @@
     const alike = new Set([bare, ...(id ? names.roles[id] : [])].map(plain)), same = (r, i) => alike.has(plain(r[i]));
     const row = ((g_zhDbSheetsData['角色 Characters'] || {}).rows || []).find((r) => same(r, 1) || same(r, 2)) || [], more = extra && extra.rows.find((r) => r[7] && (same(r, 2) || same(r, 3)));
     const ww = WW.roles[ww_role(role)] || {};
-    return { element: row[4] || (more && EL[more[7][0]]) || ELZH[ww.el] || '', weapon: row[5] || (more && KIND[more[7][1]]) || '' };
+    return { element: (more && EL[more[7][0]]) || row[4] || ELZH[ww.el] || '', weapon: (more && KIND[more[7][1]]) || row[5] || '' };
   }
   function weapons(raw, role) {
     const text = plain(raw), type = about(role).weapon, all = new Map();
     for (const r of (g_zhDbSheetsData['武器 Weapons'] || { rows: [] }).rows) all.set(r[1], { zhName: r[1], sc: r[2], enName: r[0], type: r[4], rank: +r[3] || 0, icon: r[10] });
-    for (const r of extra ? extra.rows : []) if (r[0].startsWith('武器')) { const w = all.get(r[2]) || [...all.values()].find((x) => plain(x.sc) === plain(r[3]) || plain(x.zhName) === plain(r[2])); if (w) w.enName = w.enName || r[1]; else all.set(r[2], { zhName: r[2], sc: r[3], enName: r[1], type: KIND[r[6]] || '', rank: +r[4] || 0, icon: r[5] }); }
+    for (const r of extra ? extra.rows : []) if (r[0].startsWith('武器')) { const w = all.get(r[2]) || [...all.values()].find((x) => plain(x.sc) === plain(r[3]) || plain(x.zhName) === plain(r[2])); if (w) { w.enName = w.enName || r[1]; w.type = KIND[r[6]] || w.type; } else all.set(r[2], { zhName: r[2], sc: r[3], enName: r[1], type: KIND[r[6]] || '', rank: +r[4] || 0, icon: r[5] }); }
     const like = (n) => { const s = [...plain(n)], t = [...text]; return s.length ? 2 * lcs(t, s) / (t.length + s.length) : 0; };
     return [...all.values()].map((w) => ({ ...w, text: Math.max(like(w.zhName), like(w.enName)), score: Math.max(like(w.zhName), like(w.enName)) + (type && w.type === type ? .12 : 0) })).sort((a, b) => b.score - a.score);
   }
-  function weapon(raw, role) { const [a, b] = weapons(raw, role); return a && a.score >= .5 && a.score - b.score > .08 ? a.zhName : ''; }
+  function weapon(raw, role) { const [a, b] = weapons(raw, role); return a && a.score >= .5 && a.score - b.score > .08 && !(a.type && about(role).weapon && a.type !== about(role).weapon) ? a.zhName : ''; } // 角色拿不了的武器類型，代表其中一個讀錯，交給玩家確認
+
+  /* ---- 同時讀兩格：開兩個讀字引擎，先把整張圖要讀的格子排進去，核心流程讀到同一格就直接拿結果 ----
+     每一格的讀取互不影響，所以結果和一格一格讀完全相同。裝置核心或記憶體太少時只開一個。 */
+  const LANES = (navigator.hardwareConcurrency || 2) >= 4 && !(navigator.deviceMemory < 4) ? 2 : 1, ONLY = { text: true, blocks: false, hocr: false, tsv: false };
+  const lanes = [], queue = []; let opening = null, more = null, ahead = new Map(), idle = 0;
+  /* 一個引擎一次只能讀一格（同時丟兩格會卡住），所以排成一列，誰有空誰領下一格 */
+  async function work(lane) {
+    if (lane.busy) return; lane.busy = true;
+    for (let job; (job = queue.shift());) { try { job.ok(await lane.w.recognize(job.canvas, job.opts, ONLY)); } catch (e) { job.fail(e instanceof Error ? e : new Error(String(e))); } }
+    lane.busy = false;
+  }
+  const openLane = async () => { const lane = { w: await Tesseract.createWorker('chi_tra'), busy: false }; lanes.push(lane); work(lane); };
+  function engines() { // 第一個好了再開第二個，語言檔才不會重複下載
+    clearTimeout(idle);
+    if (!opening) opening = openLane().catch((e) => { opening = null; throw e instanceof Error ? e : new Error(String(e)); });
+    return opening.then(() => { if (LANES > 1 && !more) more = openLane().catch(() => {}); });
+  }
+  async function run(canvas, opts) { await engines(); return new Promise((ok, fail) => { queue.push({ canvas, opts: opts || {}, ok, fail }); lanes.forEach(work); }); }
+  function keyOf(c, opts) { const d = new Uint32Array(c.getContext('2d').getImageData(0, 0, c.width, c.height).data.buffer); let a = 2166136261, b = 5381; for (let i = 0; i < d.length; i++) { a = Math.imul(a ^ d[i], 16777619); b = (Math.imul(b, 33) + d[i]) | 0; } return `${c.width},${c.height},${a},${b},${JSON.stringify(opts || {})}`; }
+  const desk = { recognize: (c, opts) => ahead.get(keyOf(c, opts)) || run(c, opts) };
+  getTesseractWorker = async () => { await engines(); return desk; }; // eslint-disable-line no-global-assign
+  /* 裁切方式和 core.js 的 processImage 相同；有出入時那一格只是照舊重讀，不會讀錯 */
+  function readAhead(image) {
+    ahead = new Map(); if (LANES < 2) return;
+    const k = image.width / 1920, cut = (d, big) => (big ? cropAndScale : crop)(image, d.x * k, d.y * k, d.w * k, d.h * k);
+    const put = (c, opts) => { const job = run(c, opts); job.catch(() => {}); ahead.set(keyOf(c, opts), job); return job; };
+    for (const d of COORDS.global) put(cut(d, ['role', 'weapon', 'player'].includes(d.id)), d.numeric ? { tessedit_char_whitelist: '0123456789' } : {});
+    for (const e of COORDS.echoes) put(cut(e.main2), { tessedit_pageseg_mode: '7' }).then(({ data }) => {
+      if (!/\d|攻擊|生命|治療|加成/.test(cleanText(data.text))) return; // 沒裝聲骸的格子
+      put(cut(e.sub), { tessedit_pageseg_mode: '6' }); put(cut(e.main1, true), { tessedit_pageseg_mode: '7' }); put(cut(e.cost), { tessedit_char_whitelist: '134', tessedit_pageseg_mode: '10' });
+    }, () => {});
+  }
+  const readAll = processImage;
+  processImage = async (image) => { readAhead(image); try { return await readAll(image); } finally { ahead = new Map(); } }; // eslint-disable-line no-global-assign
+  /* 用完一分鐘後關掉第二個引擎，把記憶體還給手機 */
+  function rest() { clearTimeout(idle); idle = setTimeout(() => { if (lanes.length > 1 && !queue.length && !lanes.some((l) => l.busy)) { lanes.pop().w.terminate(); more = null; } }, 6e4); }
 
   const parse = parseSubStats; parseSubStats = (text) => parse(tidy(text)); // eslint-disable-line no-global-assign
   /* 核心流程裡的兩個步驟換掉：套裝範本改由這裡載入；武器等角色確定後再決定，不要中途跳視窗 */
@@ -174,16 +221,16 @@
 
   async function refine(image, g, echoes) {
     await ready(); await loadMarks();
-    for (let i = 0; i < echoes.length; i++) {
-      const e = echoes[i]; if (!e.main1) continue;
+    await Promise.all(echoes.map(async (e, i) => {
+      if (!e.main1) return;
       const s = marks.length ? set(image, i) : { name: '' }; if (s.name) e.cost = String(e.cost).split('-')[0] + '-' + s.name;
       await main(image, i, e); await subs(image, i, e);
-    }
+    }));
     /* 被立繪蓋到的 UID 重讀後只當預填，還是要玩家確認；英文圖卡只是位置不同，可以直接用 */
     if (String(g.uid || '').length !== 9) { const worker = await getTesseractWorker(), u = (await worker.recognize(gold(image, 8, 111, 209, 25), { tessedit_pageseg_mode: '7' })).data.text.replace(/\s/g, ''), m = /[1-9]\d{8}(?!\d)/.exec(u.replace(/^.*[:：碼]/, '')); if (m) { g.uid = m[0]; g._uidGuess = !/uid/i.test(u); } }
     { const k = image.width / 1920, c = canvas(420, 160); pen(c).drawImage(image, 1448 * k, 436 * k, 420 * k, 160 * k, 0, 0, 420, 160); g._weaponPic = c.toDataURL('image/jpeg', .85); }
     const seen = name(image, (g._ocrRaw || {}).role); if (seen.name) g.role = seen.name;
-    return seen;
+    rest(); return seen;
   }
-  GZ.scan = { ready, about, extend, refine, name, set, weapon, weapons, loadMarks, spellings };
+  GZ.scan = { rows, ready, warm: () => engines().catch(() => {}), about, extend, refine, name, set, weapon, weapons, loadMarks, spellings };
 })();
