@@ -4,7 +4,9 @@
   'use strict';
   /* 這個函式會轉成文字放進 Worker，不能用外面的變數 */
   function body() {
-    const KEEP = 12 * 36e5, SCHEMA = 2, IMG = 'https://wutheringwaves-dc.kurogames-global.com/back/', W = 7; // 每顆聲骸 7 格：Cost／主詞條／5 條副詞條
+    const KEEP = 12 * 36e5, SCHEMA = 3, IMG = 'https://wutheringwaves-dc.kurogames-global.com/back/', W = 7; // 每顆聲骸 7 格：Cost／主詞條／5 條副詞條
+    /* 舊紀錄讀錯的角色名 → 正確角色（都對過原圖）。只影響這裡的顯示，不改雲端資料 */
+    const FIX = { 圭寢三自: '清宵', 圭寢訪三: '清宵', 震窗疚三: '清宵', 秧秧玄彩: '秧秧玄翎', 棋秧玄鐘: '秧秧玄翎', 卡提希恕: '卡提希婭', 景燃噁吮: '景燃', 琳祭品到: '琳奈', 路西: '露西', 圳帕: '露帕', 達妮妃: '達妮婭', 陸茸斯: '陸赫斯', 重重: '穗穗', 穗生: '穗穗', 尤話: '尤諾', 西格利卡: '西格莉卡', 蕾具卡: '麗貝卡', 匡寧: '莫寧' };
     let meta = null, job = null, alias = {}, custom = { map: {}, name: '' };
     const canon = (name) => alias[name] || name;
     const roles = new Map(), scored = new Map();
@@ -40,7 +42,7 @@
             if (quoted) { if (c === 92) { if (at + 1 >= buf.length) break; at++; } else if (c === 34) quoted = false; continue; }
             if (c === 34) quoted = true;
             else if (c === 123) { if (!depth++) start = at; }
-            else if (c === 125) { if (!--depth) { const d = JSON.parse(buf.slice(start, at + 1)); start = -1; count++; latest.set((d.uid || '') + '|' + (d.role || ''), d); const pic = String(d.url || d.imageUrl || ''); d.img = pic.startsWith(IMG) ? pic.slice(IMG.length) : ''; d.imageUrl = d.url = d.notes = undefined; /* 原圖只留網址後半，省空間 */ } }
+            else if (c === 125) { if (!--depth) { const d = JSON.parse(buf.slice(start, at + 1)); start = -1; count++; d.role = FIX[d.role] || d.role; latest.set((d.uid || '') + '|' + (d.role || ''), d); const pic = String(d.url || d.imageUrl || ''); d.img = pic.startsWith(IMG) ? pic.slice(IMG.length) : ''; d.imageUrl = d.url = d.notes = undefined; /* 原圖只留網址後半，省空間 */ } }
             else if (c === 93 && !depth) { tail = buf.slice(at + 1); state = 2; break; }
           }
           if (state === 1) { const cut = start >= 0 ? start : at; buf = buf.slice(cut); at -= cut; if (start >= 0) start = 0; }
