@@ -172,7 +172,7 @@
     }
   }
   const analyze = (url) => withJob(T('正在下載圖片…', 'Downloading image…'), async () => {
-    const [image] = await Promise.all([loadImage(url), GZ.loadIcons(), window.Tesseract ? null : script('https://cdn.jsdelivr.net/npm/tesseract.js@5.0.3/dist/tesseract.min.js')]);
+    const [image] = await Promise.all([loadImage(url), GZ.loadIcons(), (window.Tesseract ? Promise.resolve() : script('https://cdn.jsdelivr.net/npm/tesseract.js@5.0.3/dist/tesseract.min.js')).then(() => { GZ.scan.warm(); })]);
     await processImage(image);
     const g = g_globalData, echoes = g_echoesData, chains = g_chains;
     g._imageUrl = url;
