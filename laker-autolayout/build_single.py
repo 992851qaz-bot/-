@@ -3,9 +3,9 @@
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-MODULES = ["__init__", "cdl", "tech", "plan", "prompt", "engine", "export", "verify", "flow", "server", "__main__"]
+MODULES = ["__init__", "cdl", "tech", "plan", "prompt", "engine", "optimize", "export", "verify", "flow", "server", "__main__"]
 RESOURCES = ["laker_autolayout/web.html", "tech/demo180.json", "examples/settings.json",
-             "examples/inv.cdl", "examples/inv_place.txt", "examples/ota_place.txt",
+             "examples/inv.cdl", "examples/comparator.cdl", "examples/inv_place.txt", "examples/ota_place.txt",
              "examples/ota_block.txt", "examples/ota.cdl", "examples/logic.cdl"]
 
 HEAD = '''#!/usr/bin/env python3

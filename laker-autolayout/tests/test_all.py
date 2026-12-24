@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -389,6 +390,86 @@ def test_random_floorplans_stay_clean():
         assert all(f["got"] for f in rep["floorplan"]), seed
 
 
+# ---- 最佳化 ----
+CMP = open(os.path.join(ROOT, "examples", "comparator.cdl"), encoding="utf-8").read()
+
+
+def centers(circuit, tech, cfg, plan):
+    """每顆元件所有 finger 的 (數量, 平均 x)。"""
+    m = engine.generate(circuit, tech, *P.resolve(plan, circuit, tech, cfg)[:3], measure=True)
+    xs = {}
+    for p in m["placed"]:
+        for gx, f in p["gates"]:
+            xs.setdefault(f.device, []).append(gx + f.l / 2)
+    return {d: (len(v), sum(v) / len(v)) for d, v in xs.items()}
+
+
+@pytest.mark.parametrize("goal", ["balanced", "area", "wire"])
+def test_optimize_improves_and_keeps_symmetry(goal):
+    tech, cfg = Tech(TECH), P.settings({"net_width": {"VDD": 1, "VSS": 1}})
+    c = flow.load_circuit(CMP, tech, cfg)
+    kinds = {frozenset(d.name for d in ds): k for k, ds in P.analyze(c)}
+    assert kinds[frozenset(["MI1", "MI2"])] == "diff" and kinds[frozenset(["MC1", "MC2"])] == "cross"
+    assert kinds[frozenset(["MR1", "MR2"])] == "twin"
+    _, rep, plan = flow.optimize(c, tech, cfg, goal=goal, max_evals=2500)
+    o = rep["optimize"]
+    assert flow.clean(rep) and rep["verify"] and o["improved"]
+    assert o["after"]["area_um2"] < 0.9 * o["before"]["area_um2"] or goal != "area"
+    assert o["after"]["wire_um"] < 0.9 * o["before"]["wire_um"] or goal != "wire"
+    pos = centers(c, tech, cfg, plan)
+    for ds, k in kinds.items():
+        if k in P.MATCHED:
+            (na, xa), (nb, xb) = [pos[d] for d in sorted(ds)]
+            assert na == nb and abs(xa - xb) < 400, (ds, pos)        # 同 finger 數、左右同中心
+    again = flow.run(c, tech, cfg, P.dump(plan), strict=True)[1]      # 存下的擺法文字可完全重現
+    assert again["stats"]["area_um2"] == o["after"]["area_um2"]
+
+
+def test_measure_equals_real_layout():
+    """搜尋用的評分必須等於真的畫出來的版圖。"""
+    tech, cfg = Tech(TECH), P.settings({})
+    for seed in range(60):
+        r = random.Random(seed)
+        c = flow.load_circuit(rand_cdl(r), tech, cfg)
+        try:
+            args = P.resolve(P.heuristic(c, tech, cfg), c, tech, cfg)[:3]
+            lay = engine.generate(c, tech, *args)
+        except LayoutError:
+            continue
+        m = engine.generate(c, tech, *args, measure=True)
+        x0, y0, x1, y1 = lay.bbox()
+        assert max(abs(m["w"] - x1 + x0), abs(m["h"] - y1 + y0)) <= 300, seed
+        real = sum(lay.stats["net_length_um"].values())
+        assert abs(sum(m["wire"].values()) / 1000.0 - real) < 0.12 * real, seed
+
+
+def test_optimize_respects_ai_floorplan():
+    c, tech, cfg = ota()
+    _, rep, plan = flow.optimize(c, tech, cfg, BLOCKS, max_evals=1500)
+    assert flow.clean(rep)
+    assert all(abs(v) < 15 for f in rep["floorplan"] for v in f["center_off"]), rep["floorplan"]
+    assert plan.pins["INP"] == ("left", 0.45)
+    _, rep, plan = flow.optimize(c, tech, cfg, PLACE, max_evals=1500)
+    lines = [g.seq for _, gs in plan.rows for g in gs if "M1" in g.seq]
+    assert lines == [["M1", "M2", "M2", "M1"], ["M2", "M1", "M1", "M2"]]     # AI 寫的對稱排列不拆
+
+
+def test_optimize_random_circuits():
+    lo, hi = map(int, os.environ.get("OPT", "0,12").split(","))
+    tech, cfg, ran = Tech(TECH), P.settings({}), 0
+    for seed in range(lo, hi):
+        c = flow.load_circuit(rand_cdl(random.Random(seed)), tech, cfg)
+        try:
+            flow.run(c, tech, cfg, verify=False)
+        except LayoutError:
+            continue                                                # 元件尺寸不符規則，本來就不能做
+        for goal in ("balanced", "area", "wire"):
+            _, rep, _ = flow.optimize(c, tech, cfg, goal=goal, max_evals=200)
+            assert flow.clean(rep) or any("tap 間距" in w for w in rep["warnings"]), (seed, goal, rep["verify"])
+            ran += 1
+    assert ran > (hi - lo)
+
+
 # ---- 提示詞 ----
 def test_prompts():
     c, tech, cfg = ota(net_width={"VDD": 2})
@@ -427,6 +508,8 @@ def test_single_file(tmp_path):
     ota_cdl = os.path.join(ROOT, "examples", "ota.cdl")
     rc, out = lal("run", ota_cdl, "-p", "-", input=PLACE.encode())
     assert rc == 0 and "一致" in out, out
+    rc, out = lal("run", ota_cdl, "--optimize", "1", "--goal", "wire")
+    assert rc == 0 and "最佳化：試了" in out and "一致" in out, out
     rc, out = lal("run", ota_cdl, "--strict", "-p", "-", input=b"ROW a : M1")
     assert rc == 1 and "M2" in out
     assert "ROW" in lal("prompt", ota_cdl)[1] and "ROW" in lal("rule", ota_cdl)[1]
@@ -452,8 +535,25 @@ def test_server():
         return r.status, json.loads(r.read().decode())
     try:
         body = json.loads(op.open(url + "/api/example").read().decode())
-        assert set(body["cdl"]) == {"INV", "OTA", "LOGIC"}
-        body["cdl"] = body["cdl"]["OTA"]
+        for x in body.pop("examples"):                              # 每個範例都要能開
+            assert post("/api/look", dict(body, cdl=x["cdl"], place=x["place"]))[1]["picture"]["boxes"], x["id"]
+        body["cdl"] = OTA
+        jid = post("/api/start", dict(body, place="", seconds=1, goal="area"))[1]["id"]
+        for _ in range(100):
+            j = post("/api/job", {"id": jid})[1]
+            if j["result"]:
+                break
+            time.sleep(0.1)
+        rep = j["result"]["report"]
+        assert flow.clean(rep) and rep["optimize"]["tried"] > 1 and rep["pictures"]["after"]["wires"]
+        assert post("/api/job", {"id": jid})[0] == 400                # 結果只取一次
+        assert post("/api/start", dict(body, seconds=0.1))[0] == 400 and post("/api/start", dict(body, goal="x"))[0] == 400
+        assert post("/api/start", dict(body, place="ROW a : (M1"))[0] == 400
+        jid = post("/api/start", dict(body, place="", seconds=60))[1]["id"]
+        t0 = time.time()                                             # 停止後很快就有結果
+        while not post("/api/job", {"id": jid, "stop": True})[1]["result"]:
+            time.sleep(0.05)
+        assert time.time() - t0 < 10
         assert "ROW" in post("/api/run", dict(body, place=""))[1]["report"]["plan"]
         assert "ROW" in post("/api/rule", body)[1]["place"]
         assert "漏掉 M2" in post("/api/prompt", dict(body, place="ROW a : M1", error="漏掉 M2"))[1]["prompt"]

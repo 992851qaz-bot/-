@@ -1,14 +1,15 @@
 # laker-autolayout
 
-由你慣用的語言模型寫「擺法文字」，工程師填入實際 CDL 與參數，工具直接完成擺放與接線，輸出 Laker 用的 Tcl。
+給它電路（CDL），它自動試上千種擺法、每種都接好線再評分，挑出最好的輸出成 Laker 用的 Tcl。
+也可以請慣用的語言模型寫「擺法文字」當起點，AI 定大方向，工具微調並完成接線。
 
 ```
-提示詞（工具產生）→ 任何 AI → 擺法文字 ─┐
-CDL ＋ 製程檔 ＋ 設定 ─────────────────┴→ 擺放＋接線＋DRC/LVS 檢查 → <cell>.tcl → Laker
+（選用）提示詞 → 任何 AI → 擺法文字 ─┐
+CDL ＋ 製程檔 ＋ 設定 ─────────────────┴→ 最佳化擺放＋接線＋DRC/LVS 檢查 → <cell>.tcl → Laker
                                               └→「結果請 AI 改進」提示詞 → 下一版
 ```
 
-工具**不連網、不內建 AI**。AI 決定每一根 finger 的位置，工具負責座標、接線、well、tap、contact。
+工具**不連網、不內建 AI**。
 
 ## 使用：單一檔案 `lal.py`
 
@@ -19,18 +20,31 @@ python3 lal.py demo          # 內建 INV，輸出到 inv_demo/
 python3 lal.py               # 開啟網頁介面 http://127.0.0.1:8765
 ```
 
-網頁流程：填 CDL 與參數 → 複製提示詞給 AI → 貼回 AI 的回覆 → 產生 layout → 需要時「複製結果請 AI 改進」。
+網頁流程：選電路 → 按「開始自動擺放」→ 看著擺法變好 → 下載 Laker 腳本。AI 的擺法、製程與線寬設定在下方摺疊區。
 
 指令列流程：
 
 ```
+python3 lal.py run my.cdl --optimize 60 --goal area -o out            # 不用 AI，搜尋 60 秒
 python3 lal.py export-tech my_tech.json                              # 製程檔範本
 python3 lal.py prompt my.cdl --tech my_tech.json > prompt.txt         # 貼給 AI
 python3 lal.py run my.cdl --tech my_tech.json --settings my.json -p reply.txt -o out     # reply.txt = AI 的整段回覆
 # out/improve_prompt.txt 是帶有實際結果的下一輪提示詞
 ```
 
+`--optimize 秒` 是搜尋時間，`--goal` 可選 balanced / area / wire。有 `-p` 時預設 0（照 AI 的擺法不動），沒有時預設 10。
+
 提示詞包含元件、尺寸與 net 名稱，貼給外部模型前請確認公司規定。
+
+## 怎麼算的
+
+1. **認電路**：從連線認出差動對、交叉耦合對、電流鏡、對稱元件（同尺寸、同 gate/source），排成左右對稱並綁成一組
+2. **搜尋**：模擬退火。每一步隨機交換、搬移、換列、改 finger 數或換另一種對稱排法；偶爾接受較差的結果以跳出局部最佳，再逐漸收斂
+3. **評分**：每種擺法都真的擺放並接完線，用實際面積、線長（電源線權重較低）、長寬比計分，不是估計值
+4. **AI 的擺法**：含多顆元件的群組原樣保留，`@`／`BLOCK` 指定的位置列入評分；單一元件可以改 finger 數與換位置
+5. **輸出前**：DRC 與 LVS 自我檢查
+
+模擬退火不保證是理論最佳解，時間越長通常越好。對稱是以每一組為單位，不會把整個電路做成左右鏡像。
 
 ## 擺法文字格式
 

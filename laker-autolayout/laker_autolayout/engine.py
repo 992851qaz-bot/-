@@ -107,8 +107,31 @@ def _positions(marks, width, full, g):
     return [(m, int(d // g) * g) for (m, _, _), d in zip(marks, move)]
 
 
-def generate(circuit, tech, rows, widths, pins=None):
-    """rows / widths / pins 來自 plan.resolve()；pins: {port: (邊, 比例或 None)}。"""
+def boxes(placed):
+    """每段連續 finger 的外框 [(元件, x0, y0, x1, y1)]，給簡圖用。"""
+    out = []
+    for p in placed:
+        last = None
+        for gx, f in p["gates"]:
+            if last and last[0] == f.device and last[5] == f.group:
+                last[3] = gx + f.l
+            else:
+                last = [f.device, gx, p["y"], gx + f.l, p["y"] + f.w, f.group]
+                out.append(last)
+    return [b[:5] for b in out]
+
+
+def wires(m):
+    """M2 與 M3 走線 [(net, x0, y0, x1, y1)]，給簡圖用。"""
+    tracks, trk_y, m3, ends = m["routes"]
+    out = [(n, a, trk_y[c, n][0], b, trk_y[c, n][1]) for c, rowsc in tracks.items() for _, it in rowsc for n, a, b in it]
+    return out + [(n, x[0], min(ends[n]), x[1], max(ends[n])) for n, x in m3.items()]
+
+
+def generate(circuit, tech, rows, widths, pins=None, measure=False):
+    """measure=True 時不畫圖，只回傳擺放與接線後的真實尺寸和線長（最佳化用）。
+
+    rows / widths / pins 來自 plan.resolve()；pins: {port: (邊, 比例或 None)}。"""
     spots = {k: v[1] for k, v in (pins or {}).items() if v[1] is not None}     # port -> 沿該邊的比例
     pins = {k: v[0] for k, v in (pins or {}).items() if v[0] != "any"}
     t, g, L = tech, tech.grid, Layout()
@@ -368,6 +391,14 @@ def generate(circuit, tech, rows, widths, pins=None):
                     break
             else:
                 rowsc.append((w2(n), [(n, a, b)]))
+        # track 上下順序：接點越多、越窄的越靠近元件（Smith 規則），M1 + M3 總長最短
+        pins_on = defaultdict(int)
+        for n in nets:
+            pins_on[n] = sum(1 for k, _ in terms[n] if k == c)
+            if n in m3:
+                up, down = span[n][1] > c, span[n][0] < c
+                pins_on[n] += (down - up) if c % 2 else (up - down)
+        rowsc.sort(key=lambda tr: -sum(pins_on[n] for n, _, _ in tr[1]) / float(tr[0] + t["m2_space"]))
         tracks[c] = rowsc
 
     # ---------- 4. 垂直座標 ----------
@@ -414,6 +445,29 @@ def generate(circuit, tech, rows, widths, pins=None):
             yy += w + t["m2_space"]
         p["top"] = yy + t["m1_enc_via1"]
         prev = p
+
+    if measure:
+        wire = defaultdict(int)
+        for c, rowsc in tracks.items():
+            for _, items in rowsc:
+                for n, a, b in items:
+                    wire[n] += b - a
+        ends = defaultdict(list)
+        for n in routed:
+            for c, _ in terms[n]:
+                p, (y0, y1) = placed[c // 2], trk_y[c, n]
+                wire[n] += (y1 - p["y"]) if c % 2 else (p["y"] + pc_top - y0)
+                ends[n] += [y0, y1]
+        for n in m3:
+            wire[n] += max(ends[n]) - min(ends[n])
+        xs = [v for tr in tracks.values() for _, it in tr for _, a, b in it for v in (a, b)] + [v for x in m3.values() for v in x]
+        enc = {"pmos": t["nwell_enc_diff"], "nmos": t["implant_enc_diff"]}
+        x0 = min(xs + [p["taps"][0] - enc[p["type"]] for p in placed])
+        x1 = max(xs + [p["x1"] + enc[p["type"]] for p in placed])
+        top = max([placed[-1]["y"] + placed[-1]["h"]] + [y1 for (c, _), (_, y1) in trk_y.items() if c == 2 * len(placed) - 1])
+        lows = [placed[0]["y"] + pc_bot] + [trk_y[k][0] for k in trk_y if k[0] == 0]
+        return {"w": x1 - x0, "h": top - min(lows), "x0": x0, "y0": min(lows), "wire": wire,
+                "placed": placed, "routes": (tracks, trk_y, m3, ends), "warnings": len([w for w in L.warnings if "tap" in w])}
 
     # ---------- 5. 畫圖 ----------
     def via1_col(net, c, x):

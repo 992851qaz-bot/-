@@ -499,44 +499,81 @@ def centroid(items):
     return half + odd + half[::-1]
 
 
+MATCHED = ("diff", "cross", "mirror", "twin")
+
+
+def analyze(circuit):
+    \"\"\"從連線關係認出電路結構。回傳 [(種類, [元件])]，每顆元件剛好出現一次。
+
+    種類：diff 差動對、cross 交叉耦合對、mirror 電流鏡、twin 同尺寸同控制的對稱元件（預充電開關、電流源）、
+    inv 反相器、single 單獨元件。MATCHED 裡的種類需要對稱擺放。
+    \"\"\"
+    out, used = [], set()
+    devs = circuit.devices
+
+    def take(kind, members):
+        used.update(m.name for m in members)
+        out.append((kind, members))
+    for i, a in enumerate(devs):
+        if a.name in used:
+            continue
+        same = [b for b in devs[i + 1:] if b.name not in used and b.model == a.model and b.l == a.l and b.b == a.b]
+        pair = [b for b in same if b.w == a.w and b.s == a.s and b.g != a.g and b.d != a.d]
+        cross = [b for b in same if b.w == a.w and a.g == b.d and b.g == a.d]     # source 可以不同（動態比較器）
+        diff = [b for b in pair if not is_supply(a.s, circuit)]
+        mirror = [a] + [b for b in same if b.g == a.g and b.s == a.s]
+        if cross:
+            take("cross", [a, cross[0]])
+        elif diff:
+            take("diff", [a, diff[0]])
+        elif len(mirror) > 1 and any(m.d == m.g for m in mirror):
+            take("mirror", mirror)
+    for i, a in enumerate(devs):
+        twin = [a] + [b for b in devs[i + 1:] if b.name not in used and (b.model, b.w, b.l, b.g, b.s, b.b) ==
+                      (a.model, a.w, a.l, a.g, a.s, a.b) and b.d != a.d]
+        if a.name not in used and len(twin) > 1:
+            take("twin", twin)
+    for a in devs:
+        if a.name not in used:
+            b = next((b for b in devs if b.name not in used and b.type != a.type and b.g == a.g and b.d == a.d
+                      and is_supply(a.s, circuit) and is_supply(b.s, circuit)), None)
+            take("inv" if b else "single", [a, b] if b else [a])
+    return out
+
+
+def match_counts(members, count, tech):
+    \"\"\"匹配群組的 finger 數：每根 finger 同寬（電流鏡依比例），盡量全為偶數以便左右對稱。\"\"\"
+    n = [count[m.name] for m in members]
+    if len({m.w * k for m, k in zip(members, [1] * len(n))}) > 1 or len(set(n)) > 1:
+        unit = 0
+        for m in members:
+            unit = math.gcd(unit, m.w)
+        base = next((u for u in range(1, 200) if unit % u == 0 and all(_splittable(m, m.w // unit * u, tech) for m in members)
+                     and unit // u <= max(m.w // k for m, k in zip(members, n))), None)
+        if base:
+            n = [m.w // unit * base for m in members]
+    if any(v % 2 for v in n) and all(_splittable(m, 2 * v, tech) for m, v in zip(members, n)):
+        n = [2 * v for v in n]
+    return n
+
+
 def heuristic(circuit, tech, cfg):
-    \"\"\"沒有擺法文字時的內建規則：辨識差動對、電流鏡、交叉耦合對。\"\"\"
+    \"\"\"沒有擺法文字時的起始擺法：匹配元件左右對稱，PMOS 在上、NMOS 在下，依寬度分列。\"\"\"
     count = {d.name: default_fingers(d, tech, cfg) for d in circuit.devices}
     lanes = OrderedDict()
     for d in sorted(circuit.devices, key=lambda d: d.type, reverse=True):       # pmos 在上、nmos 在下
         lanes.setdefault((d.type, d.b), []).append(d)
+    found = analyze(circuit)
     rows = []
     for (typ, bulk), devs in lanes.items():
-        groups, used = [], set()
-
-        def add(members):
-            used.update(m.name for m in members)
-            n = [count[m.name] for m in members]
-            if len(members) == 1:
-                seq = [members[0].name] * n[0]
-            else:
-                if any(v % 2 for v in n) and all(_splittable(m, 2 * v, tech) for m, v in zip(members, n)):
-                    n = [2 * v for v in n]
-                items = list(zip([m.name for m in members], n))
-                seq = centroid(items) if sum(v % 2 for v in n) <= 1 else _spread(items)
-            groups.append(Group(seq, False, False))
-        for i, a in enumerate(devs):
-            if a.name in used:
-                continue
-            same = [b for b in devs[i + 1:] if b.name not in used and b.model == a.model and b.l == a.l]
-            pair = [b for b in same if b.w == a.w and count[b.name] == count[a.name]
-                    and b.s == a.s and b.g != a.g and b.d != a.d]
-            cross = [b for b in pair if a.g == b.d and b.g == a.d]
-            diff = [b for b in pair if not is_supply(a.s, circuit)]
-            mirror = [b for b in same if b.g == a.g and b.s == a.s
-                      and b.w * count[a.name] == a.w * count[b.name]]
-            if cross or diff:
-                add([a, (cross or diff)[0]])
-            elif mirror and any(m.d == m.g for m in [a] + mirror):
-                add([a] + mirror)
-        for a in devs:
-            if a.name not in used:
-                add([a])
+        groups = []
+        for kind, members in found:
+            if (members[0].type, members[0].b) == (typ, bulk) and kind in MATCHED:
+                items = list(zip([m.name for m in members], match_counts(members, count, tech)))
+                seq = centroid(items) if sum(v % 2 for _, v in items) <= 1 else _spread(items)
+                groups.append(Group(seq, False, False))
+        matched = {n for g in groups for n in g.seq}
+        groups += [Group([d.name] * count[d.name], False, False) for d in devs if d.name not in matched]
         lim, row, width, chunks = cfg["max_row_width"] * 1000, [], 0, []
         byname = {d.name: d for d in devs}
         pitch = tech["cont_size"] + 2 * tech["cont_gate_space"]
@@ -1238,8 +1275,31 @@ def _positions(marks, width, full, g):
     return [(m, int(d // g) * g) for (m, _, _), d in zip(marks, move)]
 
 
-def generate(circuit, tech, rows, widths, pins=None):
-    \"\"\"rows / widths / pins 來自 plan.resolve()；pins: {port: (邊, 比例或 None)}。\"\"\"
+def boxes(placed):
+    \"\"\"每段連續 finger 的外框 [(元件, x0, y0, x1, y1)]，給簡圖用。\"\"\"
+    out = []
+    for p in placed:
+        last = None
+        for gx, f in p["gates"]:
+            if last and last[0] == f.device and last[5] == f.group:
+                last[3] = gx + f.l
+            else:
+                last = [f.device, gx, p["y"], gx + f.l, p["y"] + f.w, f.group]
+                out.append(last)
+    return [b[:5] for b in out]
+
+
+def wires(m):
+    \"\"\"M2 與 M3 走線 [(net, x0, y0, x1, y1)]，給簡圖用。\"\"\"
+    tracks, trk_y, m3, ends = m["routes"]
+    out = [(n, a, trk_y[c, n][0], b, trk_y[c, n][1]) for c, rowsc in tracks.items() for _, it in rowsc for n, a, b in it]
+    return out + [(n, x[0], min(ends[n]), x[1], max(ends[n])) for n, x in m3.items()]
+
+
+def generate(circuit, tech, rows, widths, pins=None, measure=False):
+    \"\"\"measure=True 時不畫圖，只回傳擺放與接線後的真實尺寸和線長（最佳化用）。
+
+    rows / widths / pins 來自 plan.resolve()；pins: {port: (邊, 比例或 None)}。\"\"\"
     spots = {k: v[1] for k, v in (pins or {}).items() if v[1] is not None}     # port -> 沿該邊的比例
     pins = {k: v[0] for k, v in (pins or {}).items() if v[0] != "any"}
     t, g, L = tech, tech.grid, Layout()
@@ -1499,6 +1559,14 @@ def generate(circuit, tech, rows, widths, pins=None):
                     break
             else:
                 rowsc.append((w2(n), [(n, a, b)]))
+        # track 上下順序：接點越多、越窄的越靠近元件（Smith 規則），M1 + M3 總長最短
+        pins_on = defaultdict(int)
+        for n in nets:
+            pins_on[n] = sum(1 for k, _ in terms[n] if k == c)
+            if n in m3:
+                up, down = span[n][1] > c, span[n][0] < c
+                pins_on[n] += (down - up) if c % 2 else (up - down)
+        rowsc.sort(key=lambda tr: -sum(pins_on[n] for n, _, _ in tr[1]) / float(tr[0] + t["m2_space"]))
         tracks[c] = rowsc
 
     # ---------- 4. 垂直座標 ----------
@@ -1545,6 +1613,29 @@ def generate(circuit, tech, rows, widths, pins=None):
             yy += w + t["m2_space"]
         p["top"] = yy + t["m1_enc_via1"]
         prev = p
+
+    if measure:
+        wire = defaultdict(int)
+        for c, rowsc in tracks.items():
+            for _, items in rowsc:
+                for n, a, b in items:
+                    wire[n] += b - a
+        ends = defaultdict(list)
+        for n in routed:
+            for c, _ in terms[n]:
+                p, (y0, y1) = placed[c // 2], trk_y[c, n]
+                wire[n] += (y1 - p["y"]) if c % 2 else (p["y"] + pc_top - y0)
+                ends[n] += [y0, y1]
+        for n in m3:
+            wire[n] += max(ends[n]) - min(ends[n])
+        xs = [v for tr in tracks.values() for _, it in tr for _, a, b in it for v in (a, b)] + [v for x in m3.values() for v in x]
+        enc = {"pmos": t["nwell_enc_diff"], "nmos": t["implant_enc_diff"]}
+        x0 = min(xs + [p["taps"][0] - enc[p["type"]] for p in placed])
+        x1 = max(xs + [p["x1"] + enc[p["type"]] for p in placed])
+        top = max([placed[-1]["y"] + placed[-1]["h"]] + [y1 for (c, _), (_, y1) in trk_y.items() if c == 2 * len(placed) - 1])
+        lows = [placed[0]["y"] + pc_bot] + [trk_y[k][0] for k in trk_y if k[0] == 0]
+        return {"w": x1 - x0, "h": top - min(lows), "x0": x0, "y0": min(lows), "wire": wire,
+                "placed": placed, "routes": (tracks, trk_y, m3, ends), "warnings": len([w for w in L.warnings if "tap" in w])}
 
     # ---------- 5. 畫圖 ----------
     def via1_col(net, c, x):
@@ -1667,6 +1758,356 @@ def generate(circuit, tech, rows, widths, pins=None):
         "shapes": sum(len(v) for v in L.shapes.values()),
     }
     return L
+"""
+
+SOURCES["optimize"] = """\
+\"\"\"擺放最佳化：模擬退火（simulated annealing）。
+
+每一種候選擺法都真的呼叫引擎擺放並接完線，用真實的面積與線長評分，不用估計公式。
+匹配元件（差動對、電流鏡、交叉耦合對）是一個整體，移動時內部的對稱排列永遠不會被拆開；
+要變只能換成另一種同樣對稱的排法。
+\"\"\"
+import math
+import random
+import time
+from collections import Counter, namedtuple
+
+from . import engine, plan as planmod
+
+# variants: [[每行的 Group], ...]；tied: 多行時必須上下相鄰並對齊；want: AI 指定的中心 (x, y) 或 None
+Unit = namedtuple("Unit", "kind variants tied want")
+
+GOALS = {"balanced": (1.0, 1.0), "area": (1.8, 0.4), "wire": (0.5, 1.7)}     # (面積權重, 線長權重)
+
+
+def _pair_variants(members, counts, tech):
+    \"\"\"匹配群組的各種對稱排法：一列或兩列、finger 數加倍、誰在外側。\"\"\"
+    out = []
+    for mul in (1, 2):
+        n = [c * mul for c in counts]
+        if not all(planmod._splittable(m, k, tech) for m, k in zip(members, n)):
+            continue
+        items = list(zip([m.name for m in members], n))
+        for order in ([items, items[::-1]] if len(items) == 2 else [items]):
+            if sum(k % 2 for _, k in order) <= 1:
+                out.append([planmod.centroid(order)])
+            half = [(d, k // 2) for d, k in order]
+            if all(k % 2 == 0 for _, k in order):               # 兩列：ABBA 疊 BAAB，或 AB 疊 BA
+                if sum(k % 2 for _, k in half) <= 1:
+                    out.append([planmod.centroid(half), planmod.centroid(half[::-1])])
+                else:
+                    line = planmod._spread(half)
+                    out.append([line, line[::-1]])
+    if not out:
+        out.append([planmod._spread(list(zip([m.name for m in members], counts)))])
+    return out
+
+
+def _single_variants(d, tech, cfg):
+    \"\"\"單獨元件可以改 finger 數；finger 多的可以拆成兩列。\"\"\"
+    base = planmod.default_fingers(d, tech, cfg)
+    lim = cfg["max_finger_w"] * 1000
+    ok = [k for k in range(1, max(4 * base, 8) + 1) if planmod._splittable(d, k, tech) and d.w / k <= lim + 1e-6]
+    ok = sorted(ok, key=lambda k: (abs(math.log(k / float(base))), k))[:8] or [base]
+    out = [[[d.name] * k] for k in ok]
+    out += [[[d.name] * (k // 2)] * 2 for k in ok if k >= 6 and k % 2 == 0]
+    return out
+
+
+def _units_from_circuit(circuit, tech, cfg):
+    count = {d.name: planmod.default_fingers(d, tech, cfg) for d in circuit.devices}
+    units = []
+    for kind, members in planmod.analyze(circuit):
+        if kind in planmod.MATCHED:
+            v = _pair_variants(members, planmod.match_counts(members, count, tech), tech)
+            units.append(Unit((members[0].type, members[0].b), [[planmod.Group(s, False, False) for s in x] for x in v], True, None))
+        else:
+            for d in members:
+                units.append(Unit((d.type, d.b), [[planmod.Group(s, False, False) for s in x]
+                                                  for x in _single_variants(d, tech, cfg)], False, None))
+    return units
+
+
+def _units_from_plan(plan, circuit, tech, cfg):
+    \"\"\"AI 的擺法 → 單元與起始排列。含多顆元件的群組原樣保留，單一元件可以調整。\"\"\"
+    devs = {d.name: d for d in circuit.devices}
+    flat = [(ri, g) for ri, (_, gs) in enumerate(plan.rows) for g in gs]
+    parent = {}
+
+    def find(a):
+        while parent.setdefault(a, a) != a:
+            a = parent[a]
+        return a
+    for _, g in flat:
+        for n in g.seq:
+            parent[find(n)] = find(g.seq[0])
+    comps = {}
+    for ri, g in flat:
+        comps.setdefault(find(g.seq[0]), {}).setdefault(ri, []).append(g)
+    nrows = float(len(plan.rows))
+    units, place = [], {}
+    for root, by_row in comps.items():
+        lines, spots = [], []
+        for ri in sorted(by_row):
+            gs = by_row[ri]
+            lines.append(planmod.Group([n for g in gs for n in g.seq], any(g.dummy for g in gs), False, None, gs[0].block))
+            spots += [(g.at, (ri + 0.5) / nrows) for g in gs if g.at is not None]
+        d = devs[lines[0].seq[0]]
+        several = len({n for ln in lines for n in ln.seq}) > 1
+        rows = sorted(by_row)
+        variants = [lines]
+        if not several:
+            for v in _single_variants(d, tech, cfg):
+                v = [lines[0]._replace(seq=s) for s in v]
+                if v != lines:
+                    variants.append(v)
+        want = (sum(s[0] for s in spots) / len(spots), sum(s[1] for s in spots) / len(spots)) if spots else None
+        tied = several and all(b - a == 1 for a, b in zip(rows, rows[1:]))
+        for k, ri in enumerate(rows):
+            gs = plan.rows[ri][1]
+            pos = next(i for i, g in enumerate(gs) if find(g.seq[0]) == root)
+            place.setdefault(ri, []).append((pos, (len(units), k)))
+        units.append(Unit((d.type, d.b), variants, tied, want))
+    return units, [[u for _, u in sorted(place[ri])] for ri in sorted(place)]
+
+
+def _initial_rows(units, var, devs, tech, cfg):
+    \"\"\"起始排列：PMOS 在上，依寬度分列；兩行的單元各佔相鄰兩列。\"\"\"
+    pitch = tech["cont_size"] + 2 * tech["cont_gate_space"]
+    rows = []
+    for kind in sorted({u.kind for u in units}, key=lambda k: (k[0] != "pmos", k[1])):
+        cur, width = [], 0
+        for ui, u in enumerate(units):
+            if u.kind != kind:
+                continue
+            w = sum(devs[n].l + pitch for n in u.variants[var[ui]][0].seq)
+            if cur and width + w > cfg["max_row_width"] * 1000:
+                rows.append(cur)
+                cur, width = [], 0
+            cur.append((ui, 0))
+            width += w
+        rows.append(cur)
+    return rows
+
+
+class Search:
+    def __init__(self, circuit, tech, cfg, base, from_text, goal="balanced", aspect=None, seed=1):
+        self.c, self.t, self.cfg, self.base = circuit, tech, cfg, base
+        self.devs = {d.name: d for d in circuit.devices}
+        self.rng = random.Random(seed)
+        self.weight = GOALS[goal]
+        self.aspect = base.aspect or aspect
+        self.supply = {n for d in circuit.devices for n in (d.d, d.g, d.s, d.b) if planmod.is_supply(n, circuit)}
+        _, self.widths, self.pins, _ = planmod.resolve(base, circuit, tech, cfg)
+        if from_text:
+            self.units, rows = _units_from_plan(base, circuit, tech, cfg)
+            var = [0] * len(self.units)
+        else:
+            self.units = _units_from_circuit(circuit, tech, cfg)
+            var = [0] * len(self.units)
+            rows = _initial_rows(self.units, var, self.devs, tech, cfg)
+        self.start = (rows, var)
+        self.evals = 0
+        self.ref = self._measure(planmod.resolve(base, circuit, tech, cfg)[0])
+        self.base_cost = self._score(self.ref, None)
+        self.cache = {}
+
+    # ---- 評分 ----
+    def _measure(self, rows):
+        self.evals += 1
+        return engine.generate(self.c, self.t, rows, self.widths, self.pins, measure=True)
+
+    def _wire(self, m):
+        return sum(v * (0.3 if n in self.supply else 1.0) for n, v in m["wire"].items())
+
+    def _score(self, m, state):
+        ref, (wa, ww) = self.ref, self.weight
+        cost = wa * m["w"] * m["h"] / float(ref["w"] * ref["h"]) + ww * self._wire(m) / max(1.0, self._wire(ref))
+        cost += 0.35 * abs(math.log(m["w"] / float(m["h"]) / (self.aspect or 1.0))) * (2.0 if self.aspect else 0.5)
+        cost += 0.5 * m["warnings"]
+        widest = max(p["w"] for p in m["placed"])
+        cost += max(0.0, widest / (self.cfg["max_row_width"] * 1000.0) - 1.0)
+        if state is not None:
+            rows, _ = state
+            mid = {}
+            for p, line in zip(m["placed"], rows[::-1]):
+                for gi, key in enumerate(line):
+                    xs = [(gx, gx + f.l) for gx, f in p["gates"] if f.group[1] == gi]
+                    mid.setdefault(key[0], []).append(((xs[0][0] + xs[-1][1]) / 2.0, p["y"] + p["h"] / 2.0))
+            for ui, pts in mid.items():
+                u = self.units[ui]
+                if u.tied and len(pts) > 1:                     # 上下兩行要對齊，否則不是同心
+                    cost += 3.0 * (max(x for x, _ in pts) - min(x for x, _ in pts)) / float(m["w"])
+                if u.want:                                      # 尊重 AI 指定的位置
+                    x = (sum(x for x, _ in pts) / len(pts) - m["x0"]) / float(m["w"])
+                    y = 1 - (sum(y for _, y in pts) / len(pts) - m["y0"]) / float(m["h"])
+                    cost += 1.2 * (abs(x - u.want[0]) + abs(y - u.want[1])) / math.sqrt(len(self.units))
+        return cost
+
+    def _engine_rows(self, state):
+        rows, var = state
+        count = Counter(n for ui, u in enumerate(self.units) for g in u.variants[var[ui]] for n in g.seq)
+        out = []
+        for ri, line in enumerate(rows):
+            fs = []
+            for gi, (ui, k) in enumerate(line):
+                g = self.units[ui].variants[var[ui]][k]
+                for n in g.seq:
+                    d = self.devs[n]
+                    fs.append(planmod.Finger(n, d.d, d.g, d.s, d.b, d.model, d.w // count[n], d.l, (ri, gi), g.dummy,
+                                             False, None, g.block))
+            out.append(("R%d" % (ri + 1), self.units[line[0][0]].kind[0], fs))
+        return out[::-1]
+
+    def cost(self, state):
+        key = (tuple(map(tuple, state[0])), tuple(state[1]))
+        if key not in self.cache:
+            if len(self.cache) > 200000:
+                self.cache.clear()
+            self.cache[key] = self._score(self._measure(self._engine_rows(state)), state)
+        return self.cache[key]
+
+    # ---- 移動 ----
+    def _legal(self, state):
+        rows, var = state
+        at = {}
+        for ri, line in enumerate(rows):
+            for ui, k in line:
+                if (ui, ri) in at:
+                    return False                                # 同一單元的兩行不可在同一列
+                at[ui, ri] = k
+        for ui, u in enumerate(self.units):
+            if u.tied and len(u.variants[var[ui]]) > 1:
+                r = sorted((k, ri) for (i, ri), k in at.items() if i == ui)
+                if any(b[1] - a[1] != 1 for a, b in zip(r, r[1:])):
+                    return False
+        return True
+
+    def _move(self, state):
+        rnd = self.rng
+        rows, var = [list(r) for r in state[0]], list(state[1])
+        spots = [(ri, i) for ri, r in enumerate(rows) for i in range(len(r))]
+
+        def kind(ri):
+            return self.units[rows[ri][0][0]].kind
+        op = rnd.random()
+        if op < 0.30:                                           # 交換兩個單元
+            a, b = rnd.choice(spots), rnd.choice(spots)
+            if a == b or kind(a[0]) != kind(b[0]):
+                return None
+            rows[a[0]][a[1]], rows[b[0]][b[1]] = rows[b[0]][b[1]], rows[a[0]][a[1]]
+        elif op < 0.60:                                         # 移到別的位置，或自成一列
+            ri, i = rnd.choice(spots)
+            k = kind(ri)
+            item = rows[ri].pop(i)
+            to = [r for r in range(len(rows)) if (not rows[r] and r == ri) or (rows[r] and kind(r) == k)]
+            if rnd.random() < 0.25 or not to:
+                rows.insert(rnd.randint(0, len(rows)), [item])
+            else:
+                r = rnd.choice(to)
+                rows[r].insert(rnd.randint(0, len(rows[r])), item)
+        elif op < 0.78:                                         # 交換或搬移整列
+            if len(rows) < 2:
+                return None
+            r = rows.pop(rnd.randrange(len(rows)))
+            rows.insert(rnd.randint(0, len(rows)), r)
+        else:                                                   # 換 finger 數或對稱排法
+            ui = rnd.randrange(len(self.units))
+            u = self.units[ui]
+            if len(u.variants) < 2:
+                return None
+            v = rnd.randrange(len(u.variants))
+            if v == var[ui]:
+                return None
+            old, new = len(u.variants[var[ui]]), len(u.variants[v])
+            var[ui] = v
+            if new != old:
+                first = next((ri, i) for ri, r in enumerate(rows) for i, x in enumerate(r) if x == (ui, 0))
+                for r in rows:
+                    r[:] = [x for x in r if x[0] != ui or x[1] == 0]
+                for k in range(1, new):
+                    at = first[0] + k
+                    below = at < len(rows) and rows[at] and kind(at) == u.kind and rnd.random() < 0.5
+                    if below:
+                        rows[at].insert(rnd.randint(0, len(rows[at])), (ui, k))
+                    else:
+                        rows.insert(at, [(ui, k)])
+        new = ([r for r in rows if r], var)
+        return new if self._legal(new) else None
+
+    # ---- 主迴圈 ----
+    def run(self, seconds=10.0, max_evals=None, progress=None, stop=None):
+        \"\"\"回傳最佳 Plan；找不到比起點更好的就回傳起點。\"\"\"
+        t0 = time.time()
+        cur = best = self.start
+        cc = bc = self.cost(cur)
+        self.history = [(1, round(self.base_cost, 4))]
+        first = self.evals
+        hot, cold, tick = 0.12, 0.0015, 0.0
+        rounds = 3                                              # 降溫三輪，每輪從目前最佳重新出發
+        idle = stuck = 0
+        while True:
+            now = time.time() - t0
+            done = now / seconds if max_evals is None else (self.evals - first) / float(max_evals)
+            if done >= 1 or stuck > 60 or (stop and stop()):
+                break
+            if progress and now >= tick:
+                tick = now + 0.25
+                progress(self, best, bc, min(1.0, done))
+            if idle > 1500:                                     # 附近都看過了：從最佳解大幅擾動再找
+                idle, stuck = 0, stuck + 1
+                cur = best
+                for _ in range(self.rng.randint(3, 12)):
+                    cur = self._move(cur) or cur
+                cc = self.cost(cur)
+                continue
+            phase = done * rounds
+            if int(phase) != getattr(self, "_round", 0):
+                self._round = int(phase)
+                cur, cc = best, bc
+            temp = hot * (0.45 ** int(phase)) * (cold / hot) ** (phase % 1)
+            new = self._move(cur)
+            if new is None:
+                idle += 1
+                continue
+            before = self.evals
+            nc = self.cost(new)
+            if self.evals > before:
+                idle = stuck = 0
+            else:                                               # 全部都看過了就提早結束
+                idle += 1
+            if nc <= cc or self.rng.random() < math.exp((cc - nc) / temp):
+                cur, cc = new, nc
+                if nc < bc - 1e-9:
+                    best, bc = new, nc
+                    self.history.append((self.evals, round(min(bc, self.base_cost), 4)))
+        self.improved = bc < self.base_cost - 1e-9
+        self.best_cost = min(bc, self.base_cost)
+        self.history.append((self.evals, round(self.best_cost, 4)))
+        if progress:
+            progress(self, best, bc, 1.0)
+        return self.to_plan(best) if self.improved else self.base
+
+    def to_plan(self, state):
+        rows, var = state
+        out, seen = [], Counter()
+        for line in rows:
+            letter = self.units[line[0][0]].kind[0][0].upper()
+            seen[letter] += 1
+            out.append(("%s%d" % (letter, seen[letter]), [self.units[ui].variants[var[ui]][k] for ui, k in line]))
+        return self.base._replace(rows=out)
+
+    def curve(self):
+        \"\"\"[(試過的擺法數, 綜合分數)]，起始擺法 = 100，越低越好。\"\"\"
+        return [[n, round(100.0 * c / self.base_cost, 1)] for n, c in self.history]
+
+    def picture(self, state):
+        return picture(self._measure(self._engine_rows(state)))
+
+
+def picture(m):
+    \"\"\"簡圖：外框與每段電晶體的位置（nm，y 向上）。\"\"\"
+    return {"view": [m["x0"], m["y0"], m["w"], m["h"]], "boxes": engine.boxes(m["placed"]), "wires": engine.wires(m)}
 """
 
 SOURCES["export"] = """\
@@ -2018,11 +2459,21 @@ def lvs(data, cell, circuit, tech):
 
 SOURCES["flow"] = """\
 \"\"\"整個流程的單一入口，CLI 與網頁共用。\"\"\"
-from . import LayoutError, cdl, engine, export, plan as planmod
+from . import LayoutError, cdl, engine, export, optimize as opt, plan as planmod
 
 
 def load_circuit(text, tech, cfg, top=None):
     return cdl.load(text, tech.models, top or None, cfg["w_is_total"], cfg["case_sensitive"])
+
+
+def base_plan(circuit, tech, cfg, text="", strict=False):
+    \"\"\"擺法文字（空白＝內建規則）→ (Plan, 調整紀錄, 要求的 BLOCK)。\"\"\"
+    if not text.strip():
+        return planmod.heuristic(circuit, tech, cfg), [], ()
+    plan = planmod.parse(text, circuit)
+    asked = plan.blocks
+    plan, notes = planmod.adapt(plan, circuit, tech, cfg, strict)
+    return plan, notes, asked
 
 
 def run(circuit, tech, cfg, text="", verify=True, strict=False):
@@ -2030,13 +2481,30 @@ def run(circuit, tech, cfg, text="", verify=True, strict=False):
 
     text 空白時用內建規則。strict=False 時會把擺法對齊到實際 CDL 並列出調整。
     \"\"\"
-    notes, asked = [], ()
-    if text.strip():
-        plan = planmod.parse(text, circuit)
-        asked = plan.blocks
-        plan, notes = planmod.adapt(plan, circuit, tech, cfg, strict)
-    else:
-        plan = planmod.heuristic(circuit, tech, cfg)
+    plan, notes, asked = base_plan(circuit, tech, cfg, text, strict)
+    return _emit(circuit, tech, cfg, plan, notes, asked, verify)
+
+
+def optimize(circuit, tech, cfg, text="", verify=True, strict=False, seconds=10.0, goal="balanced",
+             max_evals=None, progress=None, stop=None):
+    \"\"\"先最佳化擺放再輸出。text 有內容時以它為起點，保留匹配群組與指定的位置。\"\"\"
+    plan, notes, asked = base_plan(circuit, tech, cfg, text, strict)
+    s = opt.Search(circuit, tech, cfg, plan, bool(text.strip()), goal)
+
+    def size(st):
+        return {"width_um": st["width_um"], "height_um": st["height_um"], "area_um2": st["area_um2"],
+                "wire_um": round(sum(st["net_length_um"].values()), 1)}
+    before = size(engine.generate(circuit, tech, *planmod.resolve(plan, circuit, tech, cfg)[:3]).stats)
+    best = s.run(seconds, max_evals, progress, stop)
+    files, report, best = _emit(circuit, tech, cfg, best, notes, asked, verify)
+    report["optimize"] = {"goal": goal, "tried": s.evals, "improved": s.improved, "history": s.curve(), "before": before,
+                          "after": size(report["stats"])}
+    report["pictures"] = {"before": opt.picture(s.ref), "after": opt.picture(
+        engine.generate(circuit, tech, *planmod.resolve(best, circuit, tech, cfg)[:3], measure=True))}
+    return files, report, best
+
+
+def _emit(circuit, tech, cfg, plan, notes, asked, verify):
     rows, widths, pins, warnings = planmod.resolve(plan, circuit, tech, cfg)
     layout = engine.generate(circuit, tech, rows, widths, pins)
     cell = cfg["cell"] or circuit.name + "_auto"
@@ -2073,10 +2541,13 @@ SOURCES["server"] = """\
 \"\"\"本機網頁介面。只綁 127.0.0.1，不寫檔、不讀使用者指定的路徑。\"\"\"
 import base64
 import json
+import threading
+import time
+import uuid
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import LayoutError, flow, plan as planmod, prompt, resource
+from . import LayoutError, engine, flow, optimize as opt, plan as planmod, prompt, resource
 from .tech import Tech
 
 MAX_BODY = 20 * 1024 * 1024
@@ -2089,15 +2560,82 @@ def _obj(text, what):
         raise LayoutError("%s不是合法 JSON：%s" % (what, e))
 
 
+KIND = {"diff": "差動對", "cross": "交叉耦合對", "mirror": "電流鏡", "twin": "對稱元件", "inv": "反相器", "single": "單獨"}
+EXAMPLES = [("COMPARATOR", "動態比較器", "comparator", ""), ("INV", "反相器 INV", "inv", ""), ("OTA", "OTA 放大器", "ota", ""),
+            ("LOGIC", "邏輯閘", "logic", ""), ("OTA_AI", "OTA＋AI 平面圖", "ota", "ota_block")]
+
+
+class Job:
+    \"\"\"背景執行的最佳化。瀏覽器每次查詢都會更新 seen，太久沒人看就停止。\"\"\"
+    live = {}
+
+    def __init__(self, work):
+        self.state, self.result, self.error, self.halt = None, None, None, False
+        self.seen = time.time()
+        self.id = uuid.uuid4().hex
+        for k in [k for k, j in Job.live.items() if time.time() - j.seen > 120]:
+            Job.live.pop(k, None)
+        Job.live[self.id] = self
+        threading.Thread(target=self._run, args=(work,), daemon=True).start()
+
+    def _run(self, work):
+        try:
+            self.result = work(self._progress, lambda: self.halt or time.time() - self.seen > 15)
+        except LayoutError as e:
+            self.error = str(e)
+        except Exception as e:
+            self.error = "內部錯誤：%r" % e
+
+    def _progress(self, search, best, cost, done):
+        self.state = {"tried": search.evals, "done": round(done, 3), "history": search.curve() + [[search.evals, round(
+            100.0 * min(cost, search.base_cost) / search.base_cost, 1)]], "picture": search.picture(best)}
+
+
+def _result(circuit, tech, cfg, note, files, rep, plan):
+    svg = files.pop(rep["cell"] + ".svg").decode("utf-8")
+    return {"report": rep, "svg": svg, "improve": prompt.improve(circuit, tech, cfg, plan, rep, note),
+            "files": {k: base64.b64encode(v).decode("ascii") for k, v in files.items()}}
+
+
 def api(path, body):
     \"\"\"處理一個 API 請求，回傳可轉 JSON 的 dict。\"\"\"
     if not isinstance(body, dict):
         raise LayoutError("請求格式錯誤")
+    if path == "/api/job":
+        job = Job.live.get(str(body.get("id")))
+        if not job:
+            raise LayoutError("找不到這次的計算，請重新開始")
+        job.seen = time.time()
+        job.halt = job.halt or bool(body.get("stop"))
+        if job.error or job.result:
+            Job.live.pop(job.id, None)
+        if job.error:
+            raise LayoutError(job.error)
+        return {"state": job.state, "result": job.result}
     tech = Tech(_obj(body.get("tech"), "製程檔"))
     cfg = planmod.settings(_obj(body.get("settings"), "設定"))
     circuit = flow.load_circuit(str(body.get("cdl", "")), tech, cfg, str(body.get("top") or "") or None)
     note = str(body.get("note") or "")
     text = str(body.get("place") or "")
+    strict = bool(body.get("strict"))
+    if path == "/api/look":                                     # 認電路 + 起始擺法簡圖
+        plan, notes, _ = flow.base_plan(circuit, tech, cfg, text, strict)
+        m = engine.generate(circuit, tech, *planmod.resolve(plan, circuit, tech, cfg)[:3], measure=True)
+        return {"name": circuit.name, "changes": notes, "picture": opt.picture(m), "ports": len(circuit.ports),
+                "devices": [[d.name, d.type, d.w / 1000.0, d.l / 1000.0, d.d, d.g, d.s, d.b] for d in circuit.devices],
+                "groups": [[k, KIND[k], [x.name for x in ds]] for k, ds in planmod.analyze(circuit)],
+                "ai": bool(text.strip())}
+    if path == "/api/start":
+        goal = str(body.get("goal") or "balanced")
+        try:
+            seconds = float(body.get("seconds") or 10)
+        except (TypeError, ValueError):
+            seconds = 0
+        if goal not in opt.GOALS or not 1 <= seconds <= 600:
+            raise LayoutError("最佳化目標或時間不正確（1~600 秒）")
+        flow.base_plan(circuit, tech, cfg, text, strict)         # 有錯立刻回報
+        return {"id": Job(lambda progress, stop: _result(circuit, tech, cfg, note, *flow.optimize(
+            circuit, tech, cfg, text, strict=strict, seconds=seconds, goal=goal, progress=progress, stop=stop))).id}
     if path == "/api/rule":
         return {"place": planmod.dump(planmod.heuristic(circuit, tech, cfg))}
     if path == "/api/prompt":
@@ -2105,10 +2643,7 @@ def api(path, body):
             return {"prompt": prompt.fix(circuit, tech, cfg, text, str(body["error"]), note)}
         return {"prompt": prompt.first(circuit, tech, cfg, note)}
     if path == "/api/run":
-        files, rep, plan = flow.run(circuit, tech, cfg, text, strict=bool(body.get("strict")))
-        svg = files.pop(rep["cell"] + ".svg").decode("utf-8")
-        return {"report": rep, "svg": svg, "improve": prompt.improve(circuit, tech, cfg, plan, rep, note),
-                "files": {k: base64.b64encode(v).decode("ascii") for k, v in files.items()}}
+        return _result(circuit, tech, cfg, note, *flow.run(circuit, tech, cfg, text, strict=strict))
     return None
 
 
@@ -2137,9 +2672,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/":
             self._send(200, resource("laker_autolayout", "web.html").encode("utf-8"), "text/html; charset=utf-8")
         elif self.path == "/api/example":
-            self._json(200, {"cdl": {k: resource("examples", k.lower() + ".cdl") for k in ("INV", "OTA", "LOGIC")},
-                             "place": {k: resource("examples", k.lower() + "_place.txt") for k in ("INV", "OTA")},
-                             "plan2d": resource("examples", "ota_block.txt"),
+            self._json(200, {"examples": [{"id": i, "name": n, "cdl": resource("examples", c + ".cdl"),
+                                           "place": resource("examples", p + ".txt") if p else ""} for i, n, c, p in EXAMPLES],
                              "tech": resource("tech", "demo180.json"),
                              "settings": resource("examples", "settings.json")})
         else:
@@ -2219,8 +2753,18 @@ def _write(path, data):
     print("  寫出 %s" % path)
 
 
-def _run(circuit, tech, cfg, text, out, verify=True, strict=False):
-    files, rep, plan = flow.run(circuit, tech, cfg, text, verify, strict)
+def _show(search, best, cost, done):
+    print("\\r  搜尋中 %3d%%  已試 %d 種擺法  分數 %.1f（起始 100，越低越好）" % (
+        100 * done, search.evals, 100 * min(cost, search.base_cost) / search.base_cost), end="", file=sys.stderr, flush=True)
+
+
+def _run(circuit, tech, cfg, text, out, verify=True, strict=False, seconds=0, goal="balanced"):
+    if seconds:
+        files, rep, plan = flow.optimize(circuit, tech, cfg, text, verify, strict, seconds, goal, progress=_show)
+        print(file=sys.stderr)
+        rep.pop("pictures")
+    else:
+        files, rep, plan = flow.run(circuit, tech, cfg, text, verify, strict)
     os.makedirs(out, exist_ok=True)
     for n, d in files.items():
         _write(os.path.join(out, n), d)
@@ -2230,6 +2774,11 @@ def _run(circuit, tech, cfg, text, out, verify=True, strict=False):
     s, v = rep["stats"], rep["verify"]
     print("%s：%d 顆元件、%d fingers，%.2f x %.2f um，%d 條 net 已接線"
           % (rep["cell"], s["devices"], s["fingers"], s["width_um"], s["height_um"], s["nets_routed"]))
+    if seconds:
+        o = rep["optimize"]
+        print("  最佳化：試了 %d 種擺法，面積 %.1f → %.1f um2，線長 %.0f → %.0f um%s" % (
+            o["tried"], o["before"]["area_um2"], o["after"]["area_um2"], o["before"]["wire_um"], o["after"]["wire_um"],
+            "" if o["improved"] else "（起始擺法已是找到的最佳）"))
     for n in rep["plan_changes"]:
         print("  擺法已依實際 CDL 調整：" + n)
     for b in rep["floorplan"]:
@@ -2264,6 +2813,8 @@ def main(argv=None):
     p.add_argument("-p", "--place", metavar="FILE", help="擺法文字檔，可直接存模型的整段回覆；- 表示從標準輸入讀（省略＝內建規則）")
     p.add_argument("--strict", action="store_true", help="擺法與 CDL 有出入就報錯，不自動調整")
     p.add_argument("--no-verify", action="store_true")
+    p.add_argument("--optimize", type=float, metavar="秒", help="自動搜尋更好擺法的時間；0＝照擺法不動（預設：有 -p 時 0，沒有時 10）")
+    p.add_argument("--goal", choices=["balanced", "area", "wire"], default="balanced", help="最佳化目標：平衡 / 面積 / 線長")
     p.add_argument("-o", "--out", default="out", help="輸出資料夾")
     p = sub.add_parser("ui", help="開啟本機網頁介面")
     p.add_argument("--port", type=int, default=8765)
@@ -2304,7 +2855,10 @@ def main(argv=None):
                     text = f.read()
             if not text.strip():
                 raise LayoutError("擺法文字是空的")
-        return _run(circuit, tech, cfg, text, a.out, not a.no_verify, a.strict)
+        seconds = a.optimize if a.optimize is not None else 0 if a.place else 10
+        if not 0 <= seconds <= 86400:
+            raise LayoutError("--optimize 秒數不正確")
+        return _run(circuit, tech, cfg, text, a.out, not a.no_verify, a.strict, seconds, a.goal)
     except LayoutError as e:
         print("錯誤：%s" % e, file=sys.stderr)
     except OSError as e:
@@ -2321,103 +2875,174 @@ RESOURCES["laker_autolayout/web.html"] = """\
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Laker 自動擺放接線</title>
 <style>
-:root{--bg:#f4f5f3;--card:#fff;--ink:#1d2420;--sub:#5d6862;--line:#d6dbd7;--go:#0f6b4f;--bad:#b3261e;--warn:#8a5a00}
-@media(prefers-color-scheme:dark){:root{--bg:#141816;--card:#1d2320;--ink:#e6ebe8;--sub:#9aa69f;--line:#343d38;--go:#4fc79c;--bad:#ff8a80;--warn:#e5b454}}
-*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,"Noto Sans TC",sans-serif}
-header{padding:16px 20px 4px}h1{font-size:20px;margin:0}header p{margin:2px 0;color:var(--sub)}
-main{display:grid;grid-template-columns:minmax(330px,440px) minmax(0,1fr);gap:16px;padding:12px 20px 24px}
-@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
-section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:14px}
-h2{font-size:15px;margin:0 0 8px}label{display:block;font-size:13px;color:var(--sub);margin:8px 0 3px}
-textarea,select,input[type=text],input[type=number]{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:7px;font:13px/1.45 ui-monospace,Consolas,monospace}
-textarea{min-height:150px;resize:vertical}.two{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
-button,a.dl{font:inherit;padding:7px 13px;border-radius:5px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-block;margin:8px 6px 0 0}
-button.go{background:var(--go);border-color:var(--go);color:var(--bg);font-weight:600}button:disabled{opacity:.5;cursor:wait}
-:focus-visible{outline:2px solid var(--go);outline-offset:2px}
-.note{font-size:13px;color:var(--sub);margin:6px 0 0}#msg{white-space:pre-wrap;margin:8px 0 0}#msg.bad{color:var(--bad)}
-#view svg{width:100%;height:auto;max-height:70vh;border:1px solid var(--line);display:block}
-.ok{color:var(--go);font-weight:600}.no{color:var(--bad);font-weight:600}.warn{color:var(--warn)}
-#layers label{display:inline-block;margin:0 10px 4px 0;color:var(--ink)}ul{margin:6px 0;padding-left:20px}summary{cursor:pointer}
-table{border-collapse:collapse;font-size:13px;margin:8px 0}td,th{border:1px solid var(--line);padding:3px 9px;text-align:left}
-.empty{color:var(--sub);padding:40px 0;text-align:center}
+:root{--bg:#f9f9f9;--card:#fff;--ink:#191919;--sub:#666;--line:#e7e7e7;--axis:#c2c2c2;--wire:#dadada;--go:#1b64be;--onGo:#fff;--good:#006c10;--bad:#b3261e;--warn:#8a5a00;--rest:#7d858c;--restInk:#fff;
+--c1:#257de0;--c2:#f47230;--c3:#00b894;--c4:#f2a600;--c5:#ee7fac;--c6:#008a17;--c7:#6a4ce2;--c8:#ec4647}
+@media(prefers-color-scheme:dark){:root{--bg:#0b0b0b;--card:#191919;--ink:#efefef;--sub:#9c9c9c;--line:#303030;--axis:#474747;--wire:#3d3d3d;--go:#6aabf1;--onGo:#0b0b0b;--good:#53c556;--bad:#ff8a80;--warn:#e5b454;--rest:#6b737a;--restInk:#fff;
+--c1:#338ced;--c2:#e76624;--c3:#00a888;--c4:#d28e05;--c5:#e24d8b;--c6:#0aac23;--c7:#9887ef;--c8:#eb6263}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Noto Sans TC","Microsoft JhengHei",sans-serif}
+header{padding:20px 24px 4px}h1{font-size:24px;margin:0}header p{margin:2px 0 0;color:var(--sub)}
+main{display:grid;grid-template-columns:320px minmax(0,1fr);gap:20px;padding:14px 24px 32px;align-items:start}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr);padding:12px 14px}header{padding:14px 14px 0}}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+h2{font-size:16px;margin:0 0 8px}.step{margin-bottom:20px}
+button,a.dl,.pick{font:inherit;padding:7px 12px;border-radius:7px;border:1px solid var(--axis);background:var(--card);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-block}
+button:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid var(--go);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}[aria-pressed=true]{border-color:var(--go);box-shadow:inset 0 0 0 1px var(--go);font-weight:600}
+.go{width:100%;background:var(--go);border-color:var(--go);color:var(--onGo);font-size:18px;font-weight:700;padding:13px}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}.pick:focus-within{outline:2px solid var(--go)}
+.note{font-size:14px;color:var(--sub);margin:6px 0 0}.bad{color:var(--bad)}.good{color:var(--good)}.warn{color:var(--warn)}
+#msg{white-space:pre-wrap;margin-top:8px}
+details{border-top:1px solid var(--line);padding:10px 0}summary{cursor:pointer;font-weight:600}
+label{display:block;font-size:14px;color:var(--sub);margin:8px 0 3px}
+textarea,input[type=text],input[type=number]{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--axis);border-radius:6px;padding:7px;font:13px/1.45 ui-monospace,Consolas,monospace}
+textarea{min-height:140px;resize:vertical}
+#kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:14px}
+.k b{display:block;font-size:28px;line-height:1.2;font-weight:650}.k span{font-size:14px;color:var(--sub)}.k i{font-style:normal;font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:8px}
+#stage{position:relative}#stage svg{width:100%;height:auto;max-height:66vh;display:block}
+#sim rect.d{transition:x .3s,y .3s,width .3s,height .3s;stroke:var(--card);stroke-width:2;vector-effect:non-scaling-stroke}#sim text{pointer-events:none;fill:#fff;font-weight:600}
+#sim g.dim{opacity:.25}@media(prefers-reduced-motion:reduce){#sim rect.d{transition:none}}
+#tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--card);border-radius:6px;padding:6px 9px;font-size:13px;white-space:pre;z-index:2}
+#legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;margin:10px 0 0}#legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--k);margin-right:6px;vertical-align:-1px}
+#layers label{display:inline-block;margin:0 12px 4px 0;color:var(--ink)}#curve{margin-top:16px;position:relative}#curve svg{width:100%;height:120px;display:block}
+.dls{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.dls .main{background:var(--go);border-color:var(--go);color:var(--onGo);font-weight:700}
+table{border-collapse:collapse;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:4px 12px 4px 0;text-align:left}.scroll{overflow-x:auto}
 </style></head><body>
-<header><h1>Laker 自動擺放接線</h1><p>設定 CDL 與參數 → 複製提示詞給你慣用的 AI → 貼回擺法文字 → 產生 Laker 用的 layout</p></header>
-<main><div>
-<section><h2>1. CDL 與參數</h2>
-<label for="ex">範例</label><select id="ex"></select>
-<label for="cdl">CDL 網表</label><textarea id="cdl" spellcheck="false"></textarea>
-<input type="file" id="cdlf" aria-label="載入 CDL 檔案">
-<div class="two">
-<div><label for="top">Top cell（空白＝自動）</label><input type="text" id="top"></div>
-<div><label for="s_cell">輸出 cell 名稱</label><input type="text" id="s_cell"></div>
-<div><label for="s_lib">Laker library</label><input type="text" id="s_lib"></div>
-<div><label for="s_max_finger_w">Finger 最大 W (um)</label><input type="number" id="s_max_finger_w" min="0" step="any"></div>
-<div><label for="s_max_row_width">每列寬度上限 (um)</label><input type="number" id="s_max_row_width" min="0" step="any"></div>
-<div><label for="nets">線寬 net=um，逗號分隔</label><input type="text" id="nets"></div></div>
-<label><input type="checkbox" id="s_w_is_total"> CDL 的 W 是所有 finger 的總寬（不勾＝單一 finger 寬）</label>
-<details><summary>製程檔（layer 名稱與 design rule）</summary>
-<textarea id="tech" spellcheck="false" style="min-height:260px" aria-label="製程檔 JSON"></textarea>
-<input type="file" id="techf" aria-label="載入製程檔"><p class="note">預設是示範規則，不是真實 PDK。實際使用請換成你的製程數值。</p></details>
-</section>
-<section><h2>2. 擺法文字</h2>
-<label for="note">給 AI 的額外要求（選填）</label><textarea id="note" style="min-height:52px" placeholder="例：輸入對放中間、輸出從右邊出"></textarea>
-<button id="b_prompt">複製提示詞給 AI</button>
-<p class="note">本工具不連網。提示詞含電路內容與格式說明，貼到哪個模型由你決定。</p>
-<label for="place">貼上 AI 的回覆（可整段貼上；空白＝內建規則）</label><textarea id="place" spellcheck="false" style="min-height:240px" placeholder="ROW P1 : M3 M4 M4 M3
-ROW N1 : _ M1 M2 M2 M1 _
-NET VDD 1.0
-PIN INP left"></textarea>
-<input type="file" id="placef" aria-label="載入擺法文字">
-<label><input type="checkbox" id="strict"> 嚴格模式：擺法與 CDL 有出入就報錯，不自動調整</label>
-<button id="b_run" class="go">產生 layout</button><button id="b_rule">填入內建擺法</button>
-<div id="msg" role="status"></div><button id="b_fix" hidden>複製錯誤給 AI 修正</button>
-<details><summary>格式速查</summary><p class="note">
-ROW 名稱 : 元件…　一行一列，由上到下、由左到右；一個名稱＝一根 finger<br>
-M1*4 重複　(M1 M2)*2 整段重複　| 分群組　+ 插 tap　_ 群組兩端加 dummy poly<br>
-@30% 之後的群組放在寬度 30% 處　ASPECT 1:1 整體長寬比<br>
-BLOCK 名稱 x=30 y=40 w=40 h=20 : 元件… / 元件…　平面圖比例，左上角為原點（取代 ROW）<br>
-NET 名稱 線寬um　PIN 名稱 left/right/top/bottom 位置%　NOTE 說明</p></details></section>
-</div><div>
-<section><h2>3. 結果</h2><div id="rep"></div><div id="layers"></div><div id="view"><p class="empty">按「產生 layout」，版圖會顯示在這裡。</p></div></section>
-</div></main>
+<header><h1>Laker 自動擺放接線</h1><p>給它電路，它會自動試上千種擺法、每種都接好線，挑出最好的一種讓你放進 Laker。</p></header>
+<main><section>
+<div class="step"><h2>1. 選電路</h2><div class="chips" id="exs"></div>
+<p style="margin:10px 0 0"><label class="pick" style="display:inline-block;margin:0;color:var(--ink);font-size:16px"><input type="file" id="cdlf">開啟我的 CDL 檔…</label></p>
+<p class="note" id="about"></p></div>
+<div class="step"><h2>2. 想要什麼</h2><div class="chips" id="goals"><button data-v="balanced" aria-pressed="true">平衡</button><button data-v="area" aria-pressed="false">面積最小</button><button data-v="wire" aria-pressed="false">線最短</button></div>
+<p class="note">計算時間</p><div class="chips" id="times"><button data-v="5" aria-pressed="false">5 秒</button><button data-v="15" aria-pressed="true">15 秒</button><button data-v="60" aria-pressed="false">1 分鐘</button><button data-v="300" aria-pressed="false">5 分鐘</button></div></div>
+<button id="b_go" class="go">開始自動擺放</button><button id="b_stop" class="go" hidden>停止，用目前最好的</button>
+<div id="msg" role="status" class="note"></div><button id="b_fix" hidden>複製錯誤給 AI 修正</button>
+<div style="height:16px"></div>
+<details id="d_ai"><summary>用 AI 的擺法當起點</summary>
+<p class="note">按下複製，貼給你慣用的 AI，再把它的整段回覆貼回來。提示詞含電路內容，本工具自己不連網。</p>
+<label for="note">想跟 AI 說的要求（選填）</label><input type="text" id="note" placeholder="例：輸入對放中間、輸出從右邊出">
+<p><button id="b_prompt">複製提示詞</button></p>
+<label for="place">AI 的回覆</label><textarea id="place" spellcheck="false" placeholder="貼在這裡。空白＝由電腦自己決定"></textarea>
+<label><input type="checkbox" id="exact"> 完全照 AI 的擺法，不要再調整</label>
+<label><input type="checkbox" id="strict"> 擺法與電路有出入就報錯</label></details>
+<details><summary>電路內容（CDL）</summary><label for="cdl">可直接修改或貼上</label><textarea id="cdl" spellcheck="false" style="min-height:220px"></textarea>
+<label for="top">Top cell（空白＝自動）</label><input type="text" id="top">
+<label><input type="checkbox" id="s_w_is_total"> W 是所有 finger 的總寬</label></details>
+<details><summary>輸出與製程設定</summary>
+<label for="s_lib">Laker library</label><input type="text" id="s_lib"><label for="s_cell">輸出 cell 名稱（空白＝自動）</label><input type="text" id="s_cell">
+<label for="s_max_finger_w">單一 finger 最大寬度 (um)</label><input type="number" id="s_max_finger_w" min="0" step="any">
+<label for="s_max_row_width">每列寬度上限 (um)</label><input type="number" id="s_max_row_width" min="0" step="any">
+<label for="nets">線寬 net=um，逗號分隔</label><input type="text" id="nets">
+<label for="tech">製程檔（layer 名稱與 design rule）</label><textarea id="tech" spellcheck="false"></textarea><input type="file" id="techf" aria-label="載入製程檔">
+<p class="note">預設是示範規則，不是真實 PDK，實際使用請換成你的製程。</p></details>
+</section><section>
+<div id="kpi"></div>
+<div class="bar"><div class="chips" id="tabs"></div><span class="note" id="cap" style="margin:0"></span></div>
+<div id="layers"></div><div id="stage"><div id="sim"></div><div id="real" hidden></div><div id="tip" hidden></div></div>
+<div id="legend"></div><div class="dls" id="dls"></div><div id="curve" hidden></div><div id="more"></div>
+</section></main>
 <script>
-const $=i=>document.getElementById(i);let base={};
-const NUM=['max_finger_w','max_row_width'];
+const $=i=>document.getElementById(i),NS='http://www.w3.org/2000/svg';let base={},look=null,color={},pics={},busy=false,improve='',urls=[],seq=0;
+function el(t,txt,c){const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e}
+function sv(t,a,txt){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;return e}
+const nf=(x,d=0)=>Number(x).toLocaleString('zh-TW',{maximumFractionDigits:d});
+function say(t,bad){$('msg').textContent=t;$('msg').className='note'+(bad?' bad':'')}
 function settings(){const s={...base,lib:$('s_lib').value.trim(),cell:$('s_cell').value.trim(),w_is_total:$('s_w_is_total').checked,net_width:{}};
- for(const k of NUM)s[k]=Number($('s_'+k).value);
+ for(const k of['max_finger_w','max_row_width'])s[k]=Number($('s_'+k).value);
  for(const p of $('nets').value.split(/[,，]/).filter(x=>x.trim())){const i=p.lastIndexOf('=');if(i<1)throw Error('線寬格式應為 net=um：'+p);s.net_width[p.slice(0,i).trim()]=Number(p.slice(i+1))}
  return JSON.stringify(s)}
-function say(t,bad){$('msg').textContent=t;$('msg').className=bad?'bad':''}
-async function call(path,extra={}){const bs=document.querySelectorAll('button');bs.forEach(b=>b.disabled=true);
- try{const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cdl:$('cdl').value,tech:$('tech').value,settings:settings(),top:$('top').value.trim(),note:$('note').value,place:$('place').value,...extra})});
-  const j=await r.json();if(!r.ok)throw Error(j.error);return j}
- catch(e){say(e.message==='Failed to fetch'?'連不到本機服務，請確認終端機裡的程式還在執行':e.message,true);return null}
- finally{bs.forEach(b=>b.disabled=false)}}
-let lastErr='',improve='';
-async function copy(text,ok){try{await navigator.clipboard.writeText(text);say(ok)}catch{const t=el('textarea',text);t.readOnly=true;$('msg').replaceChildren('無法存取剪貼簿，請自行複製：',t);$('msg').className='';t.select()}}
-$('b_prompt').onclick=async()=>{const j=await call('/api/prompt');if(j)copy(j.prompt,'提示詞已複製，貼給 AI 後把整段回覆貼到下方')};
-$('b_fix').onclick=async()=>{const j=await call('/api/prompt',{error:lastErr});if(j){$('b_fix').hidden=true;copy(j.prompt,'已複製錯誤與上一版擺法，貼給 AI 修正')}};
-$('b_rule').onclick=async()=>{const j=await call('/api/rule');if(j){$('place').value=j.place;say('已填入內建擺法，可直接修改')}};
-function el(t,txt,c){const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e}
-let urls=[];
-$('b_run').onclick=async()=>{say('擺放、接線、檢查中…');$('b_fix').hidden=true;const j=await call('/api/run',{strict:$('strict').checked});if(!j){lastErr=$('msg').textContent;$('b_fix').hidden=!$('place').value.trim();return}say('完成');improve=j.improve;
- const r=j.report,s=r.stats,box=$('rep');box.replaceChildren();
- box.append(el('p',`${r.cell}：${s.width_um} × ${s.height_um} um，${s.devices} 顆元件、${s.fingers} fingers，${s.nets_routed} 條 net 全部接線`));
- if(r.verify){const v=r.verify,p=el('p');p.append(el('span','DRC '+(v.drc_clean?'通過':'違規 '+JSON.stringify(v.drc_violations)),v.drc_clean?'ok':'no'),'　',el('span','LVS '+(v.lvs_match?'一致':'不一致 '+v.lvs_messages.join('；')),v.lvs_match?'ok':'no'));box.append(p,el('p','以製程檔的規則自我檢查，投片前仍須跑正式的 DRC / LVS deck。','note'))}
- if(r.plan_changes.length){box.append(el('p','擺法已依實際 CDL 調整：'));const u=el('ul');r.plan_changes.forEach(w=>u.append(el('li',w)));box.append(u)}
- if(!$('place').value.trim())$('place').value=r.plan;
- if(r.floorplan.length){const t=el('table'),h=el('tr');['區塊','要求 x y w h (%)','實際 (%)','中心偏差 (%)'].forEach(x=>h.append(el('th',x)));t.append(h);r.floorplan.forEach(b=>{const q=el('tr');[b.block,b.want.join('  '),(b.got||['無']).join('  '),(b.center_off||['無']).join('  ')].forEach(x=>q.append(el('td',x)));t.append(q)});box.append(t)}
- if(r.warnings.length){const u=el('ul',null,'warn');r.warnings.forEach(w=>u.append(el('li',w)));box.append(u)}
- urls.forEach(URL.revokeObjectURL);urls=[];
- for(const[n,b]of Object.entries(j.files)){const a=el('a','下載 '+n,'dl');const u=URL.createObjectURL(new Blob([Uint8Array.from(atob(b),c=>c.charCodeAt(0))]));urls.push(u);a.href=u;a.download=n;box.append(a)}
- const ib=el('button','複製結果請 AI 改進');ib.onclick=()=>copy(improve,'已複製目前擺法與實際結果，貼給 AI 後把新版貼回來');box.append(ib);
- box.append(el('p',`在 Laker 的 Tcl 訊息列執行： source ${r.cell}.tcl`,'note'));
- const d=new DOMParser().parseFromString(j.svg,'image/svg+xml').documentElement;$('view').replaceChildren(document.importNode(d,true));
- const L=$('layers');L.replaceChildren();$('view').querySelectorAll('g[data-layer]').forEach(g=>{const l=el('label'),c=el('input');c.type='checkbox';c.checked=true;c.onchange=()=>g.style.display=c.checked?'':'none';l.append(c,' '+g.dataset.layer);L.append(l)})};
-function file(i,t){$(i).onchange=async e=>{if(e.target.files[0])$(t).value=await e.target.files[0].text()}}
-file('cdlf','cdl');file('techf','tech');file('placef','place');
-fetch('/api/example').then(r=>r.json()).then(j=>{for(const k in j.cdl)$('ex').append(new Option(k==='INV'?'INV 反相器 DEMO':k,k));$('ex').append(new Option('OTA（平面圖比例）','OTA2'));$('ex').onchange=()=>{$('cdl').value=j.cdl[$('ex').value];const v=$('ex').value;if(v==='OTA2'){$('cdl').value=j.cdl.OTA}$('place').value=v==='OTA2'?j.plan2d:j.place[v]||'';$('s_cell').value='';$('top').value=''};$('ex').onchange();$('tech').value=j.tech;base=JSON.parse(j.settings);
- base.cell='';for(const k of['lib',...NUM])$('s_'+k).value=base[k];$('s_w_is_total').checked=base.w_is_total;$('nets').value='VDD=1, VSS=1'});
+async function call(path,extra={},own){const b=own||{cdl:$('cdl').value,tech:$('tech').value,settings:settings(),top:$('top').value.trim(),note:$('note').value,place:$('place').value,strict:$('strict').checked,...extra};
+ let r;try{r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)})}catch{throw Error('連不到本機程式，請確認終端機裡的程式還在執行')}
+ const j=await r.json();if(!r.ok)throw Error(j.error);return j}
+function fail(e){say(e.message,true);$('b_fix').hidden=!$('place').value.trim()}
+async function copy(text,ok){try{await navigator.clipboard.writeText(text);say(ok)}catch{const t=el('textarea',text);t.readOnly=true;$('msg').replaceChildren('無法存取剪貼簿，請自行複製：',t);t.select()}}
+function choice(id){$(id).onclick=e=>{const b=e.target.closest('button');if(b)$(id).querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))}}
+const chosen=id=>$(id).querySelector('[aria-pressed=true]').dataset.v;choice('goals');choice('times');
+
+/* ---- 簡圖：一塊＝一段電晶體 ---- */
+let info={};
+function draw(p){const[x0,y0,w,h]=p.view,box=$('sim');let s=box.firstChild;const f=Math.max(w,h*1.4)/70,pad=f*1.5;
+ if(!s){s=sv('svg',{role:'img','aria-label':'電晶體位置簡圖'});s.append(sv('rect',{class:'frame',fill:'none',stroke:'var(--axis)','stroke-width':1,'vector-effect':'non-scaling-stroke'}),sv('g',{class:'w'}));box.append(s)}
+ s.setAttribute('viewBox',[x0-pad,-y0-h-pad,w+2*pad,h+2*pad].join(' '));
+ const fr=s.querySelector('.frame');fr.setAttribute('x',x0);fr.setAttribute('y',-y0-h);fr.setAttribute('width',w);fr.setAttribute('height',h);
+ s.querySelector('.w').replaceChildren(...p.wires.map(([n,a,b,c,e])=>sv('rect',{'data-n':n,x:a,y:-e,width:c-a,height:e-b,fill:'var(--wire)'})));
+ const old={};s.querySelectorAll('g[data-k]').forEach(g=>old[g.dataset.k]=g);const n={};
+ for(const[d,a,b,c,e]of p.boxes){n[d]=(n[d]||0)+1;const k=d+'#'+n[d];let g=old[k];delete old[k];
+  if(!g){g=sv('g',{'data-k':k,'data-d':d});g.append(sv('rect',{class:'d',rx:f/5,fill:color[d]||'var(--rest)'}),sv('text',{'text-anchor':'middle','dominant-baseline':'central'},d));if(!color[d])g.lastChild.style.fill='var(--restInk)';s.append(g)}
+  const m=140,r=g.firstChild,t=g.lastChild,W=c-a+2*m,H=e-b;r.setAttribute('x',a-m);r.setAttribute('y',-e);r.setAttribute('width',W);r.setAttribute('height',H);
+  const up=W<H*.8,len=up?H:W,z=Math.min(f*1.5,(up?W:H)*.8,len*.92/(d.length*.62));t.setAttribute('font-size',z);t.style.display=z<f*.45?'none':'';
+  t.setAttribute('transform',`translate(${(a+c)/2} ${-(b+e)/2})`+(up?' rotate(-90)':''))}
+ Object.values(old).forEach(g=>g.remove())}
+$('sim').onpointermove=e=>{const g=e.target.closest('g[data-d]'),t=$('tip'),on=g&&info[g.dataset.d]?info[g.dataset.d].slice(4,7):[];$('sim').querySelectorAll('.w rect').forEach(w=>w.style.fill=on.includes(w.dataset.n)?'var(--ink)':'');$('sim').querySelectorAll('g[data-d]').forEach(x=>x.classList.toggle('dim',!!g&&!mate(x.dataset.d,g.dataset.d)));
+ t.hidden=!g;if(!g)return;const d=info[g.dataset.d],r=$('stage').getBoundingClientRect();if(!d){t.hidden=true;return}
+ t.textContent=`${d[0]}　${d[1]==='pmos'?'PMOS':'NMOS'}\\nW ${d[2]} / L ${d[3]} um\\nD ${d[4]}　G ${d[5]}\\nS ${d[6]}　B ${d[7]}`+(d.g?`\\n${d.g[1]}：${d.g[2].join('、')}`:'');
+ t.style.left=Math.max(0,Math.min(e.clientX-r.left+14,r.width-t.offsetWidth))+'px';t.style.top=(e.clientY-r.top+14)+'px'};
+$('sim').onpointerleave=()=>{$('sim').querySelectorAll('.w rect').forEach(w=>w.style.fill='');$('tip').hidden=true;$('sim').querySelectorAll('.dim').forEach(x=>x.classList.remove('dim'))};
+const mate=(a,b)=>a===b||(info[a]&&info[a].g&&info[a].g===info[b].g);
+function kpis(list){$('kpi').replaceChildren(...list.map(([v,l,x,c])=>{const k=el('div',null,'k');k.append(el('span',l),el('b',v));if(x)k.append(el('i',x,c));return k}))}
+function tabs(names,on){$('tabs').replaceChildren(...names.map(([k,n])=>{const b=el('button',n);b.dataset.v=k;b.setAttribute('aria-pressed',k===on);b.onclick=()=>show(k);return b}));show(on)}
+const CAP={start:'還沒開始計算的起始擺法',live:'目前找到最好的擺法',before:'起始擺法',after:'電腦找到的擺法',real:'真正會畫進 Laker 的圖形'};
+function show(k){$('tabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===k));const real=k==='real';$('real').hidden=!real;$('layers').hidden=!real;$('sim').hidden=real;$('legend').hidden=real;$('cap').textContent=CAP[k];if(!real&&pics[k])draw(pics[k])}
+
+/* ---- 分數曲線 ---- */
+function curve(h){const c=$('curve');c.hidden=h.length<2||h[h.length-1][0]<50;if(c.hidden)return;const W=c.clientWidth||600,H=120,L=36,R=56,T=10,B=22,n=h[h.length-1][0],lo=Math.min(...h.map(p=>p[1])),y0=Math.min(95,Math.floor(lo/5)*5);
+ const X=v=>L+(W-L-R)*v/n,Y=v=>T+(H-T-B)*(100-v)/(100-y0),s=sv('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':`綜合分數由 100 降到 ${lo}`});
+ for(const v of[100,y0]){s.append(sv('line',{x1:L,x2:W-R,y1:Y(v),y2:Y(v),stroke:'var(--line)'}),sv('text',{x:L-6,y:Y(v)+4,'text-anchor':'end','font-size':12,fill:'var(--sub)'},v))}
+ let d='';h.forEach(([a,b],i)=>{d+=i?`H${X(a)}V${Y(b)}`:`M${X(a)} ${Y(b)}`});const last=h[h.length-1];
+ s.append(sv('path',{d,fill:'none',stroke:'var(--c1)','stroke-width':2,'stroke-linejoin':'round'}),sv('circle',{cx:X(n),cy:Y(last[1]),r:4,fill:'var(--c1)',stroke:'var(--card)','stroke-width':2}),sv('text',{x:X(n)+9,y:Y(last[1])+4,'font-size':13,fill:'var(--ink)'},last[1]),
+  sv('text',{x:W-R,y:H-4,'text-anchor':'end','font-size':12,fill:'var(--sub)'},`試過 ${nf(n)} 種`));
+ const hair=sv('line',{y1:T,y2:H-B,stroke:'var(--axis)',visibility:'hidden'});s.append(hair);const read=el('span');const head=el('div','綜合分數（起始＝100，越低越好）','note');head.append('　',read);c.replaceChildren(head,s);
+ s.onpointermove=e=>{const r=s.getBoundingClientRect(),v=Math.max(0,Math.min(n,((e.clientX-r.left)*W/r.width-L)/(W-L-R)*n));let q=h[0];for(const p of h)if(p[0]<=v)q=p;hair.setAttribute('x1',X(v));hair.setAttribute('x2',X(v));hair.setAttribute('visibility','visible');read.textContent=`第 ${nf(v)} 種時：${q[1]}`};
+ s.onpointerleave=()=>{hair.setAttribute('visibility','hidden');read.textContent=''}}
+
+/* ---- 看電路 ---- */
+async function peek(){const id=++seq;try{const j=await call('/api/look');if(id!==seq||busy)return;look=j;info={};color={};const lg=[];let k=0;
+  j.devices.forEach(d=>info[d[0]]=d);j.groups.forEach(g=>{if(g[0]==='single'||g[0]==='inv')return;k++;const c=k<=8?`var(--c${k})`:null;g[2].forEach(n=>{info[n].g=g;if(c)color[n]=c});if(c){const s=el('span',`${g[1]} ${g[2].join('、')}`);s.style.setProperty('--k',c);lg.push(s)}});
+  const s=el('span',k?'其他電晶體':'電晶體'),w=el('span','金屬走線（滑到電晶體上會標出它的線）');s.style.setProperty('--k','var(--rest)');w.style.setProperty('--k','var(--wire)');$('legend').replaceChildren(...lg,s,w);
+  $('about').textContent=`${j.name}：${j.devices.length} 顆電晶體`+(k?`，認出 ${k} 組需要對稱的元件`:'');
+  $('sim').replaceChildren();$('real').replaceChildren();$('dls').replaceChildren();$('more').replaceChildren();$('curve').hidden=true;$('b_fix').hidden=true;say(j.changes.length?'擺法已依電路調整：\\n'+j.changes.join('\\n'):'');
+  const v=j.picture.view;pics={start:j.picture};tabs([['start',j.ai?'AI 的擺法':'起始擺法']],'start');
+  kpis([[nf(v[2]*v[3]/1e6),'起始面積 (um²)'],[`${nf(v[2]/1000,1)} × ${nf(v[3]/1000,1)}`,'起始大小 (um)'],[String(j.devices.length),'電晶體']])}
+ catch(e){if(id===seq)fail(e)}}
+let timer;for(const i of['cdl','place','tech','top','nets','s_max_finger_w','s_max_row_width','s_w_is_total'])$(i).addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(peek,500)});
+
+/* ---- 計算 ---- */
+
+function lock(on){busy=on;$('b_go').hidden=on;$('b_stop').hidden=!on;$('b_stop').disabled=false;document.querySelectorAll('#exs button,#goals button,#times button,#b_prompt,input,textarea').forEach(x=>x.disabled=on)}
+$('b_stop').onclick=()=>{$('b_stop').disabled=true;stopping=true};let stopping=false;
+$('b_go').onclick=async()=>{clearTimeout(timer);await peek();if($('msg').classList.contains('bad'))return;lock(true);stopping=false;$('b_fix').hidden=true;
+ try{if($('exact').checked&&$('place').value.trim()){say('接線與檢查中…');finish(await call('/api/run'));return}
+  say('正在試各種擺法…');const{id}=await call('/api/start',{goal:chosen('goals'),seconds:Number(chosen('times'))});tabs([['live','計算中']],'live');
+  for(;;){await new Promise(r=>setTimeout(r,250));const j=await call('/api/job',{},{id,stop:stopping});if(j.result){finish(j.result);break}
+   const s=j.state;if(!s)continue;pics.live=s.picture;draw(s.picture);curve(s.history);const v=s.picture.view,o=look.picture.view,a=v[2]*v[3]/1e6;
+   kpis([[nf(s.tried),'已試過的擺法',s.done>=1?'畫圖與檢查中…':`進度 ${Math.round(s.done*100)}%`],[nf(a),'目前面積 (um²)',...delta(a,o[2]*o[3]/1e6)],[`${nf(v[2]/1000,1)} × ${nf(v[3]/1000,1)}`,'目前大小 (um)']])}}
+ catch(e){fail(e)}finally{lock(false)}};
+function delta(a,b){const p=Math.round((a/b-1)*100);return p<0?[`比起始小 ${-p}%`,'good']:p>0?[`比起始大 ${p}%`,'warn']:['和起始相同','']}
+function finish(j){improve=j.improve;const r=j.report,s=r.stats,o=r.optimize,v=r.verify;
+ const ok=v?v.drc_clean&&v.lvs_match:null,chk=v?[ok?'✓ 通過':'✕ 有問題','DRC／LVS 自我檢查',ok?'規則無違規，連線與電路一致':[v.drc_clean?'':'DRC '+JSON.stringify(v.drc_violations),v.lvs_match?'':'LVS '+v.lvs_messages.join('；')].join(' '),ok?'good':'bad']:['未檢查','DRC／LVS 自我檢查','安裝 klayout 後會自動檢查','warn'];
+ if(o){const d=delta(o.after.wire_um,o.before.wire_um);d[0]=d[0].replace('小','短').replace('大','長');pics=r.pictures;
+  kpis([[nf(o.tried),'試過的擺法'],[nf(o.after.area_um2),'面積 (um²)',...delta(o.after.area_um2,o.before.area_um2)],[nf(o.after.wire_um),'總線長 (um)',...d],chk]);curve(o.history);
+  say(o.improved?'完成。':'完成。起始擺法就是找到最好的，沒有更動。')}
+ else{pics={after:look.picture};kpis([[nf(s.area_um2),'面積 (um²)'],[`${nf(s.width_um,1)} × ${nf(s.height_um,1)}`,'大小 (um)'],chk]);say('完成，完全照 AI 的擺法。')}
+ $('real').replaceChildren(document.importNode(new DOMParser().parseFromString(j.svg,'image/svg+xml').documentElement,true));
+ $('layers').replaceChildren(...[...$('real').querySelectorAll('g[data-layer]')].map(g=>{const l=el('label'),c=el('input');c.type='checkbox';c.checked=true;c.onchange=()=>g.style.display=c.checked?'':'none';l.append(c,' '+g.dataset.layer);return l}));
+ $('sim').replaceChildren();tabs([...(o?[['before','計算前']]:[]),['after',o?'計算後':'擺法'],['real','完整版圖']],'after');
+ urls.forEach(URL.revokeObjectURL);urls=[];$('dls').replaceChildren();
+ const names={tcl:'下載 Laker 腳本',gds:'下載 GDS',imp:'下載 GDS 匯入腳本'};
+ const dl=(n,parts,label,main)=>{const a=el('a',label,'dl'+(main?' main':'')),u=URL.createObjectURL(new Blob(parts));urls.push(u);a.href=u;a.download=n;a.title=n;$('dls').append(a)};
+ for(const[n,b]of Object.entries(j.files))dl(n,[Uint8Array.from(atob(b),c=>c.charCodeAt(0))],n.endsWith('_import_gds.tcl')?names.imp:n.endsWith('.gds')?names.gds:names.tcl,n===r.cell+'.tcl');
+ dl(r.cell+'_placement.txt',[r.plan],'下載擺法文字');const ib=el('button','複製結果請 AI 改進');ib.onclick=()=>copy(improve,'已複製。貼給 AI，再把回覆貼到「用 AI 的擺法當起點」');$('dls').append(ib);
+ const m=$('more');m.replaceChildren(el('p',`在 Laker 的 Tcl 訊息列輸入：source ${r.cell}.tcl`,'note'),el('p','檢查用的是製程檔裡的規則，投片前仍須跑正式的 DRC／LVS。','note'));
+ if(r.warnings.length){const u=el('ul',null,'warn');r.warnings.forEach(w=>u.append(el('li',w)));m.append(u)}
+ if(r.floorplan.length){const t=el('table'),h=el('tr'),q=el('div',null,'scroll');['AI 的區塊','要求 x y w h (%)','實際 (%)','中心偏差 (%)'].forEach(x=>h.append(el('th',x)));t.append(h);r.floorplan.forEach(b=>{const z=el('tr');[b.block,b.want.join('  '),(b.got||['無']).join('  '),(b.center_off||['無']).join('  ')].forEach(x=>z.append(el('td',x)));t.append(z)});q.append(t);m.append(q)}}
+
+$('b_prompt').onclick=async()=>{try{copy((await call('/api/prompt')).prompt,'提示詞已複製，貼給 AI 後把整段回覆貼到下方')}catch(e){fail(e)}};
+$('b_fix').onclick=async()=>{try{const j=await call('/api/prompt',{error:$('msg').textContent});$('b_fix').hidden=true;copy(j.prompt,'已複製錯誤與擺法，貼給 AI 修正')}catch(e){fail(e)}};
+$('cdlf').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('cdl').value=await f.text();$('place').value='';$('top').value='';$('exs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',false));e.target.value='';peek()};
+$('techf').onchange=async e=>{if(e.target.files[0]){$('tech').value=await e.target.files[0].text();peek()}};
+fetch('/api/example').then(r=>r.json()).then(j=>{$('tech').value=j.tech;base=JSON.parse(j.settings);base.cell='';for(const k of['lib','max_finger_w','max_row_width'])$('s_'+k).value=base[k];$('s_w_is_total').checked=base.w_is_total;$('nets').value='VDD=1, VSS=1';
+ j.examples.forEach((x,i)=>{const b=el('button',x.name);b.dataset.v=x.id;b.onclick=()=>{$('exs').querySelectorAll('button').forEach(q=>q.setAttribute('aria-pressed',q===b));$('cdl').value=x.cdl;$('place').value=x.place;$('d_ai').open=!!x.place;$('top').value='';$('s_cell').value='';peek()};$('exs').append(b);if(!i)b.click()})});
 </script></body></html>
 """
 
@@ -2478,6 +3103,37 @@ RESOURCES["examples/inv.cdl"] = """\
 *.PININFO A:I Y:O VDD:B VSS:B
 MP Y A VDD VDD pch W=2u L=0.18u
 MN Y A VSS VSS nch W=1u L=0.18u
+.ENDS
+"""
+
+RESOURCES["examples/comparator.cdl"] = """\
+* 動態比較器（StrongARM）+ SR latch + 時脈緩衝
+.SUBCKT INVX A Y VDD VSS
+MP Y A VDD VDD pch W=2u L=0.18u
+MN Y A VSS VSS nch W=1u L=0.18u
+.ENDS
+.SUBCKT NAND2 A B Y VDD VSS
+MP1 Y A VDD VDD pch W=2u L=0.18u
+MP2 Y B VDD VDD pch W=2u L=0.18u
+MN1 Y A X VSS nch W=2u L=0.18u
+MN2 X B VSS VSS nch W=2u L=0.18u
+.ENDS
+.SUBCKT comparator INP INN CLK OUTP OUTN VDD VSS
+MT TAIL CK VSS VSS nch W=8u L=0.18u NF=4
+MI1 XP INP TAIL VSS nch W=8u L=0.35u NF=4
+MI2 XN INN TAIL VSS nch W=8u L=0.35u NF=4
+MC1 SN SP XP VSS nch W=4u L=0.18u NF=2
+MC2 SP SN XN VSS nch W=4u L=0.18u NF=2
+MP1 SN SP VDD VDD pch W=4u L=0.18u NF=2
+MP2 SP SN VDD VDD pch W=4u L=0.18u NF=2
+MR1 SN CK VDD VDD pch W=2u L=0.18u
+MR2 SP CK VDD VDD pch W=2u L=0.18u
+MR3 XP CK VDD VDD pch W=1u L=0.18u
+MR4 XN CK VDD VDD pch W=1u L=0.18u
+XB1 CLK CKB VDD VSS INVX
+XB2 CKB CK VDD VSS INVX M=2
+XN1 SN OUTN OUTP VDD VSS NAND2
+XN2 SP OUTP OUTN VDD VSS NAND2
 .ENDS
 """
 

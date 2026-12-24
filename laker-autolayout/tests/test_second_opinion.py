@@ -88,3 +88,31 @@ def test_fuzz(seed):
     res = cross(engine.generate(c, tech, rows, widths, pins), text, "t")
     assert res["lvs_ok"], text + "\n" + res["comp"] + res["netgen"][-600:]
     assert not res["drc"], (text, res["drc"])
+
+
+CMP = open(os.path.join(so.ROOT, "examples", "comparator.cdl"), encoding="utf-8").read()
+# examples/comparator.cdl 的人工展平版（XB2 的 M=2 已乘進 W）
+CMP_FLAT = CMP[CMP.index(".SUBCKT comparator"):CMP.index("XB1 ")] + """MB1P CKB CLK VDD VDD pch W=2u L=0.18u
+MB1N CKB CLK VSS VSS nch W=1u L=0.18u
+MB2P CK CKB VDD VDD pch W=4u L=0.18u
+MB2N CK CKB VSS VSS nch W=2u L=0.18u
+MG1 OUTP SN VDD VDD pch W=2u L=0.18u
+MG2 OUTP OUTN VDD VDD pch W=2u L=0.18u
+MG3 OUTP SN XA VSS nch W=2u L=0.18u
+MG4 XA OUTN VSS VSS nch W=2u L=0.18u
+MH1 OUTN SP VDD VDD pch W=2u L=0.18u
+MH2 OUTN OUTP VDD VDD pch W=2u L=0.18u
+MH3 OUTN SP XB VSS nch W=2u L=0.18u
+MH4 XB OUTP VSS VSS nch W=2u L=0.18u
+.ENDS
+"""
+
+
+@pytest.mark.parametrize("goal", ["balanced", "area", "wire"])
+@pytest.mark.parametrize("text,ref,top", [(OTA, OTA, "ota"), (CMP, CMP_FLAT, "comparator")], ids=["ota", "comparator"])
+def test_optimized_placement(text, ref, top, goal):
+    tech, cfg = Tech(TECH), P.settings({"net_width": {"VDD": 1, "VSS": 1}})
+    c = flow.load_circuit(text, tech, cfg)
+    r = so.run(flow.optimize(c, tech, cfg, goal=goal, max_evals=1500, verify=False)[0][top + "_auto.gds"], ref, top, TECH)
+    assert r["lvs_ok"], r["comp"]
+    assert not r["drc"], r["drc"]

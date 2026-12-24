@@ -102,44 +102,81 @@ def centroid(items):
     return half + odd + half[::-1]
 
 
+MATCHED = ("diff", "cross", "mirror", "twin")
+
+
+def analyze(circuit):
+    """從連線關係認出電路結構。回傳 [(種類, [元件])]，每顆元件剛好出現一次。
+
+    種類：diff 差動對、cross 交叉耦合對、mirror 電流鏡、twin 同尺寸同控制的對稱元件（預充電開關、電流源）、
+    inv 反相器、single 單獨元件。MATCHED 裡的種類需要對稱擺放。
+    """
+    out, used = [], set()
+    devs = circuit.devices
+
+    def take(kind, members):
+        used.update(m.name for m in members)
+        out.append((kind, members))
+    for i, a in enumerate(devs):
+        if a.name in used:
+            continue
+        same = [b for b in devs[i + 1:] if b.name not in used and b.model == a.model and b.l == a.l and b.b == a.b]
+        pair = [b for b in same if b.w == a.w and b.s == a.s and b.g != a.g and b.d != a.d]
+        cross = [b for b in same if b.w == a.w and a.g == b.d and b.g == a.d]     # source 可以不同（動態比較器）
+        diff = [b for b in pair if not is_supply(a.s, circuit)]
+        mirror = [a] + [b for b in same if b.g == a.g and b.s == a.s]
+        if cross:
+            take("cross", [a, cross[0]])
+        elif diff:
+            take("diff", [a, diff[0]])
+        elif len(mirror) > 1 and any(m.d == m.g for m in mirror):
+            take("mirror", mirror)
+    for i, a in enumerate(devs):
+        twin = [a] + [b for b in devs[i + 1:] if b.name not in used and (b.model, b.w, b.l, b.g, b.s, b.b) ==
+                      (a.model, a.w, a.l, a.g, a.s, a.b) and b.d != a.d]
+        if a.name not in used and len(twin) > 1:
+            take("twin", twin)
+    for a in devs:
+        if a.name not in used:
+            b = next((b for b in devs if b.name not in used and b.type != a.type and b.g == a.g and b.d == a.d
+                      and is_supply(a.s, circuit) and is_supply(b.s, circuit)), None)
+            take("inv" if b else "single", [a, b] if b else [a])
+    return out
+
+
+def match_counts(members, count, tech):
+    """匹配群組的 finger 數：每根 finger 同寬（電流鏡依比例），盡量全為偶數以便左右對稱。"""
+    n = [count[m.name] for m in members]
+    if len({m.w * k for m, k in zip(members, [1] * len(n))}) > 1 or len(set(n)) > 1:
+        unit = 0
+        for m in members:
+            unit = math.gcd(unit, m.w)
+        base = next((u for u in range(1, 200) if unit % u == 0 and all(_splittable(m, m.w // unit * u, tech) for m in members)
+                     and unit // u <= max(m.w // k for m, k in zip(members, n))), None)
+        if base:
+            n = [m.w // unit * base for m in members]
+    if any(v % 2 for v in n) and all(_splittable(m, 2 * v, tech) for m, v in zip(members, n)):
+        n = [2 * v for v in n]
+    return n
+
+
 def heuristic(circuit, tech, cfg):
-    """沒有擺法文字時的內建規則：辨識差動對、電流鏡、交叉耦合對。"""
+    """沒有擺法文字時的起始擺法：匹配元件左右對稱，PMOS 在上、NMOS 在下，依寬度分列。"""
     count = {d.name: default_fingers(d, tech, cfg) for d in circuit.devices}
     lanes = OrderedDict()
     for d in sorted(circuit.devices, key=lambda d: d.type, reverse=True):       # pmos 在上、nmos 在下
         lanes.setdefault((d.type, d.b), []).append(d)
+    found = analyze(circuit)
     rows = []
     for (typ, bulk), devs in lanes.items():
-        groups, used = [], set()
-
-        def add(members):
-            used.update(m.name for m in members)
-            n = [count[m.name] for m in members]
-            if len(members) == 1:
-                seq = [members[0].name] * n[0]
-            else:
-                if any(v % 2 for v in n) and all(_splittable(m, 2 * v, tech) for m, v in zip(members, n)):
-                    n = [2 * v for v in n]
-                items = list(zip([m.name for m in members], n))
-                seq = centroid(items) if sum(v % 2 for v in n) <= 1 else _spread(items)
-            groups.append(Group(seq, False, False))
-        for i, a in enumerate(devs):
-            if a.name in used:
-                continue
-            same = [b for b in devs[i + 1:] if b.name not in used and b.model == a.model and b.l == a.l]
-            pair = [b for b in same if b.w == a.w and count[b.name] == count[a.name]
-                    and b.s == a.s and b.g != a.g and b.d != a.d]
-            cross = [b for b in pair if a.g == b.d and b.g == a.d]
-            diff = [b for b in pair if not is_supply(a.s, circuit)]
-            mirror = [b for b in same if b.g == a.g and b.s == a.s
-                      and b.w * count[a.name] == a.w * count[b.name]]
-            if cross or diff:
-                add([a, (cross or diff)[0]])
-            elif mirror and any(m.d == m.g for m in [a] + mirror):
-                add([a] + mirror)
-        for a in devs:
-            if a.name not in used:
-                add([a])
+        groups = []
+        for kind, members in found:
+            if (members[0].type, members[0].b) == (typ, bulk) and kind in MATCHED:
+                items = list(zip([m.name for m in members], match_counts(members, count, tech)))
+                seq = centroid(items) if sum(v % 2 for _, v in items) <= 1 else _spread(items)
+                groups.append(Group(seq, False, False))
+        matched = {n for g in groups for n in g.seq}
+        groups += [Group([d.name] * count[d.name], False, False) for d in devs if d.name not in matched]
         lim, row, width, chunks = cfg["max_row_width"] * 1000, [], 0, []
         byname = {d.name: d for d in devs}
         pitch = tech["cont_size"] + 2 * tech["cont_gate_space"]

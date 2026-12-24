@@ -21,8 +21,18 @@ def _write(path, data):
     print("  寫出 %s" % path)
 
 
-def _run(circuit, tech, cfg, text, out, verify=True, strict=False):
-    files, rep, plan = flow.run(circuit, tech, cfg, text, verify, strict)
+def _show(search, best, cost, done):
+    print("\r  搜尋中 %3d%%  已試 %d 種擺法  分數 %.1f（起始 100，越低越好）" % (
+        100 * done, search.evals, 100 * min(cost, search.base_cost) / search.base_cost), end="", file=sys.stderr, flush=True)
+
+
+def _run(circuit, tech, cfg, text, out, verify=True, strict=False, seconds=0, goal="balanced"):
+    if seconds:
+        files, rep, plan = flow.optimize(circuit, tech, cfg, text, verify, strict, seconds, goal, progress=_show)
+        print(file=sys.stderr)
+        rep.pop("pictures")
+    else:
+        files, rep, plan = flow.run(circuit, tech, cfg, text, verify, strict)
     os.makedirs(out, exist_ok=True)
     for n, d in files.items():
         _write(os.path.join(out, n), d)
@@ -32,6 +42,11 @@ def _run(circuit, tech, cfg, text, out, verify=True, strict=False):
     s, v = rep["stats"], rep["verify"]
     print("%s：%d 顆元件、%d fingers，%.2f x %.2f um，%d 條 net 已接線"
           % (rep["cell"], s["devices"], s["fingers"], s["width_um"], s["height_um"], s["nets_routed"]))
+    if seconds:
+        o = rep["optimize"]
+        print("  最佳化：試了 %d 種擺法，面積 %.1f → %.1f um2，線長 %.0f → %.0f um%s" % (
+            o["tried"], o["before"]["area_um2"], o["after"]["area_um2"], o["before"]["wire_um"], o["after"]["wire_um"],
+            "" if o["improved"] else "（起始擺法已是找到的最佳）"))
     for n in rep["plan_changes"]:
         print("  擺法已依實際 CDL 調整：" + n)
     for b in rep["floorplan"]:
@@ -66,6 +81,8 @@ def main(argv=None):
     p.add_argument("-p", "--place", metavar="FILE", help="擺法文字檔，可直接存模型的整段回覆；- 表示從標準輸入讀（省略＝內建規則）")
     p.add_argument("--strict", action="store_true", help="擺法與 CDL 有出入就報錯，不自動調整")
     p.add_argument("--no-verify", action="store_true")
+    p.add_argument("--optimize", type=float, metavar="秒", help="自動搜尋更好擺法的時間；0＝照擺法不動（預設：有 -p 時 0，沒有時 10）")
+    p.add_argument("--goal", choices=["balanced", "area", "wire"], default="balanced", help="最佳化目標：平衡 / 面積 / 線長")
     p.add_argument("-o", "--out", default="out", help="輸出資料夾")
     p = sub.add_parser("ui", help="開啟本機網頁介面")
     p.add_argument("--port", type=int, default=8765)
@@ -106,7 +123,10 @@ def main(argv=None):
                     text = f.read()
             if not text.strip():
                 raise LayoutError("擺法文字是空的")
-        return _run(circuit, tech, cfg, text, a.out, not a.no_verify, a.strict)
+        seconds = a.optimize if a.optimize is not None else 0 if a.place else 10
+        if not 0 <= seconds <= 86400:
+            raise LayoutError("--optimize 秒數不正確")
+        return _run(circuit, tech, cfg, text, a.out, not a.no_verify, a.strict, seconds, a.goal)
     except LayoutError as e:
         print("錯誤：%s" % e, file=sys.stderr)
     except OSError as e:
