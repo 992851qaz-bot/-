@@ -88,8 +88,8 @@
     };
   }
   /* 雲端紀錄覆蓋同一個 UID 的舊快取，但保留所有還沒上傳的和本機試算稿 */
-  async function syncUid(uid) {
-    const json = await getJson(api('getHistory', `&uid=${encodeURIComponent(uid)}&mode=all`), 20e3);
+  async function syncUid(uid, wait = 20e3) {
+    const json = await getJson(api('getHistory', `&uid=${encodeURIComponent(uid)}&mode=all`), wait);
     const cloud = (json.data || []).map(fromRow);
     const ids = new Set(cloud.map((h) => String(h.dbId)));
     const keep = history().filter((h) => !ids.has(String(h.dbId || h.id)) && (isLocal(h) || !['success', 'duplicate'].includes(h.uploadStatus)));
@@ -108,7 +108,8 @@
       payload[`e${i + 1}s`] = (e.subs || []).map((s) => s.name + s.val).join(',');
     });
     try {
-      const json = await (await fetch(getMainApiUrl(), { method: 'POST', body: JSON.stringify(payload) })).json();
+      const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 45e3); let json;
+      try { json = await (await fetch(getMainApiUrl(), { method: 'POST', body: JSON.stringify(payload), signal: ctrl.signal })).json(); } catch (e) { throw e.name === 'AbortError' ? new Error(T('雲端太久沒回應', 'The cloud did not respond')) : e; } finally { clearTimeout(timer); }
       if (json.result !== 'success' && json.result !== 'duplicate') throw new Error(json.error || json.message || 'API error');
       if (json.dbId) item.dbId = json.dbId;
       item.uploadStatus = json.result;

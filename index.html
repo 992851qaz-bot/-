@@ -300,10 +300,14 @@
     .route-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: auto; padding-top: 6px; }
     .link { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); font-size: 15px; }
     .link:hover { color: var(--text); }
+    /* 主按鈕旁的次要入口（測試版、3D 演示）：做成外框按鈕，看得出來可以按 */
+    .route-actions .link { min-height: 48px; padding: 0 18px; border: 1px solid var(--gold); color: var(--gold); font-weight: 700; text-decoration: none; background: rgba(226,200,140,.08); }
+    .route-actions .link:hover, .route-actions .link:focus-visible { background: var(--gold); color: #1a1508; }
     /* 測試版入口（A 路線分支） */
     .beta-link { gap: 8px; }
     .beta-link .beta-tag { font: 800 11px/1 var(--sans, inherit); letter-spacing: .08em; padding: 4px 6px; border: 1px solid var(--gold); color: var(--gold); }
-    .beta-link:hover .beta-tag { background: var(--gold); color: #0b0f1a; }
+    .beta-link .beta-tag { background: var(--gold); color: #1a1508; }
+    .beta-link:hover .beta-tag { background: #1a1508; color: var(--gold); }
     .dl-btn { min-height: 54px; padding: 8px 20px; line-height: 1.25; text-align: left; }
     .dl-btn svg { width: 20px; height: 20px; }
     .dl-txt b { display: block; font-size: 16px; }

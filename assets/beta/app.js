@@ -152,8 +152,9 @@
     toast(T(`已載入 ${n} 筆紀錄`, `${n} records loaded`), 'ok');
   });
 
-  async function askRole(name) {
-    const v = await dialog(T('選擇角色', 'Choose character'), `<p style="margin-bottom:12px">${T(`圖片辨識到「${esc(name || '空白')}」，請選正確的角色。`, `Read as "${esc(name)}". Pick the right character.`)}</p><div class="opts">${ui.roleList().map((n) => `<button type="button" class="btn" data-value="${esc(n)}">${avatar(n, 'b-av b-s')}${esc(roleName(n))}</button>`).join('')}</div>`);
+  async function askRole(name, seen = {}) {
+    const first = seen.score && seen.score[0] > .35 ? seen.list.slice(0, 3) : [], btn = (n) => `<button type="button" class="btn" data-value="${esc(n)}">${avatar(n, 'b-av b-s')}${esc(roleName(n))}</button>`;
+    const v = await dialog(T('這是哪個角色？', 'Which character is this?'), `<p style="margin-bottom:10px">${T('資料都讀好了，只差角色名稱。選好就會存檔並上傳。', 'Everything else is read. Pick the character to save and upload.')}</p>${seen.pic ? `<img src="${seen.pic}" alt="${T('圖片上的名字', 'Name on the image')}" style="border-radius:8px;height:64px;margin-bottom:14px">` : ''}${first.length ? `<p class="b-mut">${T('最像的', 'Best matches')}</p><div class="opts" style="margin:6px 0 16px">${first.map(btn).join('')}</div>` : ''}<div class="opts">${ui.roleList().filter((n) => !first.includes(n)).map(btn).join('')}</div>`);
     return v || '';
   }
   GZ.hooks.pickWeapon = async (name, list) => {
@@ -171,15 +172,37 @@
       toast(T('UID 要剛好 9 位數', 'A UID has exactly 9 digits'), 'bad');
     }
   }
+  /* 圖片左上角的角色名：算出有幾個字，再和名單裡同字數的名字比字形。差距夠明顯才直接採用，不然排序後給玩家選 */
+  function readName(image) {
+    const S = 32, k = image.width / 1920, cut = document.createElement('canvas'), W = 360, H = 86;
+    cut.width = W; cut.height = H; const c = cut.getContext('2d', { willReadFrequently: true }); c.drawImage(image, 66 * k, 10 * k, W * k, H * k, 0, 0, W, H);
+    const ink = (ctx, w, h) => { const d = ctx.getImageData(0, 0, w, h).data; return (x, y) => { const o = (y * w + x) * 4; return Math.min(d[o], d[o + 1], d[o + 2]); }; };
+    const box = (at, w, h, lim, gap) => { let l = -1, r = -1, t = h, b = -1; for (let x = 0; x < w; x++) { let hit = false; for (let y = 0; y < h; y++) if (at(x, y) > lim) { hit = true; if (l < 0 || x - r <= gap) { t = Math.min(t, y); b = Math.max(b, y); } } if (hit) { if (l < 0) l = x; else if (x - r > gap) break; r = x; } } return l < 0 ? null : { x: l, y: t, w: r - l + 1, h: b - t + 1 }; };
+    const shape = (src, a, n) => { const v = document.createElement('canvas'); v.width = S * n; v.height = S; const x = v.getContext('2d', { willReadFrequently: true }); x.filter = 'blur(1px)'; x.drawImage(src, a.x, a.y, a.w, a.h, 0, 0, S * n, S); const d = x.getImageData(0, 0, S * n, S).data, out = []; let sum = 0; for (let i = 0; i < d.length; i += 4) { out.push(d[i]); sum += d[i]; } const m = sum / out.length; let q = 0; for (let i = 0; i < out.length; i++) { out[i] -= m; q += out[i] ** 2; } q = Math.sqrt(q) || 1; return out.map((e) => e / q); };
+    const a = box(ink(c, W, H), W, H, 190, 16), none = { name: '', count: 0, list: [], pic: cut.toDataURL() };
+    if (!a || a.h < 28) return none;
+    const count = Math.max(1, Math.round(a.w / 54)), mine = shape(cut, a, count), t = document.createElement('canvas'); t.width = 420; t.height = 90;
+    const x = t.getContext('2d', { willReadFrequently: true });
+    const list = ui.roleList().filter((n) => [...n].length === count).map((n) => {
+      x.fillStyle = '#000'; x.fillRect(0, 0, 420, 90); x.fillStyle = '#fff'; x.font = '50px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif'; x.fillText(n, 10, 62);
+      const b = box(ink(x, 420, 90), 420, 90, 120, 30); if (!b) return [n, 0]; const y = shape(t, b, count); return [n, mine.reduce((s, v, i) => s + v * y[i], 0)];
+    }).sort((p, q) => q[1] - p[1]);
+    const [p, q] = list; return { ...none, count, list: list.map((e) => e[0]), score: p && [p[1], q ? q[1] : 0], name: p && p[1] > .45 && p[1] - (q ? q[1] : 0) > .1 ? p[0] : '' };
+  }
+  GZ.readName = readName;
   const analyze = (url) => withJob(T('正在下載圖片…', 'Downloading image…'), async () => {
     const [image] = await Promise.all([loadImage(url), GZ.loadIcons(), window.Tesseract ? null : script('https://cdn.jsdelivr.net/npm/tesseract.js@5.0.3/dist/tesseract.min.js')]);
     await processImage(image);
     const g = g_globalData, echoes = g_echoesData, chains = g_chains;
     g._imageUrl = url;
     for (const e of echoes) { const c = splitCost(e); if (c.set) e.cost = `${c.cost}-${c.set}`; } // 簡繁兩個圖示範本長得一樣，統一存成繁體
-    if (!ui.roleList().includes(g.role)) {
-      const near = g.role === '漂泊者' ? '' : g_weightNames.find((n) => [...new Set(g.role || '')].filter((c) => n.includes(c)).length >= 2);
-      g.role = near || (await askRole(g.role)) || g.role;
+    /* 角色名：字形比對有把握就用它（文字辨識會把「心」讀成別的角色）；兩邊都沒把握才問玩家 */
+    const seen = readName(image), known = ui.roleList().includes(g.role);
+    if (seen.name ? seen.name !== g.role : !known) {
+      const near = known || g.role === '漂泊者' ? '' : g_weightNames.find((n) => [...new Set(g.role || '')].filter((c) => n.includes(c)).length >= 2);
+      const role = seen.name || near || (progress(T('讀不出角色名稱，等你選擇…', 'Waiting for you to pick the character…'), 96), await askRole(g.role, seen));
+      if (!role) return toast(T('沒有選角色，這次沒有存檔', 'No character chosen, nothing saved'));
+      if (role !== g.role) { g.role = role; const w = await matchAndCorrectWeapon(g.weapon || '', role).catch(() => ''); if (w) g.weapon = w; }
     }
     let uid = String(g.uid || '').replace(/\D/g, '');
     if (uid.length !== 9 || ['露西', '麗貝卡'].includes(g.role)) uid = await askUid(uid.length === 9 ? g.role : '', uid);
@@ -187,23 +210,27 @@
     if (uid === BLOCKED) throw new Error(T('這個 UID 目前無法查詢', 'This UID is unavailable'));
     g.uid = uid;
     progress(T('正在比對雲端紀錄…', 'Checking past records…'), 96);
-    try { await GZ.syncUid(uid); } catch (e) { /* 讀不到雲端就用本機紀錄比對 */ }
+    try { await GZ.syncUid(uid, 10e3); } catch (e) { /* 讀不到雲端就用本機紀錄比對 */ }
     setUid(uid);
     const last = GZ.roster(uid).find((h) => h.global.role === g.role);
     if (last && isRecordIdenticalToLatest(last, g, chains, echoes)) { toast(T('和上一筆紀錄相同，直接打開', 'Same as your last record'), 'ok'); location.hash = `#/c/${last.id}/report`; return; }
     const item = GZ.save({ id: Date.now(), dbId: null, ts: new Date().toLocaleString(), url, global: g, chains, echoes, uploadStatus: hasErrors(echoes) ? 'wait_fix' : 'pending', hasUnsavedNote: false });
     location.hash = `#/c/${item.id}/report`;
     if (item.uploadStatus === 'wait_fix') return toast(T('有欄位沒讀清楚，請按「檢查並上傳」修正', 'Some fields need fixing before upload'), 'bad');
-    await send(item);
+    toast(T('分析完成，正在存到雲端…', 'Done. Saving to the cloud…')); send(item); // 不等上傳，報告先給玩家看
   });
+  const sending = new Set();
   async function send(item) {
-    try { await GZ.upload(item); const n = GZ.rewards.uploaded(item); toast(T("分析完成，已存到雲端", "Saved to the cloud") + (n ? T(`，獲得 ${n} 積分`, `, +${n} points`) : ''), 'ok'); } catch (e) { toast(T('已存在這台裝置，但上傳失敗：', 'Saved here, but upload failed: ') + e.message, 'bad'); }
+    if (sending.has(item.id)) return; sending.add(item.id);
+    item.uploadStatus = 'uploading'; GZ.save(item); GZ.hooks.refresh();
+    try { await GZ.upload(item); const n = GZ.rewards.uploaded(item); GZ.hooks.refresh(); toast(T('已存到雲端', 'Saved to the cloud') + (n ? T(`，獲得 ${n} 積分`, `, +${n} points`) : ''), 'ok'); } catch (e) { toast(T('已存在這台裝置，但上傳失敗：', 'Saved here, but upload failed: ') + e.message, 'bad'); }
+    finally { sending.delete(item.id); GZ.hooks.refresh(); }
   }
 
   /* 開網站時自動補傳先前沒傳成功的。後端會擋掉重複的，所以重傳是安全的 */
   let resending = false;
   async function resend() {
-    const list = GZ.history().filter((h) => GZ.canUpload(h) && String(h.global.uid) !== BLOCKED).slice(0, 20); if (resending || !list.length) return;
+    const list = GZ.history().filter((h) => GZ.canUpload(h) && String(h.global.uid) !== BLOCKED).slice(0, 20); if (resending || sending.size || !list.length) return;
     resending = true; let ok = 0;
     for (const item of list) { try { await GZ.upload(item); GZ.rewards.uploaded(item); ok++; } catch (e) { break; } } // 一筆失敗多半是連線問題，下次再試
     resending = false; GZ.hooks.refresh();
