@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>GAMEZH 聲骸評分 App｜鳴潮手機版</title>
+<meta name="description" content="聲骸強化到一半，不知道該不該繼續？在遊戲裡點開它，分數、勝率和建議直接標在詞條旁。免費、無廣告，Android 8.0 以上。">
+<link rel="canonical" href="https://992851qaz-bot.github.io/-/app.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="GAMEZH 鳴潮工具箱">
+<meta property="og:locale" content="zh_TW">
+<meta property="og:url" content="https://992851qaz-bot.github.io/-/app.html">
+<meta property="og:title" content="這顆聲骸，還要繼續開嗎？">
+<meta property="og:description" content="先猜猜看，再看 GAMEZH 手機版 App 怎麼回答。">
+<meta property="og:image" content="https://992851qaz-bot.github.io/-/img/app/og-app.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ff4d2e">
+<link rel="icon" type="image/png" sizes="48x48" href="icons/favicon-48.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&family=WDXL+Lubrifont+TC&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--ink:#1c0a0e;--red:#ff4d2e;--ice:#a5dcff;--lilac:#cdb8ff;--sun:#ffd53d;--pale:#fff4ee;--big:"WDXL Lubrifont TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;--pad:max(5vw,18px)}
+*{box-sizing:border-box;min-width:0;margin:0}
+html{scroll-behavior:smooth;overflow-x:clip}[hidden]{display:none!important}main{overflow-x:clip}
+body{background:var(--red);color:var(--ink);font:17px/1.7 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip;transition:background-color .7s;-webkit-tap-highlight-color:transparent}
+a{color:inherit;text-underline-offset:4px}img{max-width:100%;height:auto;display:block}button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+h1,h2,h3{font-family:var(--big);font-weight:400;line-height:1.06;text-wrap:balance}
+h2{font-size:clamp(44px,5.6vw,82px)}
+#wave{position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+.go{display:inline-flex;align-items:center;min-height:54px;padding:0 28px;border:0;border-radius:99px;background:var(--ink);color:#fff;font-weight:700;text-decoration:none;cursor:pointer;transition:transform .2s}
+.go:hover{transform:translateY(-2px)}.go:disabled{opacity:.45;cursor:default;transform:none}
+
+nav{position:absolute;z-index:9;inset:0 0 auto;display:flex;align-items:center;gap:26px;padding:12px var(--pad);font-size:15px;font-weight:700}
+nav a{text-decoration:none;display:flex;align-items:center;min-height:44px}nav a:hover{text-decoration:underline}
+nav .me{gap:10px;margin-right:auto}nav .me img{width:36px;border-radius:9px}
+nav .sign{padding:0 20px;border-radius:99px;background:var(--ink);color:#fff}
+
+.hero{position:relative;height:100vh;height:100svh;min-height:620px;max-height:1100px}
+.hero .who{position:absolute;z-index:0;right:0;bottom:19%;width:min(44vw,68vh,600px);transform:scaleX(-1);-webkit-mask:linear-gradient(transparent,#000 14%);mask:linear-gradient(transparent,#000 14%)}
+.hero .say{position:absolute;z-index:3;left:var(--pad);top:max(92px,13vh);width:min(56vw,780px)}
+h1{font-size:min(8.6vw,14.6vh,132px);line-height:.98}
+.say p{max-width:25em;margin:22px 0 24px;font-size:clamp(17px,1.4vw,20px)}.say strong{display:block;font:400 clamp(30px,3vw,44px)/1.15 var(--big);margin-bottom:8px}
+#told{outline:0}.acts{display:flex;flex-wrap:wrap;gap:12px}.go.w{background:#fff;color:var(--ink)}
+.pk{position:absolute;z-index:3;left:0;top:0;text-align:center;line-height:1.25;font-size:15px;font-weight:700;white-space:nowrap}
+.pk b{display:block;font:400 clamp(24px,3vw,44px)/1 var(--big)}
+
+.story{position:relative;z-index:3;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8vw;padding:0 max(9vw,18px) 0 var(--pad)}
+.ch{min-height:112vh;display:flex;flex-direction:column;justify-content:center;padding-bottom:30vh}
+.ch p{max-width:23em;margin-top:22px;font-size:clamp(17px,1.5vw,20px)}
+.ch .num{font:400 clamp(70px,10vw,150px)/.9 var(--big);margin-top:26px;max-width:none}
+.ch .num small{display:block;font:400 15px/1.5 "Noto Sans TC",sans-serif;margin-top:10px}
+.pin{position:sticky;top:0;height:100vh;height:100svh;display:grid;align-content:center;justify-items:center;grid-column:2;grid-row:1/span 4}
+.phone{--s:.86;position:relative;box-sizing:content-box;width:calc(375px*var(--s));height:calc(780px*var(--s));border:9px solid var(--ink);border-radius:50px;overflow:hidden;background:#0b0e17;box-shadow:26px 30px 0 rgb(28 10 14/.16)}
+.phone img{width:100%;height:100%;object-fit:cover}
+.phone iframe{position:absolute;left:0;top:0;width:375px;height:780px;border:0;transform:scale(var(--s));transform-origin:0 0;opacity:0;transition:opacity .4s}
+.phone.on iframe{opacity:1}
+.phone button{position:absolute;inset:0;width:100%;border:0;background:none;cursor:pointer}.phone.play button{display:none}
+.pin small{margin-top:16px;font-size:14px}
+@media(min-width:801px) and (max-height:780px){.hero .say{top:76px}.say p{margin:12px 0 14px;font-size:16px;line-height:1.55}.say strong{font-size:28px;margin-bottom:2px}h1{font-size:min(8.6vw,13vh)}.ch{padding-bottom:30vh}.ch h2{font-size:min(5vw,9vh)}.ch .num{font-size:14vh;margin-top:14px}}
+@media(min-width:801px) and (max-height:830px){.phone{--s:.74}}
+@media(min-width:801px) and (max-height:700px){.phone{--s:.62}}
+
+.band{position:relative;z-index:4;padding:clamp(72px,10vw,150px) var(--pad)}
+.game{background:var(--ink);color:#fff}
+.game .top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px 6vw;align-items:end;margin-bottom:clamp(30px,5vw,64px)}
+.game .top p{max-width:28em}
+.game figure{margin:0 calc(var(--pad)*-1)}.game figure img{width:100%;height:auto}
+.game figcaption{padding:14px var(--pad) 0;font-size:14px;color:#d9c6c6}
+.tell{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px 5vw;margin-top:clamp(36px,5vw,64px);padding:0;list-style:none}
+.tell b{display:block;font:400 clamp(30px,3.2vw,44px)/1.1 var(--big);color:var(--sun);margin-bottom:8px}
+.real{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px 6vw;align-items:center;margin-top:clamp(60px,8vw,120px)}
+.real img{border-radius:20px;height:auto}.real h3{font-size:clamp(34px,4vw,56px);margin-bottom:14px}
+
+.more{background:var(--pale)}
+.more dl{margin-top:clamp(28px,4vw,56px)}
+.more dl div{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:4px 6vw;align-items:center;padding:20px var(--pad);margin:0 calc(var(--pad)*-1);transition:background-color .25s}
+.more dl div:nth-child(1):hover{background:var(--ice)}.more dl div:nth-child(2):hover{background:var(--sun)}.more dl div:nth-child(3):hover{background:var(--lilac)}.more dl div:nth-child(4):hover{background:var(--red)}.more dl div:nth-child(5):hover{background:var(--ice)}
+.more dt{font:400 clamp(36px,5.4vw,76px)/1.05 var(--big)}
+.safe{background:var(--ice)}
+.qa{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px 7vw;margin:clamp(30px,4vw,60px) 0 40px}
+.qa dt{font:400 clamp(28px,2.8vw,40px)/1.15 var(--big);margin-bottom:8px}.qa dd{max-width:32em}
+.next{background:var(--lilac)}
+.road{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:36px 3.5vw;margin-top:clamp(36px,5vw,70px);padding:0;list-style:none}
+.road li{border-top:4px solid var(--ink);padding-top:16px}.road li:first-child{border-top-width:14px;padding-top:6px}
+.road h3{font-size:clamp(28px,2.6vw,38px);margin:6px 0 10px}
+.join{background:var(--sun)}
+.join .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px 7vw;align-items:start}
+.join ol{padding-left:1.3em;margin-top:26px}.join li{padding-left:6px;margin-bottom:10px}
+.join .card{background:#fff;border-radius:28px;padding:clamp(22px,3vw,40px)}
+.card h3{font-size:36px;margin-bottom:8px}.card label.f{display:block;margin:18px 0 6px;font-weight:700}
+.card input[type=email],.card input[type=text]{width:100%;height:54px;padding:0 16px;border:2px solid var(--ink);border-radius:14px;background:#fff;font-size:17px}
+.card .hp{position:absolute;left:-9999px}
+.agree{display:flex;gap:12px;margin:20px 0;font-size:15px;line-height:1.6}.agree input{flex:none;width:24px;height:24px;accent-color:var(--ink)}
+#ttCaptcha:not(:empty){margin-bottom:18px}#ttMsg{margin-top:12px}#ttMsg.err{color:#b01212;font-weight:700}#ttMsg.ok{color:#0b6b3a;font-weight:700}
+footer{position:relative;z-index:4;background:var(--ink);color:#fff;padding:44px var(--pad) max(44px,env(safe-area-inset-bottom));font-size:15px}
+footer div{display:flex;flex-wrap:wrap;gap:4px 28px;margin-bottom:18px}footer a{display:inline-flex;align-items:center;min-height:44px}footer p{color:#d9c6c6}
+dialog{width:100%;height:100%;max-width:none;max-height:none;border:0;padding:0;background:#0b0e17}
+dialog iframe{width:100%;height:calc(100% - 56px);border:0;display:block}
+dialog button{width:100%;height:56px;border:0;background:var(--sun);color:var(--ink);font-weight:700}
+
+@media(max-width:800px){
+ nav{gap:14px}nav a:not(.me,.sign){display:none}
+ .hero .say{top:76px;width:auto;right:var(--pad)}h1{font-size:min(15.6vw,10.5vh,80px)}
+ .say p{margin:12px 0 16px;max-width:none;font-size:16px;line-height:1.6}
+ .hero .who{right:-14vw;bottom:20%;width:min(62vw,31vh)}
+ .pk{font-size:13px}
+ .story{display:block;padding:0}
+ .pin{height:100vh;height:100svh;align-content:end;overflow:hidden;pointer-events:none}
+ .phone{--s:.8;margin-bottom:calc(-780px*.8 + 50svh);pointer-events:auto;box-shadow:none;border-width:8px}
+ .pin small{order:-1;margin:0 0 8px;font-size:13px}
+ .ch{position:relative;z-index:2;min-height:100vh;min-height:100svh;justify-content:flex-start;padding:76px var(--pad) 0;pointer-events:none}
+ .ch:first-of-type{margin-top:-100vh;margin-top:-100svh}
+ .ch h2{font-size:min(10.6vw,54px)}.ch p{margin-top:10px;font-size:16px;line-height:1.55}
+ .ch .num{font-size:min(15vw,66px);margin-top:10px}.ch .num small{display:inline;margin-left:10px;font-size:14px}
+ .game .top,.real,.qa,.road,.join .two,.more dl div{grid-template-columns:minmax(0,1fr)}
+ .tell{grid-template-columns:minmax(0,1fr);gap:22px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}body,.phone iframe,.go{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="wave" aria-hidden="true"></canvas>
+<nav aria-label="主選單">
+  <a class="me" href="./"><img src="icons/icon-192.png" alt="">GAMEZH</a>
+  <a href="#story">解決什麼</a><a href="#game">遊戲畫面</a><a href="#safe">常見疑問</a><a href="#next">未來方向</a><a href="20260828.html">網頁版</a>
+  <a class="sign" href="#join">報名試用</a>
+</nav>
+<main>
+<header class="hero" id="hero">
+  <img class="who" src="app-demo/heads/1311.webp" width="512" height="512" alt="心">
+  <div class="say">
+    <h1>這顆聲骸，<br>還要繼續開？</h1>
+    <div id="ask">
+      <p>COST 3、導電主詞條，要給心用。已經開了 3 孔，調諧器不多了。換作是你？</p>
+      <div class="acts"><button class="go" type="button" data-pick="go">繼續開</button><button class="go w" type="button" data-pick="stop">停手</button></div>
+    </div>
+    <div id="told" hidden tabindex="-1">
+      <p><strong></strong>前 3 孔的得分率只有 30.2%，開滿能到 A 級的機會約 5%。材料留給下一顆。</p>
+      <div class="acts"><a class="go" href="#join">讓 App 幫我看</a><a class="go w" href="#story">還能幫什麼</a></div>
+    </div>
+  </div>
+  <div id="peaks" aria-hidden="true"></div>
+</header>
+
+<section class="story" id="story" aria-label="App 功能">
+  <div class="pin">
+    <div class="phone" id="phone">
+      <img src="img/app/app_demo.webp" width="750" height="1560" alt="App 畫面：鎖暝的五顆聲骸分數，5 號位最弱，換掉傷害多 7.9%">
+      <button type="button" id="cover" aria-label="自己操作 App 示範"></button>
+    </div>
+    <small id="hint">點手機可以自己操作，角色與配裝是範例</small>
+  </div>
+  <article class="ch" data-scene="gear"><h2>練了一堆，<br>傷害還是不痛？</h2><p>可能是被其中一顆拖住了。App 把五顆排在一起比，最弱的標紅，換掉能多打多少也算給你看。</p><p class="num">+7.9%<small>範例：鎖暝只要換掉 5 號位</small></p></article>
+  <article class="ch" data-scene="stats"><h2>暴擊夠了嗎，<br>還要再堆？</h2><p>這位在戰鬥中已經溢出 3.1%，再堆就浪費了。改刷暴擊傷害，提升才明顯。</p><p class="num">+5.6%<small>範例：再多 15% 暴擊傷害</small></p></article>
+  <article class="ch" data-scene="next"><h2>星聲只夠一次，<br>抽命座還是武器？</h2><p>命座、武器、換聲骸放在同一張表比傷害。以這位來說，換一顆聲骸也有 +7.9%，還不用花星聲。</p><p class="num">+12.4%<small>範例：抽到 1 鏈</small></p></article>
+  <article class="ch" data-scene="log"><h2>背包滿了，<br>哪些可以餵？</h2><p>點開看過的聲骸都會留下答案：給誰換上、繼續開、值得頻整，或是當素材。餵掉之前先看一眼。</p><p class="num">PR 98<small>範例：贏過 98% 的新聲骸，要留</small></p></article>
+</section>
+
+<section class="band game" id="game">
+  <div class="top"><h2>不用打字，<br>也不用一張張截圖</h2><p>評分工具最煩的是要自己輸入詞條。這個 App 會直接讀畫面，答案就標在你正在看的那顆旁邊。</p></div>
+  <figure><img src="img/app/app_immersive.webp" width="1376" height="757" loading="lazy" alt="沉浸式分析：解形煞 15.1 分、PR 70，建議不要繼續強化"><figcaption>畫面為示意</figcaption></figure>
+  <ol class="tell">
+    <li><b>選角色</b>在 App 選好要配裝的角色，按「開始沉浸式」。</li>
+    <li><b>回遊戲點開聲骸</b>平常怎麼看就怎麼看，不用切換 App。</li>
+    <li><b>照著答案做</b>分數、有效詞條、要不要繼續開，連理由都寫出來。</li>
+  </ol>
+  <div class="real"><img src="img/app/app_realtest.webp?v=3" width="1600" height="900" loading="lazy" alt="手機真機實測：驚蟄獵手 28.5 分、B 級，離 A 還差 1.5"><div><h3>真機實測</h3><p>在手機上實際跑出來的結果：28.5 分，離 A 級還差 1.5。圖片經過高清修復，並加上標題和放大的分數。</p></div></div>
+</section>
+
+<section class="band more" id="more">
+  <h2>用別的方式玩，也有辦法</h2>
+  <dl>
+    <div><dt>PS5 拍照評分</dt><dd>在電視或電腦上玩也行，用手機拍下螢幕就能評分。</dd></div>
+    <div><dt>兩種評分標準</dt><dd>看習慣 WWUID 的 50 分制就用它，想看 GAMEZH 的 125 分制也能切。</dd></div>
+    <div><dt>查排行</dt><dd>看別人同一隻角色怎麼配，也知道自己在哪裡。</dd></div>
+    <div><dt>星聲計算</dt><dd>下池前先算手上的星聲夠抽幾次。</dd></div>
+    <div><dt>紀錄備份</dt><dd>換手機不用從頭再看一遍。雲端備份預設關閉，要不要傳由你決定。</dd></div>
+  </dl>
+</section>
+
+<section class="band safe" id="safe">
+  <h2>裝之前，你可能想問</h2>
+  <dl class="qa">
+    <div><dt>會不會被鎖帳號？</dt><dd>App 只看螢幕畫面，不改遊戲檔案，也沒有自動操作。但它是玩家自製的第三方工具，官方沒有保證，請自己評估。不放心可以只用手動評分或網頁版。</dd></div>
+    <div><dt>我的畫面會被傳出去嗎？</dt><dd>辨識都在手機上完成，畫面不會自動上傳，只有你回報問題時自己附的圖片才會送出。每次啟動前，Android 會先問你同不同意分享畫面。不需要遊戲密碼。</dd></div>
+    <div><dt>算得準嗎？</dt><dd>分數依照角色的詞條權重計算，傷害是用你的配裝試算，適合拿來比較「換哪個比較好」。文字辨識偶爾會看錯，數字怪怪的可以再看一次，或改用手動輸入。</dd></div>
+    <div><dt>和網頁版差在哪？</dt><dd>網頁版適合一次看整隻角色，不用安裝。App 適合邊玩邊看，強化到一半就能決定要不要停。</dd></div>
+    <div><dt>要錢嗎？有廣告嗎？</dt><dd>免費，沒有廣告。主要功能不登入就能用。</dd></div>
+    <div><dt>iPhone 能用嗎？</dt><dd>目前只有 Android 版，iPhone 版還沒有時間表。可以先用<a href="20260828.html">網頁版</a>。</dd></div>
+  </dl>
+  <p><a href="privacy.html">閱讀完整隱私權政策</a></p>
+</section>
+
+<section class="band next" id="next">
+  <h2>接下來要做的事</h2>
+  <ol class="road">
+    <li><b>現在</b><h3>封閉測試</h3><p>找出不同手機上看錯字、標錯位置的情況，先把辨識做穩。</p></li>
+    <li><b>測試穩定後</b><h3>Google Play 上架</h3><p>不用等邀請就能安裝。沒有訂日期，準備好會在 Discord 公告。</p></li>
+    <li><b>跟著遊戲改版</b><h3>更新角色資料</h3><p>角色權重和傷害資料會在 App 裡自動更新，不用每次重裝。</p></li>
+    <li><b>你來決定</b><h3>下一個功能</h3><p>在 App 按「建議與回報」，或到 <a href="https://discord.gg/WWewHKwMwa">Discord</a> 說你最困擾的事。</p></li>
+  </ol>
+</section>
+
+<section class="band join" id="join">
+  <div class="two">
+    <div>
+      <h2>下一顆，<br>讓它先幫你看</h2>
+      <ol><li>填 Google Play 使用的帳號。</li><li>收到邀請信後，按「成為測試人員」。</li><li>從 Google Play 安裝，並保持參加至少 14 天。</li></ol>
+      <p>需要 Android 8.0 以上，介面是繁體中文。測試期間可能遇到小問題，回報會直接影響接下來怎麼改。</p>
+    </div>
+    <div class="card">
+      <div id="ttState" role="status"><h3>確認報名狀態中</h3><p>等不及的話，可以到 <a href="https://discord.gg/WWewHKwMwa">Discord</a> 找我們。</p></div>
+      <form id="testerForm" novalidate hidden>
+        <h3>報名 Android 測試</h3>
+        <label class="f" for="ttEmail">Google Play 使用的帳號</label>
+        <input id="ttEmail" type="email" autocomplete="email" maxlength="254" required placeholder="name@gmail.com">
+        <label class="f" for="ttDevice">手機型號（選填）</label>
+        <input id="ttDevice" type="text" maxlength="60" autocomplete="off">
+        <div class="hp" aria-hidden="true"><label>Website<input id="ttWeb" type="text" tabindex="-1" autocomplete="off"></label></div>
+        <label class="agree"><input type="checkbox" id="ttAgree"><span>我同意帳號只用於寄送測試邀請與聯絡，存放在 GAMEZH 的私人 Discord 頻道，測試結束後刪除。</span></label>
+        <div id="ttCaptcha"></div>
+        <button class="go" id="ttSend" type="submit" disabled>送出報名</button>
+        <p id="ttMsg" role="status"></p>
+      </form>
+    </div>
+  </div>
+</section>
+</main>
+<footer>
+  <div><a href="./">GAMEZH 首頁</a><a href="20260828.html">網頁版分析儀</a><a href="exe.html">電腦版軟體</a><a href="privacy.html">隱私權政策</a><a href="https://discord.gg/WWewHKwMwa">Discord</a></div>
+  <p>GAMEZH 是玩家自製的非官方工具。《鳴潮》與角色圖像的權利屬於庫洛遊戲。</p>
+</footer>
+<dialog id="full" aria-label="App 示範"><button type="button" id="shut">關閉示範，回到介紹</button></dialog>
+
+<script>
+{
+const $ = (id) => document.getElementById(id), still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const small = matchMedia('(max-width:800px)');
+
+/* 聲波地形：高度都來自 App 示範裡的數值 */
+const SLOTS = [39.4, 33.2, 31.4, 28.2, 13.2];
+const HOLES = [['+2.5', '攻擊 40', .32], ['無效', '重擊 7.9%', .05], ['+7.8', '暴擊 6.9%', 1], ['?', '第 4 孔'], ['?', '第 5 孔']];
+const bell = (x, m, w) => Math.exp(-(((x - m) / w) ** 2));
+let now = 0, open = 1;   // open：還沒開的兩孔晃動的幅度，答完就停下來
+const tall = (i) => HOLES[i][2] ?? .14 + open * (.3 + .26 * Math.sin(now * 1.1 + i * 2.2));
+const row = (f) => (x) => { let s = 0; for (let i = 0; i < 5; i++) s += f(i) * bell(x, .1 + i * .2, .052); return s; };
+const CHAIN = [.07, .1, .16, .23, .29, .31, 1];   // 0 到 6 鏈的走勢
+const SHAPES = {
+  hero: row(tall), gear: row((i) => SLOTS[i] / 42),
+  stats: (x) => [5.6, 3.3, 2.2, 1.6].reduce((s, v, i) => s + v / 5.6 * .85 * Math.exp(-(((x - .125 - i * .25) / .1) ** 6)), 0),
+  next: (x) => { const p = x * 6, i = Math.min(5, p | 0), t = p - i, e = t * t * (3 - 2 * t); return CHAIN[i] + (CHAIN[i + 1] - CHAIN[i]) * e; },
+  log: (x) => bell(x, .36, x < .36 ? .17 : .24),
+};
+const LOOK = { hero: ['#ff4d2e', '#ffffff'], gear: ['#ff4d2e', '#ffffff'], stats: ['#a5dcff', '#0d3a66'], next: ['#cdb8ff', '#3b1a86'], log: ['#ffd53d', '#5a2c00'] };
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), css = (c) => `rgb(${c.map(Math.round)})`;
+const PTS = 180, ROWS = 20, cv = $('wave'), g = cv.getContext('2d');
+let W = 0, H = 0, openTo = 1, scene = 'hero', cur = null, bg = rgb('#ff4d2e'), ln = rgb('#ffffff'), raf = 0;
+
+const peaks = HOLES.map(([v, t]) => {
+  const d = document.createElement('div'), b = document.createElement('b');
+  d.className = 'pk'; b.textContent = v; d.append(b, t); $('peaks').append(d); return d;
+});
+document.querySelectorAll('[data-pick]').forEach((b) => b.onclick = () => {
+  $('told').querySelector('strong').textContent = b.dataset.pick === 'stop' ? '眼光不錯，App 也建議停手' : '先等等，App 建議停手';
+  $('ask').hidden = true; $('told').hidden = false; $('told').focus({ preventScroll: true }); openTo = 0; wake();
+});
+
+function size() {
+  const d = Math.min(devicePixelRatio || 1, 2); W = document.documentElement.clientWidth; H = cv.clientHeight;
+  cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0); g.lineJoin = 'round'; wake();
+}
+function frame(t) {
+  raf = 0;
+  const gone = $('game').getBoundingClientRect().top <= 0;
+  const k = still ? 1 : .07, want = SHAPES[scene];
+  now = still ? 0 : t / 1000; open += (openTo - open) * k;
+  cur = cur || Array.from({ length: PTS + 1 }, (_, i) => want(i / PTS));
+  for (let i = 0; i <= PTS; i++) cur[i] += (want(i / PTS) - cur[i]) * k;
+  const [b, l] = LOOK[scene].map(rgb);
+  for (let i = 0; i < 3; i++) { bg[i] += (b[i] - bg[i]) * k; ln[i] += (l[i] - ln[i]) * k; }
+  draw(still ? 0 : t / 1000);
+  if (!gone && !still && !document.hidden) wake();
+}
+function draw(t) {
+  g.clearRect(0, 0, W, H);
+  const hero = scene === 'hero', base = H * (hero ? .81 : .8), gap = H * .19 / ROWS, amp = H * (small.matches ? .15 : hero ? .19 : .15);
+  const fill = css(bg), dark = css(bg.map((c, i) => c * (hero || scene === 'gear' ? [.86, .66, .66][i] : .93)));
+  const grd = g.createLinearGradient(0, base, 0, H); grd.addColorStop(0, fill); grd.addColorStop(1, dark);
+  for (let r = 0; r < ROWS; r++) {
+    const y = base + r * gap, a = amp * (1 - r / ROWS) ** 1.5, sh = Math.sin(r * .5 + t * .5) * .004 * r;
+    const line = new Path2D();
+    for (let i = 0; i <= PTS; i++) {
+      const x = i / PTS, j = Math.max(0, Math.min(PTS, i + sh * PTS)), f = j | 0, v = cur[f] + ((cur[f + 1] ?? cur[f]) - cur[f]) * (j - f);
+      const n = (Math.sin(x * 31 + r * 1.7 + t * .9) + Math.sin(x * 57 - r * 2.3 - t * 1.3)) * H * .0016 * (1 + r * .08);
+      line.lineTo(x * W, y - v * a + n);
+    }
+    const area = new Path2D(line); area.lineTo(W, H + 4); area.lineTo(0, H + 4); area.closePath();
+    g.fillStyle = grd; g.fill(area);
+    g.strokeStyle = css(ln); g.globalAlpha = (r ? .75 - r * .028 : 1); g.lineWidth = r ? 1.3 : 3; g.stroke(line); g.globalAlpha = 1;
+  }
+  if (hero) peaks.forEach((b, i) => {
+    const x = (.1 + i * .2) * W, y = base - cur[Math.round((.1 + i * .2) * PTS)] * amp;
+    b.style.transform = `translate(${x}px,${y - 12}px) translate(-50%,-100%)`;
+  });
+}
+const wake = () => { if (!raf) raf = requestAnimationFrame(frame); };
+addEventListener('resize', size); addEventListener('scroll', wake, { passive: true }); document.addEventListener('visibilitychange', wake);
+
+/* 手機示範：跟著段落切換，點下去換你操作 */
+const phone = $('phone'), arts = [...document.querySelectorAll('.ch')];
+let fr = null, ready = false;
+const send = (m) => { if (ready) fr.contentWindow.postMessage(m, location.origin); };
+function load() {
+  if (fr) return;
+  fr = document.createElement('iframe'); fr.src = 'app-demo/index.html'; fr.title = '手機版 App 示範'; fr.inert = true;
+  phone.insertBefore(fr, $('cover'));
+}
+function go(s) {
+  if (s === scene) return;
+  scene = s; document.body.style.backgroundColor = LOOK[s][0];
+  document.querySelector('meta[name=theme-color]').content = LOOK[s][0];
+  $('peaks').hidden = s !== 'hero'; wake();
+  if (s !== 'hero') { load(); send({ scene: s }); }
+}
+addEventListener('message', (e) => {
+  if (e.origin !== location.origin || !e.data) return;
+  if (e.data.gzDemo === 'immersive') { $('full').close(); setTimeout(() => $('game').scrollIntoView(), 900); }
+  if (fr && e.source === fr.contentWindow && e.data.gzDemo === 'ready') { ready = true; phone.classList.add('on'); send({ scene: scene === 'hero' ? 'gear' : scene }); }
+});
+$('cover').onclick = () => {
+  if (small.matches) {
+    const f = document.createElement('iframe'); f.src = 'app-demo/index.html'; f.title = '手機版 App 示範';
+    $('full').querySelector('iframe')?.remove(); $('full').prepend(f); $('full').showModal(); return;
+  }
+  load(); send({ stop: 1 }); fr.inert = false; phone.classList.add('play'); $('hint').textContent = '現在可以隨意點，繼續往下捲會換下一個重點';
+};
+$('shut').onclick = () => $('full').close();
+$('full').addEventListener('close', () => $('full').querySelector('iframe')?.remove());
+const mid = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) go(e.target.dataset.scene || 'hero'); }), { rootMargin: '-50% 0px -50% 0px' });
+[$('hero'), ...arts].forEach((e) => mid.observe(e));
+new IntersectionObserver((e) => send({ pause: !e[0].isIntersecting })).observe(phone);
+addEventListener('load', () => setTimeout(load, 1200));
+size();
+
+/* 測試者報名：和首頁用同一個後端 */
+const API = 'https://www.992851qaz.workers.dev/api/tester', form = $('testerForm'), btn = $('ttSend');
+let opened = 0, widget = null, token = '', busy = false, started = false, sitekey = '';
+const say = (t, k = '') => { $('ttMsg').textContent = t; $('ttMsg').className = k; };
+const fresh = () => { btn.disabled = busy || !token; };
+const state = (h, p) => { $('ttState').querySelector('h3').textContent = h; $('ttState').querySelector('p').firstChild.textContent = p; };
+new IntersectionObserver((e, me) => {
+  if (!e[0].isIntersecting) return; me.disconnect();
+  fetch(API).then((r) => r.json()).then((c) => {
+    if (c.open && c.sitekey) { sitekey = c.sitekey; form.hidden = false; opened = Date.now(); $('ttState').hidden = true; }
+    else state('目前沒有開放報名', '下次開放會在這裡公告：');
+  }).catch(() => state('連不上報名服務', '請稍後重新整理，或到 '));
+}, { rootMargin: '900px' }).observe($('join'));
+form.addEventListener('focusin', () => {
+  if (started) return; started = true;
+  const s = document.createElement('script');
+  s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; s.async = true;
+  s.onerror = () => say('人機驗證載入失敗，請關閉擋廣告工具後重新整理。', 'err');
+  s.onload = () => { widget = turnstile.render('#ttCaptcha', { sitekey, action: 'tester', theme: 'light', size: 'flexible',
+    callback: (t) => { token = t; fresh(); }, 'expired-callback': () => { token = ''; fresh(); }, 'error-callback': () => { token = ''; fresh(); } }); };
+  document.head.append(s);
+});
+form.addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  if (busy || !token) return;
+  const mail = $('ttEmail').value.trim();
+  if (!mail || !$('ttEmail').checkValidity()) return say('請填正確的 Google 帳號。', 'err');
+  if (!$('ttAgree').checked) return say('請先勾選同意。', 'err');
+  busy = true; fresh(); say('送出中…');
+  try {
+    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: mail, device: $('ttDevice').value.trim(), agree: true, website: $('ttWeb').value, elapsed: Date.now() - opened, token }) });
+    const b = await r.json();
+    if (r.ok) { form.reset(); say('收到報名！邀請會寄到你的帳號。', 'ok'); }
+    else say({ email: '帳號格式不對，請再檢查。', rate: '送出太頻繁，請稍後再試。', captcha: '人機驗證沒通過，請等一分鐘再試。', closed: '目前尚未開放報名。' }[b.error] || '送出失敗，請稍後再試。', 'err');
+  } catch { say('連線失敗，請稍後再試。', 'err'); }
+  busy = false; token = ''; if (window.turnstile && widget !== null) turnstile.reset(widget); fresh();
+});
+}
+</script>
+</body>
+</html>
