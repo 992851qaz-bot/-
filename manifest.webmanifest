@@ -2,7 +2,7 @@
   "id": "./",
   "name": "GAMEZH 鳴潮工具箱",
   "short_name": "GAMEZH",
-  "description": "鳴潮（Wuthering Waves）聲骸評分、Build 配裝、累充 CP 值計算與直播 HUD 工具。",
+  "description": "鳴潮（Wuthering Waves）聲骸評分、Build 配裝、累充 CP 值計算與聲骸評分軟體。",
   "lang": "zh-Hant-TW",
   "start_url": "./?source=pwa",
   "scope": "./",
