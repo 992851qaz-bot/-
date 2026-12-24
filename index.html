@@ -4,16 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <script>
-    // 舊連結相容：以前首頁直接跳到聲骸分析儀，帶參數或錨點的舊分享連結（例如 ?uid=）繼續轉過去
+    // 舊連結相容：只有帶 ?uid= 的舊分享連結才轉到聲骸分析儀
+    // 其他參數（Facebook 的 fbclid、utm_ 等）和不認得的 # 一律留在首頁
     (function () {
-      // 首頁自己的區塊（頁籤、內部連結用），帶這些 # 時留在首頁，不轉走
-      var OWN = ['home', 'top', 'routes', 'compare', 'analyzer', 'hud', 'app', 'tools', 'report', 'about'];
-      var h = decodeURIComponent(location.hash.slice(1));
-      var foreignHash = h && OWN.indexOf(h) === -1;
-      var q = location.search.replace(/^\?/, '').split('&').filter(function (p) { return p && p.indexOf('source=') !== 0 && p.indexOf('lang=') !== 0; });
-      if (q.length || foreignHash) {
-        location.replace('20260828.html' + (q.length ? '?' + q.join('&') : '') + location.hash);
-      }
+      var m = /[?&]uid=([^&]+)/.exec(location.search);
+      if (m) location.replace('20260828.html?uid=' + m[1]);
     })();
   </script>
 
