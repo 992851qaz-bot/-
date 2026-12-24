@@ -29,12 +29,10 @@
   function home() {
     const uid = GZ.uid(), list = GZ.roster(uid), drafts = GZ.history().filter(GZ.isLocal);
     if (!list.length && !drafts.length) {
-      const demo = evaluate(DEMO), w = GZ.weakest(demo);
       return `<section class="start"><div><h1>${T('<span>下一顆該換的聲骸，</span><span>直接告訴你</span>', 'See which echo to replace next')}</h1><p class="sub">${T('貼上 WuWa Bot 角色圖的官方網址，或輸入 UID 載入你之前分析過的角色。', 'Paste the official WuWa Bot image link, or enter your UID to load past results.')} <a href="#/guide">${T('網址怎麼來？', 'How do I get a link?')}</a></p>
         <form class="big-in" data-form="go"><label class="sr" for="go2">UID ${T('或圖片網址', 'or image link')}</label><input class="in" id="go2" name="q" autocomplete="off" placeholder="${T('UID 或圖片網址', 'UID or image link')}"><button class="btn pri">${T('開始', 'Go')}</button></form>
         <p class="b-mut">${T('分析完成且資料無誤時，會和正式版一樣上傳到全服排行。', 'Clean results are uploaded to the server ranking, same as the stable version.')}</p>
-        <p style="margin-top:18px"><a href="#/c/demo/report">${T('先看一份範例報告', 'View a sample report')}</a></p></div>
-        <div>${demo.missing ? '' : `<p class="b-mut" style="margin-bottom:8px">${T('範例資料', 'Sample data')}</p><div class="b-echoes">${[0, w].map((i) => GZ.echoCard(DEMO.echoes[i], demo.echoes[i], i, i === w, demo.weights)).join('')}</div>`}</div></section>${features()}${GZ.guide.home()}`;
+        <p style="margin-top:18px"><a href="#/c/demo/report">${T('先看一份範例報告', 'View a sample report')}</a></p></div></section>${features()}${GZ.guide.home()}`;
     }
     const sort = GZ.read('gzbeta_sort', 'score'), q = find.text.trim().toLowerCase(), hit = (h) => !q || [h.global.role, roleName(h.global.role), h.global.weapon].some((x) => String(x || '').toLowerCase().includes(q)), rows = list.filter(hit).map((h) => ({ h, ev: evaluate(h) }));
     rows.sort(sort === 'new' ? (a, b) => GZ.timeOf(b.h) - GZ.timeOf(a.h) : sort === 'low' ? (a, b) => a.ev.pct - b.ev.pct : (a, b) => b.ev.pct - a.ev.pct);
