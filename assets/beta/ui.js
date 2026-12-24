@@ -130,6 +130,7 @@
     setTimeout(() => el.remove(), kind === 'bad' ? 7000 : 3500);
   }
   /* 對話框：用瀏覽器內建 dialog，Esc、返回鍵、點背景都能關，焦點會自己回來 */
+  const stack = [];
   function dialog(title, body, { cls = '', onOpen } = {}) {
     const el = document.createElement('dialog');
     el.className = 'dlg ' + cls;
@@ -137,8 +138,9 @@
     el.innerHTML = `<header><h2>${esc(title)}</h2><button type="button" class="ib" data-close aria-label="${T('關閉', 'Close')}">${icon('close')}</button></header><div class="dlg-body">${body}</div>`;
     document.body.append(el);
     let popped = false;
-    const done = new Promise((resolve) => el.addEventListener('close', () => { removeEventListener('popstate', pop); el.remove(); const end = () => resolve(el.returnValue); /* 等「返回」完成再繼續，之後的跳轉才不會被蓋掉 */ if (!popped && history.state && history.state.dlg) { addEventListener('popstate', end, { once: true }); history.back(); } else end(); }, { once: true }));
-    const pop = () => { popped = true; el.close(''); };
+    const done = new Promise((resolve) => el.addEventListener('close', () => { removeEventListener('popstate', pop); el.remove(); const end = () => { stack.splice(stack.indexOf(el), 1); resolve(el.returnValue); }; /* 等「返回」完成再繼續，之後的跳轉才不會被蓋掉 */ if (!popped && history.state && history.state.dlg) { addEventListener('popstate', end, { once: true }); history.back(); } else end(); }, { once: true }));
+    stack.push(el);
+    const pop = () => { if (stack[stack.length - 1] !== el) return; popped = true; el.close(''); }; // 視窗疊視窗時，返回只關最上面那個
     history.pushState({ dlg: 1 }, '');
     addEventListener('popstate', pop);
     el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('[data-close]')) el.close(''); const b = e.target.closest('[data-value]'); if (b) el.close(b.dataset.value); });

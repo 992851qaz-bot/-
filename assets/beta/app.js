@@ -153,14 +153,13 @@
   });
 
   async function askRole(name, seen = {}) {
-    const first = seen.score && seen.score[0] > .35 ? seen.list.slice(0, 3) : [], btn = (n) => `<button type="button" class="btn" data-value="${esc(n)}">${avatar(n, 'b-av b-s')}${esc(roleName(n))}</button>`;
-    const v = await dialog(T('這是哪個角色？', 'Which character is this?'), `<p style="margin-bottom:10px">${T('資料都讀好了，只差角色名稱。選好就會存檔並上傳。', 'Everything else is read. Pick the character to save and upload.')}</p>${seen.pic ? `<img src="${seen.pic}" alt="${T('圖片上的名字', 'Name on the image')}" style="border-radius:8px;height:64px;margin-bottom:14px">` : ''}${first.length ? `<p class="b-mut">${T('最像的', 'Best matches')}</p><div class="opts" style="margin:6px 0 16px">${first.map(btn).join('')}</div>` : ''}<div class="opts">${ui.roleList().filter((n) => !first.includes(n)).map(btn).join('')}</div>`);
-    return v || '';
+    const first = seen.score && seen.score[0] > .35 ? seen.list.slice(0, 4) : [];
+    return GZ.pick.role({ title: T('這是哪個角色？', 'Which character is this?'), first, intro: `<p style="margin-bottom:10px">${T('資料都讀好了，只差角色名稱。選好就會存檔並上傳。', 'Everything else is read. Pick the character to save and upload.')}</p>${seen.pic ? `<img src="${seen.pic}" alt="${T('圖片上的名字', 'Name on the image')}" class="pk-seen">` : ''}` });
   }
-  GZ.hooks.pickWeapon = async (name, list) => {
-    const names = (list || []).map((w) => (typeof w === 'string' ? w : w.zhName || w.name || w.zh || (w.weapon && (w.weapon.name || w.weapon)) || '')).filter((x) => typeof x === 'string' && x);
-    const v = await dialog(T('確認武器', 'Confirm weapon'), `<p style="margin-bottom:12px">${T(`圖片辨識到「${esc(name || '空白')}」，請選正確的武器。`, `Read as "${esc(name)}". Pick the right weapon.`)}</p><div class="opts">${[...new Set(names)].slice(0, 60).map((n) => `<button type="button" class="btn" data-value="${esc(n)}">${esc(n)}</button>`).join('')}</div>`);
-    return v || null;
+  const askWeapon = (g) => {
+    const blank = !(GZ.scan.weapons(g._ocrRaw.weapon, g.role).some((w) => w.text >= .3)); // 官方有些圖沒印武器名稱
+    if (blank) g.weapon = '';
+    return GZ.pick.weapon({ title: T('確認武器', 'Confirm weapon'), raw: g._ocrRaw.weapon, of: g.role, intro: `<p style="margin-bottom:10px">${blank ? T('這張圖上沒有武器名稱，請選你裝備的武器。', 'No weapon name on this image. Pick the one you use.') : T(`圖片辨識到「${esc(g.weapon)}」，請選正確的武器。`, `Read as "${esc(g.weapon)}". Pick the right weapon.`)}</p>${g._weaponPic ? `<img src="${g._weaponPic}" alt="${T('圖片上的武器', 'Weapon on the image')}" class="pk-seen">` : ''}` });
   };
   async function askUid(role, uid) {
     for (;;) {
@@ -186,7 +185,8 @@
       if (!role) return toast(T('沒有選角色，這次沒有存檔', 'No character chosen, nothing saved'));
       g.role = role;
     }
-    g.weapon = GZ.scan.weapon(g._ocrRaw.weapon, g.role) || (progress(T('武器名稱不確定，等你確認…', 'Waiting for you to confirm the weapon…'), 97), await GZ.hooks.pickWeapon(g.weapon, GZ.scan.weapons(g._ocrRaw.weapon, g.role))) || g.weapon;
+    g.weapon = GZ.scan.weapon(g._ocrRaw.weapon, g.role) || (progress(T('武器名稱不確定，等你確認…', 'Waiting for you to confirm the weapon…'), 97), await askWeapon(g)) || g.weapon;
+    delete g._weaponPic;
     let uid = String(g.uid || '').replace(/\D/g, '');
     if (uid.length !== 9 || g._uidGuess || ['露西', '麗貝卡'].includes(g.role)) uid = await askUid(uid.length === 9 ? g.role : '', uid);
     if (!uid) return toast(T('已取消，沒有存檔', 'Cancelled, nothing saved'));
@@ -238,18 +238,17 @@
       e.subs = e.subs || []; while (e.subs.length < 5) e.subs.push({ name: '', val: '', valid: false, blank: true });
       const opt = (v, cur, label = v) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(label || '—')}</option>`;
       root.innerHTML = `<div class="live" aria-live="polite"></div>
-        ${fixing ? `<div class="ed" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"><label><span class="b-mut">${T('角色', 'Character')}</span><select id="ed-role">${ui.roleList().includes(work.global.role) ? '' : opt('', '', T('請選擇', 'Choose'))}${ui.roleList().map((n) => opt(n, work.global.role, roleName(n))).join('')}</select></label><label><span class="b-mut">UID</span><input class="in" id="ed-uid" inputmode="numeric" maxlength="9" value="${esc(work.global.uid)}"></label><label><span class="b-mut">${T('武器', 'Weapon')}</span><input class="in" id="ed-weapon" value="${esc(work.global.weapon)}"></label><label><span class="b-mut">${T('共鳴鏈', 'Chain')}</span><select id="ed-chain">${[0, 1, 2, 3, 4, 5, 6].map((n) => opt(String(n), String(work.chains.filter(Boolean).length))).join('')}</select></label></div>` : ''}
+        ${fixing ? `<div class="ed" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"><label><span class="b-mut">${T('角色', 'Character')}</span><button type="button" class="btn pk-btn" id="ed-role">${ui.roleList().includes(work.global.role) ? avatar(work.global.role, 'b-av b-s') + esc(roleName(work.global.role)) : T('請選擇', 'Choose')}</button></label><label><span class="b-mut">UID</span><input class="in" id="ed-uid" inputmode="numeric" maxlength="9" value="${esc(work.global.uid)}"></label><label><span class="b-mut">${T('武器', 'Weapon')}</span><button type="button" class="btn pk-btn" id="ed-weapon">${WEAPONS_PROFILE_PICTURE[work.global.weapon] ? `<img class="b-av b-s" src="${esc(WEAPONS_PROFILE_PICTURE[work.global.weapon])}" alt="">` : ''}${esc(work.global.weapon) || T('請選擇', 'Choose')}</button></label><label><span class="b-mut">${T('共鳴鏈', 'Chain')}</span><select id="ed-chain">${[0, 1, 2, 3, 4, 5, 6].map((n) => opt(String(n), String(work.chains.filter(Boolean).length))).join('')}</select></label></div>` : ''}
         <nav class="b-tabs" style="margin:14px 0 0">${work.echoes.map((x, i) => `<a href="#" role="button" data-at="${i}"${i === at ? ' aria-current="true"' : ''}>${i + 1}. ${esc(splitCost(x).cost)}C${hasErrors([{ subs: (x.subs || []).filter((s) => !s.blank) }]) ? ' !' : ''}</a>`).join('')}</nav>
         <div class="ed"><div class="ln" style="grid-template-columns:5.500em minmax(0,1fr)"><select id="ed-cost" aria-label="Cost">${['4', '3', '1'].map((x) => opt(x, c.cost, x + 'C')).join('')}</select><select id="ed-set" aria-label="${T('套裝', 'Set')}">${[...new Set([c.set, ...sets])].map((s) => opt(s, c.set, sonataName(s))).join('')}</select></div>
         <div class="ln" style="grid-template-columns:minmax(0,1fr)"><select id="ed-m1" aria-label="${T('主詞條', 'Main stat')}">${[...new Set([e.main1, '暴擊', '暴擊傷害', '攻擊', '生命', '防禦', '共鳴效率', '治療效果加成', ...MAIN_NAME_LIST.filter((m) => /^..傷害加成$/.test(m))])].map((m) => opt(m, e.main1, ui.mainStat(m))).join('')}</select></div>
         ${e.subs.map((s, i) => { const k = s.blank ? '' : statKey(s), vals = tiersOf(k); return `<div class="ln"><select data-k="${i}" aria-label="${T(`第 ${i + 1} 條副詞條`, `Substat ${i + 1}`)}">${keys.includes(k) ? '' : opt('', '', s.name || T('（空白）', '(empty)'))}${keys.map((x) => opt(x, k, stat(x))).join('')}</select><select data-v="${i}" aria-label="${T('數值', 'Value')}">${vals.includes(s.val) ? '' : opt(s.val, s.val, s.val || '—')}${[...vals].reverse().map((v) => opt(v, s.val)).join('')}</select><span class="num" data-pts="${i}"></span></div>`; }).join('')}</div>
         <div class="b-row end" style="margin-top:18px"><button type="button" class="btn" data-close>${T('取消', 'Cancel')}</button>${fixing ? `<button type="button" class="btn pri" id="ed-send">${T('儲存並上傳', 'Save and upload')}</button>` : `<button type="button" class="btn pri" id="ed-draft">${T('存成本機試算稿', 'Save as local draft')}</button>`}</div>`;
       live();
-      root.oninput = (ev) => { const t = ev.target; if (t.id === 'ed-uid') work.global.uid = t.value.trim(); if (t.id === 'ed-weapon') work.global.weapon = t.value.trim(); };
+      root.oninput = (ev) => { const t = ev.target; if (t.id === 'ed-uid') work.global.uid = t.value.trim(); };
       root.onchange = (ev) => {
         const t = ev.target;
-        if (t.id === 'ed-role') work.global.role = t.value;
-        else if (t.id === 'ed-chain') work.chains = work.chains.map((_, i) => i < +t.value);
+        if (t.id === 'ed-chain') work.chains = work.chains.map((_, i) => i < +t.value);
         else if (t.id === 'ed-cost' || t.id === 'ed-set') { const n = $('#ed-cost', el).value, s = $('#ed-set', el).value; e.cost = s ? `${n}-${s}` : n; if (n !== c.cost) e.main2 = { 4: '攻擊150', 3: '攻擊100', 1: '生命2280' }[n]; }
         else if (t.id === 'ed-m1') e.main1 = t.value;
         else if (t.dataset.k) { const v = tiersOf(t.value); e.subs[t.dataset.k] = { name: short(t.value), val: v[v.length >> 1] || '', valid: !!v.length }; return redraw(t); }
@@ -257,6 +256,12 @@
         live();
       };
       root.onclick = async (ev) => {
+        const pk = ev.target.closest('.pk-btn');
+        if (pk) {
+          const g = work.global, isRole = pk.id === 'ed-role', v = await (isRole ? GZ.pick.role({ now: g.role }) : GZ.pick.weapon({ now: g.weapon, of: g.role }));
+          if (v) { g[isRole ? 'role' : 'weapon'] = v; draw(); }
+          return;
+        }
         const tab = ev.target.closest('[data-at]');
         if (tab) { ev.preventDefault(); at = +tab.dataset.at; return draw(); }
         const go = ev.target.closest('#ed-send, #ed-draft');

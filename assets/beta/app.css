@@ -194,3 +194,14 @@ select { width: auto; max-width: 100%; font-size: 15px; } textarea.in { height: 
 .cloudline { display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; color: var(--t2); font-size: 14px; } .cloudline .ic { color: var(--good); } .cloudline button { color: var(--ac); min-height: 40px; text-decoration: underline; }
 .gd > li > div:not(.art) { align-self: start; padding-top: 3px; }
 @media (max-width: 720px) { .svban { flex-wrap: nowrap; gap: 8px; } .svban > span { flex: 1 1 0; } .svban .btn { flex: none; } }
+
+/* 選角色／武器 */
+.dlg.pick { width: min(760px, calc(100vw - 24px)); } .pk-seen { display: block; height: 74px; max-width: 100%; object-fit: cover; object-position: left; border-radius: 8px; margin-bottom: 12px; }
+.pk-top { position: sticky; top: -18px; z-index: 2; background: var(--p1); padding: 2px 0 10px; display: grid; gap: 10px; } .pk-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.pk-tabs button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: 20px; background: var(--p2); color: var(--t2); font-size: 14px; } .pk-tabs [aria-pressed="true"] { background: var(--ac); color: var(--on); font-weight: 700; }
+[data-theme=light] .pk-tabs [aria-pressed="false"] img, [data-theme=light] .pk-list h3 img { filter: brightness(.25); } [data-theme=dark] .pk-tabs [aria-pressed="true"] img, :root:not([data-theme]) .pk-tabs [aria-pressed="true"] img { filter: brightness(0); }
+.pk-list h3 { display: flex; align-items: center; gap: 8px; font-size: 14px; margin: 14px 0 8px; } .pk-list h3 small { color: var(--t3); font-weight: 400; }
+.pk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 8px; }
+.pk { display: grid; justify-items: center; align-content: start; gap: 6px; padding: 8px 4px; border-radius: 12px; background: var(--p2); font-size: 13px; line-height: 1.3; text-align: center; overflow-wrap: anywhere; border: 1px solid transparent; } .pk:hover, .pk:focus-visible, .pk.on { border-color: var(--ac); } .pk .b-av { width: 60px; height: 60px; display: grid; place-items: center; }
+.pk[data-rank="5"] .b-av { box-shadow: inset 0 -3px #e2b84f; } .pk[data-rank="4"] .b-av { box-shadow: inset 0 -3px #a97be0; } .pk[data-rank="3"] .b-av { box-shadow: inset 0 -3px #5b9ee0; }
+.pk-btn { width: 100%; justify-content: flex-start; padding: 5px 10px; }

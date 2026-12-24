@@ -12,6 +12,7 @@
 
   /* ---- 名稱與缺少的圖示 ---- */
   let names = null, extra = read('gzbeta_icons', null), job = null;
+  if (extra && extra.schema !== 2) extra = null;
   const loadNames = async () => names || (names = await getJson('assets/beta/names.json?v=1'));
   const trad = (s) => { const t = names.map || (names.map = new Map([...names.t[0]].map((c, i) => [c, [...names.t[1]][i]]))); return [...s].map((c) => t.get(c) || c).join(''); };
   async function fetchIcons() {
@@ -24,9 +25,9 @@
     for (const [k, type] of [[0, '角色 Character'], [1, '套裝 Echo Set'], [2, '武器 Weapon'], [3, '聲骸 Echo']]) for (const [id, v] of Object.entries(lists[k])) {
       const sc = String(k === 1 ? v.name.zh : v.zh || '').replace(/[「」]/g, ''); if (!sc || !v.icon) continue;
       const known = k === 0 && names.roles[id];
-      rows.push([type, (k === 1 ? v.name.en : v.en) || '', known ? known[1] : trad(sc), sc, v.rank && !Array.isArray(v.rank) ? v.rank : '', pic(v), k === 2 ? v.type : 0]);
+      rows.push([type, (k === 1 ? v.name.en : v.en) || '', known ? known[1] : trad(sc), sc, v.rank && !Array.isArray(v.rank) ? v.rank : '', pic(v), k === 2 ? v.type : 0, k === 0 ? [v.element, v.weapon] : 0]);
     }
-    extra = { ts: Date.now(), version, rows }; write('gzbeta_icons', extra);
+    extra = { schema: 2, ts: Date.now(), version, rows }; write('gzbeta_icons', extra);
   }
   /* 只補資料庫沒有的，已經有的一律以資料庫為準 */
   function extend() {
@@ -146,12 +147,23 @@
   /* ---- 武器名：逐字對齊找最接近的，不夠像就交給玩家選 ---- */
   const lcs = (a, b) => { let row = new Array(b.length + 1).fill(0); for (const c of a) { const next = [0]; for (let j = 1; j <= b.length; j++) next[j] = c === b[j - 1] ? row[j - 1] + 1 : Math.max(row[j], next[j - 1]); row = next; } return row[b.length]; };
   const KIND = ['', 'Broadblade', 'Sword', 'Pistols', 'Gauntlets', 'Rectifier'];
+  const EL = ['', 'Glacio', 'Fusion', 'Electro', 'Aero', 'Spectro', 'Havoc'], ELZH = { 冷凝: 'Glacio', 熱熔: 'Fusion', 導電: 'Electro', 氣動: 'Aero', 衍射: 'Spectro', 湮滅: 'Havoc' }, ROVER = { 風: 'Aero', 光: 'Spectro', 暗: 'Havoc', 電: 'Electro', 熱熔: 'Fusion' };
+  /* 角色的屬性和武器類型：先看資料庫，再看圖庫清單和 WWUID */
+  function about(role) {
+    if (!role) return { element: '', weapon: '' };
+    if (role.startsWith('漂泊者')) return { element: ROVER[role.slice(3)] || '', weapon: 'Sword' };
+    const id = Object.keys((names || { roles: {} }).roles).find((k) => names.roles[k][0] === role), bare = role === '露西爾' ? '露希爾' : role.replace('(舊)', '');
+    const alike = new Set([bare, ...(id ? names.roles[id] : [])].map(plain)), same = (r, i) => alike.has(plain(r[i]));
+    const row = ((g_zhDbSheetsData['角色 Characters'] || {}).rows || []).find((r) => same(r, 1) || same(r, 2)) || [], more = extra && extra.rows.find((r) => r[7] && (same(r, 2) || same(r, 3)));
+    const ww = WW.roles[ww_role(role)] || {};
+    return { element: row[4] || (more && EL[more[7][0]]) || ELZH[ww.el] || '', weapon: row[5] || (more && KIND[more[7][1]]) || '' };
+  }
   function weapons(raw, role) {
-    const text = plain(raw), type = (getCharacterBaseStats(role) || {}).weaponType || '', all = new Map();
-    for (const r of (g_zhDbSheetsData['武器 Weapons'] || { rows: [] }).rows) all.set(r[1], { zhName: r[1], sc: r[2], enName: r[0], type: r[4] });
-    for (const r of extra ? extra.rows : []) if (r[0].startsWith('武器')) { const w = all.get(r[2]) || [...all.values()].find((x) => plain(x.sc) === plain(r[3]) || plain(x.zhName) === plain(r[2])); if (w) w.enName = w.enName || r[1]; else all.set(r[2], { zhName: r[2], enName: r[1], type: KIND[r[6]] || '' }); }
+    const text = plain(raw), type = about(role).weapon, all = new Map();
+    for (const r of (g_zhDbSheetsData['武器 Weapons'] || { rows: [] }).rows) all.set(r[1], { zhName: r[1], sc: r[2], enName: r[0], type: r[4], rank: +r[3] || 0, icon: r[10] });
+    for (const r of extra ? extra.rows : []) if (r[0].startsWith('武器')) { const w = all.get(r[2]) || [...all.values()].find((x) => plain(x.sc) === plain(r[3]) || plain(x.zhName) === plain(r[2])); if (w) w.enName = w.enName || r[1]; else all.set(r[2], { zhName: r[2], sc: r[3], enName: r[1], type: KIND[r[6]] || '', rank: +r[4] || 0, icon: r[5] }); }
     const like = (n) => { const s = [...plain(n)], t = [...text]; return s.length ? 2 * lcs(t, s) / (t.length + s.length) : 0; };
-    return [...all.values()].map((w) => ({ ...w, exact: like(w.zhName), score: Math.max(like(w.zhName), like(w.enName)) + (type && w.type === type ? .12 : 0) })).sort((a, b) => b.score - a.score);
+    return [...all.values()].map((w) => ({ ...w, text: Math.max(like(w.zhName), like(w.enName)), score: Math.max(like(w.zhName), like(w.enName)) + (type && w.type === type ? .12 : 0) })).sort((a, b) => b.score - a.score);
   }
   function weapon(raw, role) { const [a, b] = weapons(raw, role); return a && a.score >= .5 && a.score - b.score > .08 ? a.zhName : ''; }
 
@@ -169,8 +181,9 @@
     }
     /* 被立繪蓋到的 UID 重讀後只當預填，還是要玩家確認；英文圖卡只是位置不同，可以直接用 */
     if (String(g.uid || '').length !== 9) { const worker = await getTesseractWorker(), u = (await worker.recognize(gold(image, 8, 111, 209, 25), { tessedit_pageseg_mode: '7' })).data.text.replace(/\s/g, ''), m = /[1-9]\d{8}(?!\d)/.exec(u.replace(/^.*[:：碼]/, '')); if (m) { g.uid = m[0]; g._uidGuess = !/uid/i.test(u); } }
+    { const k = image.width / 1920, c = canvas(420, 160); pen(c).drawImage(image, 1448 * k, 436 * k, 420 * k, 160 * k, 0, 0, 420, 160); g._weaponPic = c.toDataURL('image/jpeg', .85); }
     const seen = name(image, (g._ocrRaw || {}).role); if (seen.name) g.role = seen.name;
     return seen;
   }
-  GZ.scan = { ready, extend, refine, name, set, weapon, weapons, loadMarks, spellings };
+  GZ.scan = { ready, about, extend, refine, name, set, weapon, weapons, loadMarks, spellings };
 })();

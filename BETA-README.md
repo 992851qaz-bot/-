@@ -17,6 +17,7 @@
 | `assets/beta/damage.js` | 傷害表介面。和 `assets/damage/damage.js` 只差主詞條數值的來源（改查滿級表）；引擎與資料共用 `assets/damage/` |
 | `assets/beta/wwuid.js`、`wwuid.json` | WWUID 評分標準（主＋副詞條，單顆 50、總分 250，SSS～C），也提供缺少的頭像、套裝圖示和簡繁名稱。資料由 `python tools/build_beta_wwuid.py` 產生，**WWUID 出新角色或改權重後要重跑** |
 | `assets/beta/scan.js`、`names.json` | 圖片辨識的補強：角色名比字形、套裝比顏色與圖案、主詞條對照數值、武器名找最接近的、支援英文圖卡；沒把握的才問玩家。另外每天向公開圖庫（static.nanoka.cc）要最新清單，自動補上資料庫沒有的角色、套裝、武器、聲骸圖示。角色的各國名稱來自官方攻略站，由 `python tools/build_beta_names.py` 產生。 |
+| `assets/beta/pick.js` | 選角色／選武器的視窗：圖示、搜尋，角色按屬性、武器按類型分類。分析時確認和「檢查並上傳」共用。 |
 | `assets/beta/plan.js` | 養成目標、聲骸互換建議、成就、成長曲線、自訂權重 |
 | `assets/beta/media.js` | 產生圖片與 GIF（橫式、直式、全角色、成長紀錄），內含 GIF 編碼器 |
 | `assets/beta/guide.js` | 新手引導（圖片網址怎麼來）、貼錯網址的說明 |
