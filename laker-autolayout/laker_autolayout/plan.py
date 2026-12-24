@@ -1,56 +1,25 @@
-"""Plan：由 AI（或內建規則）產生、使用者可修改的擺放計畫。
+"""擺法文字：由語言模型（或人）寫、工程師貼進工具的擺放描述。
 
-plan 只決定「怎麼擺」，不能改電路：驗證會確認每顆元件剛好出現一次、
-同一列的 type 與 bulk 相同，finger 拆分後總 W 不變。
+    ROW P : M3 M4 M4 M3 | M5*8        一行 ROW 是一列電晶體，由上到下、由左到右，和畫面相同
+    ROW N : _ M1 M2 M2 M1 _ + M6*4    一個名稱 = 一根 finger
+    NET VDD 1.0                       線寬 um
+    PIN INP left                      出 pin 的邊
+    NOTE 說明文字
+
+擺法只決定怎麼擺，不能改電路：每顆元件的總 W 固定，finger 寬 = 總 W / 出現次數。
 """
-import copy
 import re
-from collections import OrderedDict, namedtuple
+from collections import Counter, OrderedDict, namedtuple
 
 from . import LayoutError
 
 SIDES = ("top", "bottom", "left", "right", "any")
-PATTERNS = ("sequential", "interdigitated", "common_centroid")
+MAX_FINGERS = 50000
 _SUPPLY = re.compile(r"^(a|d|p|io)?(vdd|vss|vcc|vee|gnd|pwr)[\w!]*$", re.I)
 
-Finger = namedtuple("Finger", "device d g s b model w l group dummy")
-
-_S = {"type": "string"}
-
-
-def _obj(**p):
-    return {"type": "object", "properties": p, "required": list(p), "additionalProperties": False}
-
-
-def _arr(x):
-    return {"type": "array", "items": x}
-
-
-SCHEMA = _obj(
-    summary=_S,
-    rows=_arr(_obj(name=_S, groups=_arr(_obj(
-        name=_S, devices=_arr(_S), pattern={"type": "string", "enum": list(PATTERNS)},
-        dummy={"type": "boolean"}, reason=_S)))),
-    fingers=_arr(_obj(device=_S, count={"type": "integer"})),
-    net_widths=_arr(_obj(net=_S, width_um={"type": "number"}, reason=_S)),
-    pins=_arr(_obj(port=_S, side={"type": "string", "enum": list(SIDES)})),
-    warnings=_arr(_S),
-)
-
-
-def upgrade(plan):
-    """舊版或手寫 plan 可省略的欄位補預設值（不改原物件）。"""
-    if not isinstance(plan, dict):
-        raise LayoutError("plan 必須是 JSON 物件")
-    p = copy.deepcopy(plan)
-    for k, v in (("summary", ""), ("fingers", []), ("net_widths", []), ("pins", []), ("warnings", [])):
-        p.setdefault(k, v)
-    for r in p["rows"] if isinstance(p.get("rows"), list) else []:
-        for g in r.get("groups", []) if isinstance(r, dict) and isinstance(r.get("groups"), list) else []:
-            if isinstance(g, dict):
-                g.setdefault("dummy", False)
-                g.setdefault("reason", "")
-    return p
+Finger = namedtuple("Finger", "device d g s b model w l group dummy tap")
+Group = namedtuple("Group", "seq dummy tap")          # tap: 群組前強制放 tap
+Plan = namedtuple("Plan", "rows nets pins notes")      # rows: [(名稱, [Group])]，由上到下
 
 DEFAULTS = {"lib": "MYLIB", "cell": "", "create_lib": False, "tech_file": "", "attach_lib": "",
             "w_is_total": True, "case_sensitive": False, "max_finger_w": 10.0, "max_row_width": 40.0, "net_width": {}}
@@ -110,32 +79,40 @@ def default_fingers(dev, tech, cfg):
     return dev.nf
 
 
+def _spread(items):
+    """依比例均勻交錯：[(x, 個數)] → 序列。"""
+    slots = [((2 * k + 1) / (2.0 * n), i, d) for i, (d, n) in enumerate(items) for k in range(n)]
+    return [d for _, _, d in sorted(slots, key=lambda s: s[:2])]
+
+
+def centroid(items):
+    """左右對稱排列；最多一個成員可以是奇數個。"""
+    odd = [d for d, n in items if n % 2]
+    half = _spread([(d, n // 2) for d, n in items if n // 2])
+    return half + odd + half[::-1]
+
+
 def heuristic(circuit, tech, cfg):
-    """不用 AI 的內建規劃：辨識差動對、電流鏡、交叉耦合對。"""
+    """沒有擺法文字時的內建規則：辨識差動對、電流鏡、交叉耦合對。"""
     count = {d.name: default_fingers(d, tech, cfg) for d in circuit.devices}
     lanes = OrderedDict()
-    for d in sorted(circuit.devices, key=lambda d: d.type):       # nmos 在下、pmos 在上
+    for d in sorted(circuit.devices, key=lambda d: d.type, reverse=True):       # pmos 在上、nmos 在下
         lanes.setdefault((d.type, d.b), []).append(d)
-    rows, fingers, warnings = [], {}, []
+    rows = []
     for (typ, bulk), devs in lanes.items():
         groups, used = [], set()
 
-        def fw(d):
-            return d.w // count[d.name]
-
-        def add(kind, members, reason):
+        def add(members):
             used.update(m.name for m in members)
-            pattern = "sequential"
-            if len(members) > 1:
-                n = {m.name: count[m.name] for m in members}
-                if any(v % 2 for v in n.values()) and all(_splittable(m, 2 * n[m.name], tech) for m in members):
-                    n = {k: 2 * v for k, v in n.items()}
-                fingers.update({k: v for k, v in n.items() if v != count[k]})
-                count.update(n)
-                pattern = "common_centroid" if sum(v % 2 for v in n.values()) <= 1 else "interdigitated"
-            groups.append({"name": "%s_%s" % (kind, "_".join(re.sub(r"\W", "_", m.name) for m in members)),
-                           "devices": [m.name for m in members], "pattern": pattern,
-                           "dummy": False, "reason": reason})
+            n = [count[m.name] for m in members]
+            if len(members) == 1:
+                seq = [members[0].name] * n[0]
+            else:
+                if any(v % 2 for v in n) and all(_splittable(m, 2 * v, tech) for m, v in zip(members, n)):
+                    n = [2 * v for v in n]
+                items = list(zip([m.name for m in members], n))
+                seq = centroid(items) if sum(v % 2 for v in n) <= 1 else _spread(items)
+            groups.append(Group(seq, False, False))
         for i, a in enumerate(devs):
             if a.name in used:
                 continue
@@ -144,234 +121,324 @@ def heuristic(circuit, tech, cfg):
                     and b.s == a.s and b.g != a.g and b.d != a.d]
             cross = [b for b in pair if a.g == b.d and b.g == a.d]
             diff = [b for b in pair if not is_supply(a.s, circuit)]
-            mirror = [b for b in same if b.g == a.g and b.s == a.s and fw(b) == fw(a)]
-            if cross:
-                add("cross", [a, cross[0]], "交叉耦合對，需要匹配")
-            elif diff:
-                add("diffpair", [a, diff[0]], "共源極差動對，用同心排列抵消梯度")
+            mirror = [b for b in same if b.g == a.g and b.s == a.s
+                      and b.w * count[a.name] == a.w * count[b.name]]
+            if cross or diff:
+                add([a, (cross or diff)[0]])
             elif mirror and any(m.d == m.g for m in [a] + mirror):
-                add("mirror", [a] + mirror, "電流鏡，同 gate 同 source，需要匹配")
+                add([a] + mirror)
         for a in devs:
             if a.name not in used:
-                add("dev", [a], "單獨元件")
-        # 依寬度分列
+                add([a])
         lim, row, width, chunks = cfg["max_row_width"] * 1000, [], 0, []
         byname = {d.name: d for d in devs}
         pitch = tech["cont_size"] + 2 * tech["cont_gate_space"]
         for g in groups:
-            w = sum(count[n] * (byname[n].l + pitch) for n in g["devices"])
+            w = sum(byname[n].l + pitch for n in g.seq)
             if row and width + w > lim:
                 chunks.append(row)
                 row, width = [], 0
             row.append(g)
             width += w
         chunks.append(row)
-        for i, c in enumerate(chunks):
-            rows.append({"name": "%s_%s_%d" % (typ, re.sub(r"\W", "_", bulk), i + 1), "groups": c})
-    return {"summary": "內建規則產生的 plan：NMOS 在下、PMOS 在上，匹配元件採同心排列。",
-            "rows": rows, "fingers": [{"device": k, "count": v} for k, v in fingers.items()],
-            "net_widths": [], "pins": [], "warnings": warnings}
+        for c in chunks:
+            rows.append(("%s%d" % (typ[0].upper(), sum(r[0][0] == typ[0].upper() for r in rows) + 1), c))
+    return Plan(rows, {}, {}, [])
 
 
-def _check(data, schema, path="plan"):
-    t = schema["type"]
-    if t == "object":
-        if not isinstance(data, dict):
-            raise LayoutError("%s 必須是物件" % path)
-        for k in schema["required"]:
-            if k not in data:
-                raise LayoutError("%s 缺少 %s" % (path, k))
-            _check(data[k], schema["properties"][k], path + "." + k)
-        extra = [k for k in data if k not in schema["properties"]]
-        if extra:
-            raise LayoutError("%s 有不認得的欄位：%s" % (path, ", ".join(extra)))
-    elif t == "array":
-        if not isinstance(data, list):
-            raise LayoutError("%s 必須是陣列" % path)
-        for i, x in enumerate(data):
-            _check(x, schema["items"], "%s[%d]" % (path, i))
-    else:
-        ok = {"string": isinstance(data, str),
-              "boolean": isinstance(data, bool),
-              "integer": isinstance(data, int) and not isinstance(data, bool),
-              "number": isinstance(data, (int, float)) and not isinstance(data, bool)}[t]
-        if not ok or ("enum" in schema and data not in schema["enum"]):
-            raise LayoutError("%s 的值不正確：%r" % (path, data))
+def dump(plan):
+    """Plan → 擺法文字。"""
+    out = ["NOTE " + n for n in plan.notes]
+    for name, groups in plan.rows:
+        parts = []
+        for i, g in enumerate(groups):
+            if i:
+                parts.append("+" if g.tap else "|")
+            if g.dummy:
+                parts.append("_")
+            j = 0
+            while j < len(g.seq):
+                k = j
+                while k < len(g.seq) and g.seq[k] == g.seq[j]:
+                    k += 1
+                parts.append(g.seq[j] + ("*%d" % (k - j) if k - j > 1 else ""))
+                j = k
+            if g.dummy:
+                parts.append("_")
+        out.append("ROW %s : %s" % (name, " ".join(parts)))
+    out += ["NET %s %g" % kv for kv in plan.nets.items()]
+    out += ["PIN %s %s" % kv for kv in plan.pins.items()]
+    return "\n".join(out) + "\n"
 
 
-def _arrange(pattern, members):
-    """members: [(device, finger 數)] → 元件順序。"""
-    if pattern == "sequential":
-        return [d for d, n in members for _ in range(n)]
+_WIDE = {ord(a): b for a, b in zip("：｜＊（）＋＿，、×　", ":|*()+_,,* ")}
+_KEY = re.compile(r"^(ROW|NET|PIN|NOTE)\b[ \t]*:?(.*)$", re.I)
 
-    def spread(items):            # 依比例均勻交錯
-        slots = [((2 * k + 1) / (2.0 * n), i, d) for i, (d, n) in enumerate(items) for k in range(n)]
-        return [d for _, _, d in sorted(slots, key=lambda s: s[:2])]
-    if pattern == "interdigitated":
-        return spread(members)
-    odd = [d for d, n in members if n % 2]
-    if len(odd) > 1:
-        raise LayoutError("common_centroid 群組最多一顆元件有奇數個 finger，目前：%s"
-                          "（請用 fingers 改成偶數，或改用 interdigitated）" % ", ".join(d.name for d in odd))
-    half = spread([(d, n // 2) for d, n in members if n // 2])
-    return half + odd + half[::-1]
+
+def _lines(text):
+    """從模型的回覆中取出擺法。有 ``` 區塊就用最後一個含 ROW 的；否則只看關鍵字開頭的行。
+    回傳 [(行號, 內容)], 是否嚴格（區塊內不認得的行要報錯）。"""
+    rows = list(enumerate(text.splitlines(), 1))
+    blocks, cur = [], None
+    for no, line in rows:
+        if line.strip().startswith("```"):
+            if cur is None:
+                cur = []
+            else:
+                blocks.append(cur)
+                cur = None
+        elif cur is not None:
+            cur.append((no, line))
+    if cur is not None:                      # 複製時漏掉結尾的 ```
+        blocks.append(cur)
+    good = [b for b in blocks if any(re.match(r"\s*ROW\b", ln, re.I) for _, ln in b)]
+    return (good[-1], True) if good else (rows, False)
+
+
+def _sequence(body, names, fold):
+    """ROW 的內容 → [Group]。names: 已知元件名稱（用來分辨名稱裡的特殊字元）。"""
+    body = re.sub(r"\s*\*\s*(?=\d+(?:[\s|)(+,]|$))", "*", body.replace(",", " "))
+    toks = []
+    for word in body.split():
+        base = re.sub(r"\*\d+$", "", word)
+        if fold(base) in names:
+            toks.append(word)
+        else:
+            for t in re.split(r"([|()])", word):
+                sub = [x for x in re.split(r"(\+)", t) if x]
+                known = all(x == "+" or fold(re.sub(r"\*\d+$", "", x)) in names for x in sub)
+                toks += sub if known else [t]             # 名稱本身可能含 +，認得才拆
+    stack, last = [[]], None                 # last: 剛關閉的括號長度，後面可接 *n
+    for t in toks:
+        m = re.match(r"^\*(\d+)$", t)
+        if t == "(":
+            stack.append([])
+            last = None
+        elif t == ")":
+            if len(stack) == 1:
+                raise LayoutError("多了一個 )")
+            seg = stack.pop()
+            stack[-1] += seg
+            last = len(seg)
+        elif m:
+            if not last:
+                raise LayoutError("'%s' 前面要是元件名稱或 )" % t)
+            n = int(m[1])
+            if n < 1 or n * last > MAX_FINGERS:
+                raise LayoutError("重複次數 *%d 不合理" % n)
+            stack[-1] += stack[-1][-last:] * (n - 1)
+            last = None
+        else:
+            m = None if t in ("|", "+", "_") else re.match(r"^(.*)\*(\d+)$", t)
+            name, n = (m[1], int(m[2])) if m else (t, 1)
+            if not name or n < 1 or n > MAX_FINGERS:
+                raise LayoutError("看不懂 '%s'" % t)
+            stack[-1] += [name] * n
+            last = None
+        if len(stack[-1]) > MAX_FINGERS:
+            raise LayoutError("finger 總數超過 %d" % MAX_FINGERS)
+    if len(stack) > 1:
+        raise LayoutError("少了一個 )")
+    groups, seq, dummy, tap = [], [], False, False
+    for t in stack[0] + ["|"]:
+        if t in ("|", "+"):
+            if seq:
+                groups.append(Group(seq, dummy, tap))
+                seq, dummy, tap = [], False, False
+            tap = tap or t == "+"
+        elif t == "_":
+            dummy = True
+        else:
+            seq.append(t)
+    return groups
+
+
+def parse(text, circuit):
+    """擺法文字 → Plan。所有錯誤一次列出，方便整段貼回給模型修正。"""
+    if not text.strip():
+        raise LayoutError("擺法文字是空的")
+    lines, strict = _lines(text)
+    names = {d.name.lower() for d in circuit.devices}
+    rows, nets, pins, notes, errors = [], OrderedDict(), OrderedDict(), [], []
+    for no, raw in lines:
+        line = raw.translate(_WIDE).strip()
+        line = re.sub(r"^(?:[-*•]\s+)", "", line).strip("`").strip()
+        if not line or line.startswith("#"):
+            continue
+        m = _KEY.match(line)
+        if not m:
+            if strict:
+                errors.append("第 %d 行：看不懂「%s」，每行要用 ROW / NET / PIN / NOTE 開頭" % (no, raw.strip()[:60]))
+            continue
+        key, body = m[1].upper(), m[2].strip()
+        if key == "NOTE":
+            notes.append(re.sub(r"(?i)^.*?NOTE\s*[:：]?\s*", "", raw.strip(), count=1))
+            continue
+        body = re.split(r"\s#", " " + body)[0].strip()
+        try:
+            if key == "ROW":
+                a, colon, b = body.partition(":")
+                if not colon or not a.strip():      # 允許省略名稱：ROW: M1 M2
+                    if re.match(r"(?i)ROW\s*:", line):
+                        a, b = "R%d" % (len(rows) + 1), body
+                    else:
+                        raise LayoutError("ROW 的格式是  ROW 名稱 : 元件 元件 …")
+                groups = _sequence(b, names, str.lower)
+                if not groups:
+                    raise LayoutError("這一列沒有元件")
+                rows.append((a.strip(), groups))
+            elif key == "NET":
+                m = re.match(r"^(\S+?)[\s:=]+([\d.]+)\s*(?:um|u|µm)?$", body, re.I)
+                if not m or not re.match(r"^(\d+\.?\d*|\.\d+)$", m[2]) or float(m[2]) <= 0:
+                    raise LayoutError("NET 的格式是  NET 名稱 線寬um")
+                nets[m[1]] = float(m[2])
+            else:
+                m = re.match(r"^(\S+?)[\s:=]+(\w+)$", body)
+                if not m or m[2].lower() not in SIDES:
+                    raise LayoutError("PIN 的格式是  PIN 名稱 top|bottom|left|right")
+                pins[m[1]] = m[2].lower()
+        except LayoutError as e:
+            errors.append("第 %d 行：%s" % (no, e))
+    if not rows and not errors:
+        errors.append("找不到任何 ROW 行")
+    if sum(len(g.seq) for _, gs in rows for g in gs) > MAX_FINGERS:
+        errors.append("finger 總數超過 %d" % MAX_FINGERS)
+    if errors:
+        raise LayoutError("\n".join(errors))
+    return Plan(rows, nets, pins, notes)
+
+
+def _refit(rows, name, have, want):
+    """把某元件的 finger 數從 have 改成 want，盡量維持左右對稱：由外側輪流增減。"""
+    pos = [(r, g, i) for r, (_, gs) in enumerate(rows) for g, grp in enumerate(gs)
+           for i, n in enumerate(grp.seq) if n == name]
+    order = []
+    a, b = 0, len(pos) - 1
+    while a <= b:
+        order += [pos[b]] if a == b else [pos[b], pos[a]]
+        a, b = a + 1, b - 1
+    change = Counter()
+    for k in range(abs(want - have)):
+        change[order[k % len(order)]] += 1 if want > have else -1
+    out = []
+    for r, (rn, gs) in enumerate(rows):
+        gs2 = []
+        for g, grp in enumerate(gs):
+            seq = []
+            for i, n in enumerate(grp.seq):
+                seq += [n] * (1 + change.get((r, g, i), 0))
+            if seq:
+                gs2.append(grp._replace(seq=seq))
+        if gs2:
+            out.append((rn, gs2))
+    return out
+
+
+def adapt(plan, circuit, tech, cfg, strict=False):
+    """把擺法套用到實際 CDL。回傳 (新 Plan, 調整說明)。
+
+    strict=True 時任何對不上的地方都報錯（一次列完）；否則保留意圖、只修對不上的部分並逐項說明。
+    """
+    devs = {d.name: d for d in circuit.devices}
+    low = {}
+    for n in devs:
+        low.setdefault(n.lower(), []).append(n)
+
+    def dev(n):
+        c = low.get(n.lower(), [])
+        return n if n in devs else c[0] if len(c) == 1 else None
+    notes, gone, rows = [], [], []
+    for rn, groups in plan.rows:
+        lanes = OrderedDict()
+        for g in groups:
+            parts, tap = OrderedDict(), g.tap
+            for n in g.seq:
+                k = dev(n)
+                if k is None:
+                    if n not in gone:
+                        gone.append(n)
+                else:
+                    parts.setdefault((devs[k].type, devs[k].b), []).append(k)
+            for kind, seq in parts.items():
+                lanes.setdefault(kind, []).append(Group(seq, g.dummy, tap))
+        if len(lanes) > 1:
+            notes.append("ROW %s 混用了不同的 type 或 bulk（%s），%s"
+                         % (rn, "、".join("%s/%s" % k for k in lanes), "請拆成不同列" if strict else "已拆成 %d 列" % len(lanes)))
+        for i, gs in enumerate(lanes.values()):
+            rows.append((rn + ("_%d" % (i + 1) if i else ""), gs))
+    if gone:
+        notes.append("CDL 沒有這些元件%s：%s" % ("" if strict else "，已略過", ", ".join(gone)))
+    if not rows:
+        raise LayoutError("擺法裡的元件名稱和 CDL 完全對不上，請確認是不是拿錯擺法或 top cell。CDL 的元件：%s"
+                          % ", ".join(list(devs)[:30]))
+    count = Counter(n for _, gs in rows for g in gs for n in g.seq)
+    for n in sorted(count, key=list(devs).index):
+        d, have = devs[n], count[n]
+        if _splittable(d, have, tech):
+            continue
+        ok = [k for k in range(1, max(have * 2, d.nf * 2) + 1) if _splittable(d, k, tech)]
+        why = "%s 出現 %d 次，但總 W=%gum 無法平均拆成 %d 根（每根要在 %gum 格點上且至少 %gum）" % (
+            n, have, d.w / 1000.0, have, tech.grid / 1000.0, min_w(tech) / 1000.0)
+        if not ok:
+            raise LayoutError("%s 的 W=%gum 太小或不在格點上，無法放置" % (n, d.w / 1000.0))
+        if strict:
+            notes.append(why + "；可用的次數：%s" % ", ".join(map(str, ok[:12])))
+        else:
+            want = min(ok, key=lambda k: (abs(k - have), (k - have) % 2, k))
+            rows = _refit(rows, n, have, want)
+            notes.append(why + "，已改為 %d 根" % want)
+    new = [d for d in circuit.devices if d.name not in count]
+    if new:
+        notes.append("擺法沒有提到這些元件%s：%s" % ("" if strict else "，已用內建規則補在下方", ", ".join(d.name for d in new)))
+        rows += [("new_" + r, gs) for r, gs in heuristic(circuit._replace(devices=new), tech, cfg).rows]
+
+    def pick(given, valid, what):
+        table, out = {n.lower(): n for n in valid}, OrderedDict()
+        for n, v in given.items():
+            if n.lower() in table:
+                out[table[n.lower()]] = v
+            else:
+                notes.append("CDL 沒有 %s %s%s" % (what, n, "" if strict else "，已略過"))
+        return out
+    nets = pick(plan.nets, [v for d in circuit.devices for v in (d.d, d.g, d.s, d.b)] + list(circuit.ports), "net")
+    pins = pick(plan.pins, circuit.ports, "port")
+    if strict and notes:
+        raise LayoutError("\n".join(notes))
+    return Plan(rows, nets, pins, plan.notes), notes
 
 
 def resolve(plan, circuit, tech, cfg):
-    """驗證 plan 並展開成每列的 finger 序列。回傳 (rows, net_width_nm, pins, warnings)。"""
-    plan = upgrade(plan)
-    _check(plan, SCHEMA)
+    """adapt() 之後的 Plan → 引擎輸入 (rows 由下到上, 線寬 nm, pins, warnings)。"""
     devs = {d.name: d for d in circuit.devices}
-    nets = {n for d in circuit.devices for n in (d.d, d.g, d.s, d.b)} | set(circuit.ports)
-    warnings = list(plan["warnings"])
-    counts = {d.name: default_fingers(d, tech, cfg) for d in circuit.devices}
-    for f in plan["fingers"]:
-        if f["device"] not in devs:
-            raise LayoutError("plan.fingers 提到不存在的元件 %s" % f["device"])
-        counts[f["device"]] = f["count"]
-    for name, n in counts.items():
-        d = devs[name]
-        if n < 1 or d.w % n or (d.w // n) % tech.grid:
-            raise LayoutError("%s 總 W=%gum 無法平均拆成 %d 個在 grid 上的 finger" % (name, d.w / 1000.0, n))
-        if d.w // n < min_w(tech):
-            raise LayoutError("%s 每個 finger W=%gum 小於可放 contact 的最小寬度 %gum"
-                              % (name, d.w / 1000.0 / n, min_w(tech) / 1000.0))
-        if d.l % tech.grid or d.l < tech["poly_width"]:
-            raise LayoutError("%s 的 L=%gum 小於 poly 最小寬度或不在 grid 上" % (name, d.l / 1000.0))
-    widths = {}
-    for w in plan["net_widths"]:
-        if w["net"] not in nets:
-            raise LayoutError("plan.net_widths 提到不存在的 net %s" % w["net"])
-        widths[w["net"]] = w["width_um"]
-    for n, w in cfg["net_width"].items():       # 使用者設定優先
-        if n in nets:
-            widths[n] = w
-        else:
-            warnings.append("設定 net_width 的 %s 不在電路裡，已忽略" % n)
-    for n, w in widths.items():
-        if w <= 0:
-            raise LayoutError("net %s 的線寬必須大於 0" % n)
-        g = tech.grid
-        widths[n] = -(-int(round(w * 1000)) // g) * g
-    seen, rows = {}, []
-    for r in plan["rows"]:
-        out = []
-        for g in r["groups"]:
-            if not g["devices"]:
-                raise LayoutError("群組 %s 是空的" % g["name"])
-            for n in g["devices"]:
-                if n not in devs:
-                    raise LayoutError("群組 %s 提到 CDL 裡沒有的元件 %s" % (g["name"], n))
-                if n in seen:
-                    raise LayoutError("元件 %s 同時出現在 %s 與 %s" % (n, seen[n], g["name"]))
-                seen[n] = g["name"]
-            for d in _arrange(g["pattern"], [(devs[n], counts[n]) for n in g["devices"]]):
-                out.append(Finger(d.name, d.d, d.g, d.s, d.b, d.model, d.w // counts[d.name], d.l, g["name"],
-                                  g["dummy"]))
-        if not out:
-            raise LayoutError("列 %s 是空的" % r["name"])
-        kinds = {(devs[f.device].type, f.b) for f in out}
-        if len(kinds) > 1:
-            raise LayoutError("列 %s 混用了不同的 type 或 bulk：%s（請拆成不同列）"
-                              % (r["name"], ", ".join("%s/%s" % k for k in sorted(kinds))))
-        rows.append((r["name"], kinds.pop()[0], out))
-    missing = [n for n in devs if n not in seen]
-    if missing:
-        raise LayoutError("plan 漏掉元件：%s" % ", ".join(missing))
     sub = {d.b for d in circuit.devices if d.type == "nmos"}
     if len(sub) > 1:
         raise LayoutError("NMOS 的 bulk 不只一個（%s），需要 deep N-well，目前不支援" % ", ".join(sorted(sub)))
-    pins = {}
-    for p in plan["pins"]:
-        if p["port"] not in circuit.ports:
-            raise LayoutError("plan.pins 提到不存在的 port %s" % p["port"])
-        if p["port"] in pins:
-            raise LayoutError("plan.pins 重複指定 port %s" % p["port"])
-        pins[p["port"]] = p["side"]
-    return rows, widths, {k: v for k, v in pins.items() if v != "any"}, warnings
-
-
-def adapt(plan, circuit, tech, cfg):
-    """把（可能是用草稿電路開的）plan 套用到實際 CDL。回傳 (新 plan, 調整說明)。
-
-    保留 plan 的意圖，只修正和實際電路對不上的地方；每項調整都會列出來。
-    """
-    p, notes = upgrade(plan), []
-    _check(p, SCHEMA)
-    devs = {d.name: d for d in circuit.devices}
-    fold = {}
-    for n in devs:
-        fold.setdefault(n.lower(), []).append(n)
-
-    def dev(n):
-        if n in devs:
-            return n
-        c = fold.get(n.lower(), [])
-        return c[0] if len(c) == 1 else None
-    nets = {n for d in circuit.devices for n in (d.d, d.g, d.s, d.b)} | set(circuit.ports)
-    nfold = {n.lower(): n for n in nets}
-    counts, keep = {d.name: default_fingers(d, tech, cfg) for d in circuit.devices}, {}
-    for f in p["fingers"]:
-        n = dev(f["device"])
-        if n is None:
-            notes.append("CDL 沒有元件 %s，忽略它的 finger 設定" % f["device"])
-        elif f["count"] < 1 or not _splittable(devs[n], f["count"], tech):
-            notes.append("%s 實際 W=%gum 不能拆成 %d 個 finger，改用 %d 個"
-                         % (n, devs[n].w / 1000.0, f["count"], counts[n]))
+    for d in circuit.devices:
+        if d.l % tech.grid or d.l < tech["poly_width"]:
+            raise LayoutError("%s 的 L=%gum 小於 poly 最小寬度或不在格點上" % (d.name, d.l / 1000.0))
+    warnings, widths = [], dict(plan.nets)
+    nets = {n.lower(): n for d in circuit.devices for n in (d.d, d.g, d.s, d.b)}
+    for n, w in cfg["net_width"].items():       # 使用者設定優先
+        if n.lower() in nets:
+            widths[nets[n.lower()]] = w
         else:
-            keep[n] = counts[n] = f["count"]
-    seen, rows, gone = set(), [], []
-    for r in p["rows"]:
-        lanes = OrderedDict()
-        for g in r["groups"]:
-            parts = OrderedDict()
-            for name in g["devices"]:
-                n = dev(name)
-                if n is None:
-                    gone.append(name)
-                elif n not in seen:
-                    seen.add(n)
-                    parts.setdefault((devs[n].type, devs[n].b), []).append(n)
-            for kind, names in parts.items():
-                g2 = dict(g, devices=names)
-                odd = [n for n in names if counts[n] % 2]
-                if g["pattern"] == "common_centroid" and len(odd) > 1:
-                    if all(_splittable(devs[n], 2 * counts[n], tech) for n in names):
-                        for n in names:
-                            keep[n] = counts[n] = 2 * counts[n]
-                        notes.append("群組 %s 的 finger 數加倍，以維持同心排列" % g["name"])
-                    else:
-                        g2["pattern"] = "interdigitated"
-                        notes.append("群組 %s 無法同心排列，改為交錯排列" % g["name"])
-                lanes.setdefault(kind, []).append(g2)
-        if len(lanes) > 1:
-            notes.append("列 %s 在實際 CDL 中混用不同 type/bulk，已拆成 %d 列" % (r["name"], len(lanes)))
-        for i, gs in enumerate(lanes.values()):
-            rows.append({"name": r["name"] + ("_%d" % (i + 1) if i else ""), "groups": gs})
-    if gone:
-        notes.append("CDL 沒有這些元件，已從 plan 移除：%s" % ", ".join(gone))
-    if not seen:
-        raise LayoutError("這份 plan 的元件名稱和 CDL 完全對不上，請確認是不是拿錯 plan 或 top cell")
-    new = [d for d in circuit.devices if d.name not in seen]
-    if new:
-        extra = heuristic(circuit._replace(devices=new), tech, cfg)
-        rows += [dict(r, name="new_" + r["name"]) for r in extra["rows"]]
-        keep.update({f["device"]: f["count"] for f in extra["fingers"]})
-        notes.append("plan 沒有提到這些元件，已用內建規則補上：%s" % ", ".join(d.name for d in new))
-    widths = []
-    for w in p["net_widths"]:
-        n = nfold.get(w["net"].lower())
-        if n is None or w["width_um"] <= 0:
-            notes.append("忽略 net %s 的線寬設定" % w["net"])
-        else:
-            widths.append(dict(w, net=n))
-    pins, ports = OrderedDict(), {n.lower(): n for n in circuit.ports}
-    for q in p["pins"]:
-        n = ports.get(q["port"].lower())
-        if n is None:
-            notes.append("CDL 沒有 port %s，忽略它的位置設定" % q["port"])
-        else:
-            pins.setdefault(n, q["side"])
-    p.update(rows=rows, fingers=[{"device": k, "count": v} for k, v in keep.items()], net_widths=widths,
-             pins=[{"port": k, "side": v} for k, v in pins.items()])
-    return p, notes
+            warnings.append("設定 net_width 的 %s 不在電路裡，已忽略" % n)
+    g = tech.grid
+    widths = {n: -(-int(round(w * 1000)) // g) * g for n, w in widths.items()}
+    count = Counter(n for _, gs in plan.rows for grp in gs for n in grp.seq)
+    missing = [n for n in devs if n not in count]
+    if missing:
+        raise LayoutError("擺法漏掉元件：%s" % ", ".join(missing))
+    for n, k in count.items():
+        if devs[n].w / k > cfg["max_finger_w"] * 1000 + 1e-6:
+            warnings.append("%s 每根 finger W=%gum，超過設定的 %gum" % (n, devs[n].w / 1000.0 / k, cfg["max_finger_w"]))
+    rows = []
+    for ri, (name, groups) in enumerate(plan.rows):
+        out = []
+        for gi, grp in enumerate(groups):
+            for i, n in enumerate(grp.seq):
+                d = devs[n]
+                out.append(Finger(n, d.d, d.g, d.s, d.b, d.model, d.w // count[n], d.l, (ri, gi), grp.dummy,
+                                  grp.tap and i == 0))
+        rows.append((name, devs[out[0].device].type, out))
+    return rows[::-1], widths, {k: v for k, v in plan.pins.items() if v != "any"}, warnings

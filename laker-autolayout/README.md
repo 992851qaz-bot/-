@@ -1,52 +1,69 @@
 # laker-autolayout
 
-CDL + 製程參數 → AI 開 plan → 你確認修改 → 自動擺放與接線 → 在 Laker 執行 Tcl 產生版圖。
+由你慣用的語言模型寫「擺法文字」，工程師填入實際 CDL 與參數，工具直接完成擺放與接線，輸出 Laker 用的 Tcl。
 
 ```
-CDL ─┐
-製程檔 ├→ plan.json（AI 或內建規則）→ 你修改 → 引擎擺放＋接線 → <cell>.tcl → Laker
-設定 ─┘                                                   ├→ <cell>.gds / .svg
-                                                          └→ DRC + LVS 自我檢查
+提示詞（工具產生）→ 任何 AI → 擺法文字 ─┐
+CDL ＋ 製程檔 ＋ 設定 ─────────────────┴→ 擺放＋接線＋DRC/LVS 檢查 → <cell>.tcl → Laker
+                                              └→「結果請 AI 改進」提示詞 → 下一版
 ```
 
-AI 只決定怎麼擺（分列、匹配群組、finger 數、線寬），座標由程式計算。plan 會先通過驗證：
-元件不可遺漏或重複、總 W 不變、同列的 type 與 bulk 相同；不合格會退回給 AI 重做。
+工具**不連網、不內建 AI**。AI 決定每一根 finger 的位置，工具負責座標、接線、well、tap、contact。
 
 ## 使用：單一檔案 `lal.py`
 
-只要複製 `lal.py` 就能執行（Python 3.8 以上），擺放接線不需要安裝任何套件、不需要連網。
+只要複製 `lal.py` 就能執行（Python 3.8 以上），擺放接線不需要安裝任何套件。
 
 ```
 python3 lal.py demo          # 內建 INV，輸出到 inv_demo/
-python3 lal.py               # 開啟網頁介面 http://127.0.0.1:8765（預設載入 INV）
+python3 lal.py               # 開啟網頁介面 http://127.0.0.1:8765
 ```
+
+網頁流程：填 CDL 與參數 → 複製提示詞給 AI → 貼回 AI 的回覆 → 產生 layout → 需要時「複製結果請 AI 改進」。
+
+指令列流程：
+
+```
+python3 lal.py export-tech my_tech.json                              # 製程檔範本
+python3 lal.py prompt my.cdl --tech my_tech.json > prompt.txt         # 貼給 AI
+python3 lal.py run my.cdl --tech my_tech.json --settings my.json -p reply.txt -o out     # reply.txt = AI 的整段回覆
+# out/improve_prompt.txt 是帶有實際結果的下一輪提示詞
+```
+
+提示詞包含元件、尺寸與 net 名稱，貼給外部模型前請確認公司規定。
+
+## 擺法文字格式
+
+```
+NOTE 輸入對 2D 同心排列
+ROW P1 : M3 M4 M4 M3 | M5*8
+ROW N1 : _ M1 M2 M2 M1 _
+ROW N2 : _ M2 M1 M1 M2 _ + MT*4
+NET VDD 1.0
+PIN INP left
+```
+
+| 寫法 | 意思 |
+|---|---|
+| `ROW 名稱 : …` | 一列電晶體。由上到下、由左到右，和畫面相同；一個元件名稱 = 一根 finger |
+| `M1*4`、`(M1 M2)*2` | 重複 |
+| `\|` / `+` | 分隔群組 / 分隔並在此插入 tap |
+| `_` | 寫在群組頭尾：兩端加 dummy poly |
+| `NET 名稱 um` | M2/M3 線寬（設定檔的 `net_width` 優先） |
+| `PIN 名稱 left/right/top/bottom` | 出 pin 的邊 |
+| `NOTE`、`#` | 說明、註解 |
+
+- 每根 finger 的 W = 總 W ÷ 出現次數，同一元件可以分散在多列
+- 可以整段貼上 AI 的回覆，工具會自己找出擺法
+- 同一份擺法可套用到尺寸或元件略有不同的 CDL：對不上的地方會自動調整並逐項列出；`--strict` 則改為報錯
+- 錯誤會一次列完並附行號，可直接貼回給 AI 修正
+- 沒有擺法文字時使用內建規則（`python3 lal.py rule my.cdl` 可輸出當起點）
 
 選用套件：
 
 ```
 pip install klayout          # 自動 DRC / LVS 檢查，建議安裝
-pip install anthropic        # 要用 AI 開 plan 才需要
-ant auth login               # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 ```
-
-工作流程：
-
-```
-python3 lal.py export-tech my_tech.json                                   # 取得製程檔範本
-python3 lal.py plan draft.cdl --tech my_tech.json --ai --optimize 2 -o plan.json   # AI 開 plan，看版圖結果再改進 2 輪
-python3 lal.py run  real.cdl  --tech my_tech.json --settings my.json --plan plan.json -o out   # 工程師填入實際 CDL
-python3 lal.py prompt my.cdl  --tech my_tech.json                         # 只印出提示詞，不連網
-```
-
-**plan 可以先開、之後套用到實際 CDL。** 尺寸不同、元件增減、大小寫不同時會自動調整，並逐項列出改了什麼；
-加 `--strict` 則改為直接報錯。元件名稱完全對不上時會停止。
-
-AI 可以決定：分列與順序、匹配群組與排列（AABB / ABAB / ABBA）、finger 數、dummy poly、pin 出在哪一邊、
-線寬。`--optimize` 會把每一版實際的面積、各 net 線長、列寬與檢查結果交給 AI 再改進，未通過檢查的版本不採用。
-
-不加 `--ai` 時使用內建規則（辨識差動對、電流鏡、交叉耦合對）。
-**加 `--ai` 會把元件、尺寸與 net 名稱送到 Anthropic API。** 不能外傳的電路請用內建規則，或用 `prompt` 把提示詞貼給公司內部的模型。
-預設模型 Claude Opus 5.6 需要 30 天資料保留，零保留的組織請用 `--model claude-opus-5-5`。
 
 然後在 Laker 的 Tcl 訊息列執行 `source out/<cell>.tcl`。腳本會建立新 cell、畫圖、存檔；
 無法建立 cell 就停止，任何圖形建立失敗就不存檔。
@@ -69,7 +86,7 @@ AI 可以決定：分列與順序、匹配群組與排列（AABB / ABAB / ABBA�
 | `w_is_total` | CDL 的 W 是所有 finger 總寬（true）或單一 finger 寬（false） |
 | `case_sensitive` | net 名稱是否區分大小寫。預設 false（SPICE 慣例），`vdd` 與 `VDD` 是同一條 |
 | `max_finger_w` / `max_row_width` | 自動拆 finger、分列的上限（um） |
-| `net_width` | 指定 net 的 M2/M3 線寬（um），優先於 AI 的建議 |
+| `net_width` | 指定 net 的 M2/M3 線寬（um），優先於擺法文字的 `NET` |
 
 ## 接線方式
 
@@ -96,7 +113,7 @@ AI 可以決定：分列與順序、匹配群組與排列（AABB / ABAB / ABBA�
 原始碼在 `laker_autolayout/`，修改後執行 `python3 build_single.py` 重新產生 `lal.py`。
 
 ```
-pip install pytest klayout anthropic
+pip install pytest klayout
 python3 -m pytest -q tests            # FUZZ=1000 可增加隨機電路數量
 ```
 

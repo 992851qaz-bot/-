@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""laker-autolayout 單檔版：AI plan + CDL + 製程參數 -> Laker 自動擺放與接線
+"""laker-autolayout 單檔版：AI 寫的擺法文字 + CDL + 製程參數 -> Laker 自動擺放與接線
 
   python3 lal.py                開啟網頁介面
   python3 lal.py demo           跑內建 INV，輸出到 inv_demo/
   python3 lal.py --help         其他指令
 
-選用套件：klayout（自動 DRC/LVS）、anthropic（AI 開 plan）。
+不連網、不內建 AI。選用套件：klayout（自動 DRC/LVS）。
 此檔由 build_single.py 產生，請修改 laker_autolayout/ 後重新打包，不要直接改這裡。
 """
 import importlib.abc
@@ -16,8 +16,8 @@ import sys
 SOURCES, RESOURCES = {}, {}
 
 SOURCES["__init__"] = """\
-\"\"\"AI plan + CDL + 製程參數 → 自動擺放與接線 → Laker Tcl / GDS。\"\"\"
-__version__ = "0.2.0"
+\"\"\"擺法文字 + CDL + 製程參數 → 自動擺放與接線 → Laker Tcl / GDS。\"\"\"
+__version__ = "0.3.0"
 
 
 def resource(*parts):
@@ -395,59 +395,28 @@ def load(path):
 """
 
 SOURCES["plan"] = """\
-\"\"\"Plan：由 AI（或內建規則）產生、使用者可修改的擺放計畫。
+\"\"\"擺法文字：由語言模型（或人）寫、工程師貼進工具的擺放描述。
 
-plan 只決定「怎麼擺」，不能改電路：驗證會確認每顆元件剛好出現一次、
-同一列的 type 與 bulk 相同，finger 拆分後總 W 不變。
+    ROW P : M3 M4 M4 M3 | M5*8        一行 ROW 是一列電晶體，由上到下、由左到右，和畫面相同
+    ROW N : _ M1 M2 M2 M1 _ + M6*4    一個名稱 = 一根 finger
+    NET VDD 1.0                       線寬 um
+    PIN INP left                      出 pin 的邊
+    NOTE 說明文字
+
+擺法只決定怎麼擺，不能改電路：每顆元件的總 W 固定，finger 寬 = 總 W / 出現次數。
 \"\"\"
-import copy
 import re
-from collections import OrderedDict, namedtuple
+from collections import Counter, OrderedDict, namedtuple
 
 from . import LayoutError
 
 SIDES = ("top", "bottom", "left", "right", "any")
-PATTERNS = ("sequential", "interdigitated", "common_centroid")
+MAX_FINGERS = 50000
 _SUPPLY = re.compile(r"^(a|d|p|io)?(vdd|vss|vcc|vee|gnd|pwr)[\\w!]*$", re.I)
 
-Finger = namedtuple("Finger", "device d g s b model w l group dummy")
-
-_S = {"type": "string"}
-
-
-def _obj(**p):
-    return {"type": "object", "properties": p, "required": list(p), "additionalProperties": False}
-
-
-def _arr(x):
-    return {"type": "array", "items": x}
-
-
-SCHEMA = _obj(
-    summary=_S,
-    rows=_arr(_obj(name=_S, groups=_arr(_obj(
-        name=_S, devices=_arr(_S), pattern={"type": "string", "enum": list(PATTERNS)},
-        dummy={"type": "boolean"}, reason=_S)))),
-    fingers=_arr(_obj(device=_S, count={"type": "integer"})),
-    net_widths=_arr(_obj(net=_S, width_um={"type": "number"}, reason=_S)),
-    pins=_arr(_obj(port=_S, side={"type": "string", "enum": list(SIDES)})),
-    warnings=_arr(_S),
-)
-
-
-def upgrade(plan):
-    \"\"\"舊版或手寫 plan 可省略的欄位補預設值（不改原物件）。\"\"\"
-    if not isinstance(plan, dict):
-        raise LayoutError("plan 必須是 JSON 物件")
-    p = copy.deepcopy(plan)
-    for k, v in (("summary", ""), ("fingers", []), ("net_widths", []), ("pins", []), ("warnings", [])):
-        p.setdefault(k, v)
-    for r in p["rows"] if isinstance(p.get("rows"), list) else []:
-        for g in r.get("groups", []) if isinstance(r, dict) and isinstance(r.get("groups"), list) else []:
-            if isinstance(g, dict):
-                g.setdefault("dummy", False)
-                g.setdefault("reason", "")
-    return p
+Finger = namedtuple("Finger", "device d g s b model w l group dummy tap")
+Group = namedtuple("Group", "seq dummy tap")          # tap: 群組前強制放 tap
+Plan = namedtuple("Plan", "rows nets pins notes")      # rows: [(名稱, [Group])]，由上到下
 
 DEFAULTS = {"lib": "MYLIB", "cell": "", "create_lib": False, "tech_file": "", "attach_lib": "",
             "w_is_total": True, "case_sensitive": False, "max_finger_w": 10.0, "max_row_width": 40.0, "net_width": {}}
@@ -507,32 +476,40 @@ def default_fingers(dev, tech, cfg):
     return dev.nf
 
 
+def _spread(items):
+    \"\"\"依比例均勻交錯：[(x, 個數)] → 序列。\"\"\"
+    slots = [((2 * k + 1) / (2.0 * n), i, d) for i, (d, n) in enumerate(items) for k in range(n)]
+    return [d for _, _, d in sorted(slots, key=lambda s: s[:2])]
+
+
+def centroid(items):
+    \"\"\"左右對稱排列；最多一個成員可以是奇數個。\"\"\"
+    odd = [d for d, n in items if n % 2]
+    half = _spread([(d, n // 2) for d, n in items if n // 2])
+    return half + odd + half[::-1]
+
+
 def heuristic(circuit, tech, cfg):
-    \"\"\"不用 AI 的內建規劃：辨識差動對、電流鏡、交叉耦合對。\"\"\"
+    \"\"\"沒有擺法文字時的內建規則：辨識差動對、電流鏡、交叉耦合對。\"\"\"
     count = {d.name: default_fingers(d, tech, cfg) for d in circuit.devices}
     lanes = OrderedDict()
-    for d in sorted(circuit.devices, key=lambda d: d.type):       # nmos 在下、pmos 在上
+    for d in sorted(circuit.devices, key=lambda d: d.type, reverse=True):       # pmos 在上、nmos 在下
         lanes.setdefault((d.type, d.b), []).append(d)
-    rows, fingers, warnings = [], {}, []
+    rows = []
     for (typ, bulk), devs in lanes.items():
         groups, used = [], set()
 
-        def fw(d):
-            return d.w // count[d.name]
-
-        def add(kind, members, reason):
+        def add(members):
             used.update(m.name for m in members)
-            pattern = "sequential"
-            if len(members) > 1:
-                n = {m.name: count[m.name] for m in members}
-                if any(v % 2 for v in n.values()) and all(_splittable(m, 2 * n[m.name], tech) for m in members):
-                    n = {k: 2 * v for k, v in n.items()}
-                fingers.update({k: v for k, v in n.items() if v != count[k]})
-                count.update(n)
-                pattern = "common_centroid" if sum(v % 2 for v in n.values()) <= 1 else "interdigitated"
-            groups.append({"name": "%s_%s" % (kind, "_".join(re.sub(r"\\W", "_", m.name) for m in members)),
-                           "devices": [m.name for m in members], "pattern": pattern,
-                           "dummy": False, "reason": reason})
+            n = [count[m.name] for m in members]
+            if len(members) == 1:
+                seq = [members[0].name] * n[0]
+            else:
+                if any(v % 2 for v in n) and all(_splittable(m, 2 * v, tech) for m, v in zip(members, n)):
+                    n = [2 * v for v in n]
+                items = list(zip([m.name for m in members], n))
+                seq = centroid(items) if sum(v % 2 for v in n) <= 1 else _spread(items)
+            groups.append(Group(seq, False, False))
         for i, a in enumerate(devs):
             if a.name in used:
                 continue
@@ -541,360 +518,415 @@ def heuristic(circuit, tech, cfg):
                     and b.s == a.s and b.g != a.g and b.d != a.d]
             cross = [b for b in pair if a.g == b.d and b.g == a.d]
             diff = [b for b in pair if not is_supply(a.s, circuit)]
-            mirror = [b for b in same if b.g == a.g and b.s == a.s and fw(b) == fw(a)]
-            if cross:
-                add("cross", [a, cross[0]], "交叉耦合對，需要匹配")
-            elif diff:
-                add("diffpair", [a, diff[0]], "共源極差動對，用同心排列抵消梯度")
+            mirror = [b for b in same if b.g == a.g and b.s == a.s
+                      and b.w * count[a.name] == a.w * count[b.name]]
+            if cross or diff:
+                add([a, (cross or diff)[0]])
             elif mirror and any(m.d == m.g for m in [a] + mirror):
-                add("mirror", [a] + mirror, "電流鏡，同 gate 同 source，需要匹配")
+                add([a] + mirror)
         for a in devs:
             if a.name not in used:
-                add("dev", [a], "單獨元件")
-        # 依寬度分列
+                add([a])
         lim, row, width, chunks = cfg["max_row_width"] * 1000, [], 0, []
         byname = {d.name: d for d in devs}
         pitch = tech["cont_size"] + 2 * tech["cont_gate_space"]
         for g in groups:
-            w = sum(count[n] * (byname[n].l + pitch) for n in g["devices"])
+            w = sum(byname[n].l + pitch for n in g.seq)
             if row and width + w > lim:
                 chunks.append(row)
                 row, width = [], 0
             row.append(g)
             width += w
         chunks.append(row)
-        for i, c in enumerate(chunks):
-            rows.append({"name": "%s_%s_%d" % (typ, re.sub(r"\\W", "_", bulk), i + 1), "groups": c})
-    return {"summary": "內建規則產生的 plan：NMOS 在下、PMOS 在上，匹配元件採同心排列。",
-            "rows": rows, "fingers": [{"device": k, "count": v} for k, v in fingers.items()],
-            "net_widths": [], "pins": [], "warnings": warnings}
+        for c in chunks:
+            rows.append(("%s%d" % (typ[0].upper(), sum(r[0][0] == typ[0].upper() for r in rows) + 1), c))
+    return Plan(rows, {}, {}, [])
 
 
-def _check(data, schema, path="plan"):
-    t = schema["type"]
-    if t == "object":
-        if not isinstance(data, dict):
-            raise LayoutError("%s 必須是物件" % path)
-        for k in schema["required"]:
-            if k not in data:
-                raise LayoutError("%s 缺少 %s" % (path, k))
-            _check(data[k], schema["properties"][k], path + "." + k)
-        extra = [k for k in data if k not in schema["properties"]]
-        if extra:
-            raise LayoutError("%s 有不認得的欄位：%s" % (path, ", ".join(extra)))
-    elif t == "array":
-        if not isinstance(data, list):
-            raise LayoutError("%s 必須是陣列" % path)
-        for i, x in enumerate(data):
-            _check(x, schema["items"], "%s[%d]" % (path, i))
-    else:
-        ok = {"string": isinstance(data, str),
-              "boolean": isinstance(data, bool),
-              "integer": isinstance(data, int) and not isinstance(data, bool),
-              "number": isinstance(data, (int, float)) and not isinstance(data, bool)}[t]
-        if not ok or ("enum" in schema and data not in schema["enum"]):
-            raise LayoutError("%s 的值不正確：%r" % (path, data))
+def dump(plan):
+    \"\"\"Plan → 擺法文字。\"\"\"
+    out = ["NOTE " + n for n in plan.notes]
+    for name, groups in plan.rows:
+        parts = []
+        for i, g in enumerate(groups):
+            if i:
+                parts.append("+" if g.tap else "|")
+            if g.dummy:
+                parts.append("_")
+            j = 0
+            while j < len(g.seq):
+                k = j
+                while k < len(g.seq) and g.seq[k] == g.seq[j]:
+                    k += 1
+                parts.append(g.seq[j] + ("*%d" % (k - j) if k - j > 1 else ""))
+                j = k
+            if g.dummy:
+                parts.append("_")
+        out.append("ROW %s : %s" % (name, " ".join(parts)))
+    out += ["NET %s %g" % kv for kv in plan.nets.items()]
+    out += ["PIN %s %s" % kv for kv in plan.pins.items()]
+    return "\\n".join(out) + "\\n"
 
 
-def _arrange(pattern, members):
-    \"\"\"members: [(device, finger 數)] → 元件順序。\"\"\"
-    if pattern == "sequential":
-        return [d for d, n in members for _ in range(n)]
+_WIDE = {ord(a): b for a, b in zip("：｜＊（）＋＿，、×　", ":|*()+_,,* ")}
+_KEY = re.compile(r"^(ROW|NET|PIN|NOTE)\\b[ \\t]*:?(.*)$", re.I)
 
-    def spread(items):            # 依比例均勻交錯
-        slots = [((2 * k + 1) / (2.0 * n), i, d) for i, (d, n) in enumerate(items) for k in range(n)]
-        return [d for _, _, d in sorted(slots, key=lambda s: s[:2])]
-    if pattern == "interdigitated":
-        return spread(members)
-    odd = [d for d, n in members if n % 2]
-    if len(odd) > 1:
-        raise LayoutError("common_centroid 群組最多一顆元件有奇數個 finger，目前：%s"
-                          "（請用 fingers 改成偶數，或改用 interdigitated）" % ", ".join(d.name for d in odd))
-    half = spread([(d, n // 2) for d, n in members if n // 2])
-    return half + odd + half[::-1]
+
+def _lines(text):
+    \"\"\"從模型的回覆中取出擺法。有 ``` 區塊就用最後一個含 ROW 的；否則只看關鍵字開頭的行。
+    回傳 [(行號, 內容)], 是否嚴格（區塊內不認得的行要報錯）。\"\"\"
+    rows = list(enumerate(text.splitlines(), 1))
+    blocks, cur = [], None
+    for no, line in rows:
+        if line.strip().startswith("```"):
+            if cur is None:
+                cur = []
+            else:
+                blocks.append(cur)
+                cur = None
+        elif cur is not None:
+            cur.append((no, line))
+    if cur is not None:                      # 複製時漏掉結尾的 ```
+        blocks.append(cur)
+    good = [b for b in blocks if any(re.match(r"\\s*ROW\\b", ln, re.I) for _, ln in b)]
+    return (good[-1], True) if good else (rows, False)
+
+
+def _sequence(body, names, fold):
+    \"\"\"ROW 的內容 → [Group]。names: 已知元件名稱（用來分辨名稱裡的特殊字元）。\"\"\"
+    body = re.sub(r"\\s*\\*\\s*(?=\\d+(?:[\\s|)(+,]|$))", "*", body.replace(",", " "))
+    toks = []
+    for word in body.split():
+        base = re.sub(r"\\*\\d+$", "", word)
+        if fold(base) in names:
+            toks.append(word)
+        else:
+            for t in re.split(r"([|()])", word):
+                sub = [x for x in re.split(r"(\\+)", t) if x]
+                known = all(x == "+" or fold(re.sub(r"\\*\\d+$", "", x)) in names for x in sub)
+                toks += sub if known else [t]             # 名稱本身可能含 +，認得才拆
+    stack, last = [[]], None                 # last: 剛關閉的括號長度，後面可接 *n
+    for t in toks:
+        m = re.match(r"^\\*(\\d+)$", t)
+        if t == "(":
+            stack.append([])
+            last = None
+        elif t == ")":
+            if len(stack) == 1:
+                raise LayoutError("多了一個 )")
+            seg = stack.pop()
+            stack[-1] += seg
+            last = len(seg)
+        elif m:
+            if not last:
+                raise LayoutError("'%s' 前面要是元件名稱或 )" % t)
+            n = int(m[1])
+            if n < 1 or n * last > MAX_FINGERS:
+                raise LayoutError("重複次數 *%d 不合理" % n)
+            stack[-1] += stack[-1][-last:] * (n - 1)
+            last = None
+        else:
+            m = None if t in ("|", "+", "_") else re.match(r"^(.*)\\*(\\d+)$", t)
+            name, n = (m[1], int(m[2])) if m else (t, 1)
+            if not name or n < 1 or n > MAX_FINGERS:
+                raise LayoutError("看不懂 '%s'" % t)
+            stack[-1] += [name] * n
+            last = None
+        if len(stack[-1]) > MAX_FINGERS:
+            raise LayoutError("finger 總數超過 %d" % MAX_FINGERS)
+    if len(stack) > 1:
+        raise LayoutError("少了一個 )")
+    groups, seq, dummy, tap = [], [], False, False
+    for t in stack[0] + ["|"]:
+        if t in ("|", "+"):
+            if seq:
+                groups.append(Group(seq, dummy, tap))
+                seq, dummy, tap = [], False, False
+            tap = tap or t == "+"
+        elif t == "_":
+            dummy = True
+        else:
+            seq.append(t)
+    return groups
+
+
+def parse(text, circuit):
+    \"\"\"擺法文字 → Plan。所有錯誤一次列出，方便整段貼回給模型修正。\"\"\"
+    if not text.strip():
+        raise LayoutError("擺法文字是空的")
+    lines, strict = _lines(text)
+    names = {d.name.lower() for d in circuit.devices}
+    rows, nets, pins, notes, errors = [], OrderedDict(), OrderedDict(), [], []
+    for no, raw in lines:
+        line = raw.translate(_WIDE).strip()
+        line = re.sub(r"^(?:[-*•]\\s+)", "", line).strip("`").strip()
+        if not line or line.startswith("#"):
+            continue
+        m = _KEY.match(line)
+        if not m:
+            if strict:
+                errors.append("第 %d 行：看不懂「%s」，每行要用 ROW / NET / PIN / NOTE 開頭" % (no, raw.strip()[:60]))
+            continue
+        key, body = m[1].upper(), m[2].strip()
+        if key == "NOTE":
+            notes.append(re.sub(r"(?i)^.*?NOTE\\s*[:：]?\\s*", "", raw.strip(), count=1))
+            continue
+        body = re.split(r"\\s#", " " + body)[0].strip()
+        try:
+            if key == "ROW":
+                a, colon, b = body.partition(":")
+                if not colon or not a.strip():      # 允許省略名稱：ROW: M1 M2
+                    if re.match(r"(?i)ROW\\s*:", line):
+                        a, b = "R%d" % (len(rows) + 1), body
+                    else:
+                        raise LayoutError("ROW 的格式是  ROW 名稱 : 元件 元件 …")
+                groups = _sequence(b, names, str.lower)
+                if not groups:
+                    raise LayoutError("這一列沒有元件")
+                rows.append((a.strip(), groups))
+            elif key == "NET":
+                m = re.match(r"^(\\S+?)[\\s:=]+([\\d.]+)\\s*(?:um|u|µm)?$", body, re.I)
+                if not m or not re.match(r"^(\\d+\\.?\\d*|\\.\\d+)$", m[2]) or float(m[2]) <= 0:
+                    raise LayoutError("NET 的格式是  NET 名稱 線寬um")
+                nets[m[1]] = float(m[2])
+            else:
+                m = re.match(r"^(\\S+?)[\\s:=]+(\\w+)$", body)
+                if not m or m[2].lower() not in SIDES:
+                    raise LayoutError("PIN 的格式是  PIN 名稱 top|bottom|left|right")
+                pins[m[1]] = m[2].lower()
+        except LayoutError as e:
+            errors.append("第 %d 行：%s" % (no, e))
+    if not rows and not errors:
+        errors.append("找不到任何 ROW 行")
+    if sum(len(g.seq) for _, gs in rows for g in gs) > MAX_FINGERS:
+        errors.append("finger 總數超過 %d" % MAX_FINGERS)
+    if errors:
+        raise LayoutError("\\n".join(errors))
+    return Plan(rows, nets, pins, notes)
+
+
+def _refit(rows, name, have, want):
+    \"\"\"把某元件的 finger 數從 have 改成 want，盡量維持左右對稱：由外側輪流增減。\"\"\"
+    pos = [(r, g, i) for r, (_, gs) in enumerate(rows) for g, grp in enumerate(gs)
+           for i, n in enumerate(grp.seq) if n == name]
+    order = []
+    a, b = 0, len(pos) - 1
+    while a <= b:
+        order += [pos[b]] if a == b else [pos[b], pos[a]]
+        a, b = a + 1, b - 1
+    change = Counter()
+    for k in range(abs(want - have)):
+        change[order[k % len(order)]] += 1 if want > have else -1
+    out = []
+    for r, (rn, gs) in enumerate(rows):
+        gs2 = []
+        for g, grp in enumerate(gs):
+            seq = []
+            for i, n in enumerate(grp.seq):
+                seq += [n] * (1 + change.get((r, g, i), 0))
+            if seq:
+                gs2.append(grp._replace(seq=seq))
+        if gs2:
+            out.append((rn, gs2))
+    return out
+
+
+def adapt(plan, circuit, tech, cfg, strict=False):
+    \"\"\"把擺法套用到實際 CDL。回傳 (新 Plan, 調整說明)。
+
+    strict=True 時任何對不上的地方都報錯（一次列完）；否則保留意圖、只修對不上的部分並逐項說明。
+    \"\"\"
+    devs = {d.name: d for d in circuit.devices}
+    low = {}
+    for n in devs:
+        low.setdefault(n.lower(), []).append(n)
+
+    def dev(n):
+        c = low.get(n.lower(), [])
+        return n if n in devs else c[0] if len(c) == 1 else None
+    notes, gone, rows = [], [], []
+    for rn, groups in plan.rows:
+        lanes = OrderedDict()
+        for g in groups:
+            parts, tap = OrderedDict(), g.tap
+            for n in g.seq:
+                k = dev(n)
+                if k is None:
+                    if n not in gone:
+                        gone.append(n)
+                else:
+                    parts.setdefault((devs[k].type, devs[k].b), []).append(k)
+            for kind, seq in parts.items():
+                lanes.setdefault(kind, []).append(Group(seq, g.dummy, tap))
+        if len(lanes) > 1:
+            notes.append("ROW %s 混用了不同的 type 或 bulk（%s），%s"
+                         % (rn, "、".join("%s/%s" % k for k in lanes), "請拆成不同列" if strict else "已拆成 %d 列" % len(lanes)))
+        for i, gs in enumerate(lanes.values()):
+            rows.append((rn + ("_%d" % (i + 1) if i else ""), gs))
+    if gone:
+        notes.append("CDL 沒有這些元件%s：%s" % ("" if strict else "，已略過", ", ".join(gone)))
+    if not rows:
+        raise LayoutError("擺法裡的元件名稱和 CDL 完全對不上，請確認是不是拿錯擺法或 top cell。CDL 的元件：%s"
+                          % ", ".join(list(devs)[:30]))
+    count = Counter(n for _, gs in rows for g in gs for n in g.seq)
+    for n in sorted(count, key=list(devs).index):
+        d, have = devs[n], count[n]
+        if _splittable(d, have, tech):
+            continue
+        ok = [k for k in range(1, max(have * 2, d.nf * 2) + 1) if _splittable(d, k, tech)]
+        why = "%s 出現 %d 次，但總 W=%gum 無法平均拆成 %d 根（每根要在 %gum 格點上且至少 %gum）" % (
+            n, have, d.w / 1000.0, have, tech.grid / 1000.0, min_w(tech) / 1000.0)
+        if not ok:
+            raise LayoutError("%s 的 W=%gum 太小或不在格點上，無法放置" % (n, d.w / 1000.0))
+        if strict:
+            notes.append(why + "；可用的次數：%s" % ", ".join(map(str, ok[:12])))
+        else:
+            want = min(ok, key=lambda k: (abs(k - have), (k - have) % 2, k))
+            rows = _refit(rows, n, have, want)
+            notes.append(why + "，已改為 %d 根" % want)
+    new = [d for d in circuit.devices if d.name not in count]
+    if new:
+        notes.append("擺法沒有提到這些元件%s：%s" % ("" if strict else "，已用內建規則補在下方", ", ".join(d.name for d in new)))
+        rows += [("new_" + r, gs) for r, gs in heuristic(circuit._replace(devices=new), tech, cfg).rows]
+
+    def pick(given, valid, what):
+        table, out = {n.lower(): n for n in valid}, OrderedDict()
+        for n, v in given.items():
+            if n.lower() in table:
+                out[table[n.lower()]] = v
+            else:
+                notes.append("CDL 沒有 %s %s%s" % (what, n, "" if strict else "，已略過"))
+        return out
+    nets = pick(plan.nets, [v for d in circuit.devices for v in (d.d, d.g, d.s, d.b)] + list(circuit.ports), "net")
+    pins = pick(plan.pins, circuit.ports, "port")
+    if strict and notes:
+        raise LayoutError("\\n".join(notes))
+    return Plan(rows, nets, pins, plan.notes), notes
 
 
 def resolve(plan, circuit, tech, cfg):
-    \"\"\"驗證 plan 並展開成每列的 finger 序列。回傳 (rows, net_width_nm, pins, warnings)。\"\"\"
-    plan = upgrade(plan)
-    _check(plan, SCHEMA)
+    \"\"\"adapt() 之後的 Plan → 引擎輸入 (rows 由下到上, 線寬 nm, pins, warnings)。\"\"\"
     devs = {d.name: d for d in circuit.devices}
-    nets = {n for d in circuit.devices for n in (d.d, d.g, d.s, d.b)} | set(circuit.ports)
-    warnings = list(plan["warnings"])
-    counts = {d.name: default_fingers(d, tech, cfg) for d in circuit.devices}
-    for f in plan["fingers"]:
-        if f["device"] not in devs:
-            raise LayoutError("plan.fingers 提到不存在的元件 %s" % f["device"])
-        counts[f["device"]] = f["count"]
-    for name, n in counts.items():
-        d = devs[name]
-        if n < 1 or d.w % n or (d.w // n) % tech.grid:
-            raise LayoutError("%s 總 W=%gum 無法平均拆成 %d 個在 grid 上的 finger" % (name, d.w / 1000.0, n))
-        if d.w // n < min_w(tech):
-            raise LayoutError("%s 每個 finger W=%gum 小於可放 contact 的最小寬度 %gum"
-                              % (name, d.w / 1000.0 / n, min_w(tech) / 1000.0))
-        if d.l % tech.grid or d.l < tech["poly_width"]:
-            raise LayoutError("%s 的 L=%gum 小於 poly 最小寬度或不在 grid 上" % (name, d.l / 1000.0))
-    widths = {}
-    for w in plan["net_widths"]:
-        if w["net"] not in nets:
-            raise LayoutError("plan.net_widths 提到不存在的 net %s" % w["net"])
-        widths[w["net"]] = w["width_um"]
-    for n, w in cfg["net_width"].items():       # 使用者設定優先
-        if n in nets:
-            widths[n] = w
-        else:
-            warnings.append("設定 net_width 的 %s 不在電路裡，已忽略" % n)
-    for n, w in widths.items():
-        if w <= 0:
-            raise LayoutError("net %s 的線寬必須大於 0" % n)
-        g = tech.grid
-        widths[n] = -(-int(round(w * 1000)) // g) * g
-    seen, rows = {}, []
-    for r in plan["rows"]:
-        out = []
-        for g in r["groups"]:
-            if not g["devices"]:
-                raise LayoutError("群組 %s 是空的" % g["name"])
-            for n in g["devices"]:
-                if n not in devs:
-                    raise LayoutError("群組 %s 提到 CDL 裡沒有的元件 %s" % (g["name"], n))
-                if n in seen:
-                    raise LayoutError("元件 %s 同時出現在 %s 與 %s" % (n, seen[n], g["name"]))
-                seen[n] = g["name"]
-            for d in _arrange(g["pattern"], [(devs[n], counts[n]) for n in g["devices"]]):
-                out.append(Finger(d.name, d.d, d.g, d.s, d.b, d.model, d.w // counts[d.name], d.l, g["name"],
-                                  g["dummy"]))
-        if not out:
-            raise LayoutError("列 %s 是空的" % r["name"])
-        kinds = {(devs[f.device].type, f.b) for f in out}
-        if len(kinds) > 1:
-            raise LayoutError("列 %s 混用了不同的 type 或 bulk：%s（請拆成不同列）"
-                              % (r["name"], ", ".join("%s/%s" % k for k in sorted(kinds))))
-        rows.append((r["name"], kinds.pop()[0], out))
-    missing = [n for n in devs if n not in seen]
-    if missing:
-        raise LayoutError("plan 漏掉元件：%s" % ", ".join(missing))
     sub = {d.b for d in circuit.devices if d.type == "nmos"}
     if len(sub) > 1:
         raise LayoutError("NMOS 的 bulk 不只一個（%s），需要 deep N-well，目前不支援" % ", ".join(sorted(sub)))
-    pins = {}
-    for p in plan["pins"]:
-        if p["port"] not in circuit.ports:
-            raise LayoutError("plan.pins 提到不存在的 port %s" % p["port"])
-        if p["port"] in pins:
-            raise LayoutError("plan.pins 重複指定 port %s" % p["port"])
-        pins[p["port"]] = p["side"]
-    return rows, widths, {k: v for k, v in pins.items() if v != "any"}, warnings
-
-
-def adapt(plan, circuit, tech, cfg):
-    \"\"\"把（可能是用草稿電路開的）plan 套用到實際 CDL。回傳 (新 plan, 調整說明)。
-
-    保留 plan 的意圖，只修正和實際電路對不上的地方；每項調整都會列出來。
-    \"\"\"
-    p, notes = upgrade(plan), []
-    _check(p, SCHEMA)
-    devs = {d.name: d for d in circuit.devices}
-    fold = {}
-    for n in devs:
-        fold.setdefault(n.lower(), []).append(n)
-
-    def dev(n):
-        if n in devs:
-            return n
-        c = fold.get(n.lower(), [])
-        return c[0] if len(c) == 1 else None
-    nets = {n for d in circuit.devices for n in (d.d, d.g, d.s, d.b)} | set(circuit.ports)
-    nfold = {n.lower(): n for n in nets}
-    counts, keep = {d.name: default_fingers(d, tech, cfg) for d in circuit.devices}, {}
-    for f in p["fingers"]:
-        n = dev(f["device"])
-        if n is None:
-            notes.append("CDL 沒有元件 %s，忽略它的 finger 設定" % f["device"])
-        elif f["count"] < 1 or not _splittable(devs[n], f["count"], tech):
-            notes.append("%s 實際 W=%gum 不能拆成 %d 個 finger，改用 %d 個"
-                         % (n, devs[n].w / 1000.0, f["count"], counts[n]))
+    for d in circuit.devices:
+        if d.l % tech.grid or d.l < tech["poly_width"]:
+            raise LayoutError("%s 的 L=%gum 小於 poly 最小寬度或不在格點上" % (d.name, d.l / 1000.0))
+    warnings, widths = [], dict(plan.nets)
+    nets = {n.lower(): n for d in circuit.devices for n in (d.d, d.g, d.s, d.b)}
+    for n, w in cfg["net_width"].items():       # 使用者設定優先
+        if n.lower() in nets:
+            widths[nets[n.lower()]] = w
         else:
-            keep[n] = counts[n] = f["count"]
-    seen, rows, gone = set(), [], []
-    for r in p["rows"]:
-        lanes = OrderedDict()
-        for g in r["groups"]:
-            parts = OrderedDict()
-            for name in g["devices"]:
-                n = dev(name)
-                if n is None:
-                    gone.append(name)
-                elif n not in seen:
-                    seen.add(n)
-                    parts.setdefault((devs[n].type, devs[n].b), []).append(n)
-            for kind, names in parts.items():
-                g2 = dict(g, devices=names)
-                odd = [n for n in names if counts[n] % 2]
-                if g["pattern"] == "common_centroid" and len(odd) > 1:
-                    if all(_splittable(devs[n], 2 * counts[n], tech) for n in names):
-                        for n in names:
-                            keep[n] = counts[n] = 2 * counts[n]
-                        notes.append("群組 %s 的 finger 數加倍，以維持同心排列" % g["name"])
-                    else:
-                        g2["pattern"] = "interdigitated"
-                        notes.append("群組 %s 無法同心排列，改為交錯排列" % g["name"])
-                lanes.setdefault(kind, []).append(g2)
-        if len(lanes) > 1:
-            notes.append("列 %s 在實際 CDL 中混用不同 type/bulk，已拆成 %d 列" % (r["name"], len(lanes)))
-        for i, gs in enumerate(lanes.values()):
-            rows.append({"name": r["name"] + ("_%d" % (i + 1) if i else ""), "groups": gs})
-    if gone:
-        notes.append("CDL 沒有這些元件，已從 plan 移除：%s" % ", ".join(gone))
-    if not seen:
-        raise LayoutError("這份 plan 的元件名稱和 CDL 完全對不上，請確認是不是拿錯 plan 或 top cell")
-    new = [d for d in circuit.devices if d.name not in seen]
-    if new:
-        extra = heuristic(circuit._replace(devices=new), tech, cfg)
-        rows += [dict(r, name="new_" + r["name"]) for r in extra["rows"]]
-        keep.update({f["device"]: f["count"] for f in extra["fingers"]})
-        notes.append("plan 沒有提到這些元件，已用內建規則補上：%s" % ", ".join(d.name for d in new))
-    widths = []
-    for w in p["net_widths"]:
-        n = nfold.get(w["net"].lower())
-        if n is None or w["width_um"] <= 0:
-            notes.append("忽略 net %s 的線寬設定" % w["net"])
-        else:
-            widths.append(dict(w, net=n))
-    pins, ports = OrderedDict(), {n.lower(): n for n in circuit.ports}
-    for q in p["pins"]:
-        n = ports.get(q["port"].lower())
-        if n is None:
-            notes.append("CDL 沒有 port %s，忽略它的位置設定" % q["port"])
-        else:
-            pins.setdefault(n, q["side"])
-    p.update(rows=rows, fingers=[{"device": k, "count": v} for k, v in keep.items()], net_widths=widths,
-             pins=[{"port": k, "side": v} for k, v in pins.items()])
-    return p, notes
+            warnings.append("設定 net_width 的 %s 不在電路裡，已忽略" % n)
+    g = tech.grid
+    widths = {n: -(-int(round(w * 1000)) // g) * g for n, w in widths.items()}
+    count = Counter(n for _, gs in plan.rows for grp in gs for n in grp.seq)
+    missing = [n for n in devs if n not in count]
+    if missing:
+        raise LayoutError("擺法漏掉元件：%s" % ", ".join(missing))
+    for n, k in count.items():
+        if devs[n].w / k > cfg["max_finger_w"] * 1000 + 1e-6:
+            warnings.append("%s 每根 finger W=%gum，超過設定的 %gum" % (n, devs[n].w / 1000.0 / k, cfg["max_finger_w"]))
+    rows = []
+    for ri, (name, groups) in enumerate(plan.rows):
+        out = []
+        for gi, grp in enumerate(groups):
+            for i, n in enumerate(grp.seq):
+                d = devs[n]
+                out.append(Finger(n, d.d, d.g, d.s, d.b, d.model, d.w // count[n], d.l, (ri, gi), grp.dummy,
+                                  grp.tap and i == 0))
+        rows.append((name, devs[out[0].device].type, out))
+    return rows[::-1], widths, {k: v for k, v in plan.pins.items() if v != "any"}, warnings
 """
 
-SOURCES["ai"] = """\
-\"\"\"請 Claude 產生 plan。電路內容會送到 Anthropic API；
-不能外傳的電路請改用 prompt 匯出（給公司內部的模型）或內建規則。\"\"\"
-import json
+SOURCES["prompt"] = """\
+\"\"\"產生給語言模型的提示詞。本工具不連網、不呼叫任何模型：
+使用者自己複製提示詞、貼給想用的模型，再把回覆貼回來。\"\"\"
+from .plan import default_fingers, dump, min_w
 
-from . import LayoutError
-from .plan import SCHEMA, heuristic, resolve
+RULES = \"\"\"你是資深的類比／客製 IC layout 工程師。請為下面的電路決定擺放方式，用「擺法文字」輸出。
+工具會照你的文字擺放每一根 finger，並自動完成接線、well、tap、contact，你不需要給座標。
 
-MODEL = "claude-opus-5-6"
+【格式】
+ROW 名稱 : 元件 元件 元件 ...
+  - 一行 ROW 是一列電晶體。第一行在畫面最上面，往下排；列內由左到右。
+  - 寫一次元件名稱 = 放一根 finger。M1*4 = 連續 4 根；(M1 M2 M2 M1)*2 = 整段重複。
+  - |  分隔不相關的群組（工具只會在群組交界或單一元件內部自動補 tap，不會切開匹配群組）
+  - +  分隔群組，並在此處強制放一條 tap
+  - _  寫在群組頭尾，表示群組兩端加 dummy poly，例： _ M1 M2 M2 M1 _
+NET 名稱 線寬um        指定電源、大電流或重要 net 的線寬，其他不用寫
+PIN 名稱 left|right|top|bottom    指定 port 從哪一邊出，不寫就放在最近的位置
+NOTE 說明              你的考量，以及需要設計者確認的事
 
-SYSTEM = \"\"\"You are a senior analog/custom IC layout engineer. Produce a placement plan for a generator that \\
-places MOS fingers in horizontal rows and then routes every net automatically.
+【規則】
+1. 每顆元件都要出現，名稱照抄。同一列只能放相同 type 且相同 bulk 的元件。
+2. 元件的總 W 固定，每根 finger 的 W = 總 W / 出現總次數（跨列一起算）。
+   結果必須落在格點上，而且不小於最小 finger W。可以自由決定次數，不必照原本的 nf。
+3. 同一顆元件可以分散在多列，用來做 2D 同心排列，例如上列 M1 M2 M2 M1、下列 M2 M1 M1 M2。
+4. 相鄰 finger 若 W 相同、且有共同的 source 或 drain net，會自動共用擴散區；左右方向由工具決定。
+   沒有共同 net 就會斷開，既佔面積也破壞匹配，排順序時要考慮。
+5. 每列上方走 source/drain/bulk，下方走 gate；不同列的同一條 net 用直向金屬連接，會連的列盡量相鄰。
 
-How the generator uses the plan:
-- rows are stacked bottom to top; groups go left to right inside a row. Every row must contain only one device \\
-type and one bulk net. Usually NMOS rows go at the bottom and PMOS rows on top.
-- Every device appears in exactly one group. Use the device names exactly as given.
-- Patterns: sequential (AABB), interdigitated (ABAB), common_centroid (ABBA). common_centroid allows at most one \\
-device with an odd finger count.
-- fingers overrides the total finger count of a device. Total W must divide evenly onto the manufacturing grid \\
-and each finger must be at least min_finger_w_um. Use it for matching (e.g. split 1 finger into 2) or aspect ratio; \\
-leave the list empty when the defaults are fine.
-- Neighbouring fingers with the same W and a common source/drain net share diffusion, so order groups to \\
-allow sharing and to keep strongly connected devices close.
-- dummy: true adds a floating field-poly strip beside every diffusion end of that group, which evens out etch at the edges of matched devices. It costs width; use it for matching-critical groups only.
-- pins puts a port at the cell edge: top/bottom (a full-height M3 riser), left/right (an M2 trunk), or any (wherever it is shortest). Choose sides from signal flow, e.g. inputs left, outputs right, supplies on the side of their row, and avoid needless risers.
-- The engineer may later apply this plan to a CDL whose sizes differ slightly, so prefer structure (grouping, order, patterns) over exact finger counts and only override counts when matching needs it.
-- net_widths sets metal trunk width for supplies, high-current or critical nets. Skip nets that are fine at \\
-minimum width.
+【優先順序】
+差動對、電流鏡、交叉耦合對的匹配與對稱 → 敏感或高速 net 要短 → 各列寬度接近、整體緊湊接近方形。
 
-Priorities: matching of differential pairs, current mirrors and cross-coupled pairs first; then short critical \\
-nets; then compact, roughly square area within max_row_width_um. Mention in warnings anything the designer must \\
-decide (unknown currents, missing dummies, sensitive nets). Write summary, reason and warnings in Traditional \\
-Chinese.\"\"\"
+【範例】
+```
+NOTE 輸入對 2D 同心排列，尾電流源放在正下方縮短 TAIL
+ROW P1 : M3 M4 M4 M3 M3 M4 M4 M3
+ROW N1 : _ M1 M2 M2 M1 _
+ROW N2 : _ M2 M1 M1 M2 _
+ROW N3 : MT*4 + MB*2
+NET VDD 1.0
+PIN INP left
+PIN INN left
+```
+\"\"\"
 
-
-def build_prompt(circuit, tech, cfg, instructions="", feedback=None, history=None):
-    from .plan import default_fingers, min_w
-    data = {
-        "cell": circuit.name, "ports": circuit.ports,
-        "devices": [{"name": d.name, "type": d.type, "model": d.model, "D": d.d, "G": d.g, "S": d.s, "B": d.b,
-                     "total_w_um": d.w / 1000.0, "l_um": d.l / 1000.0,
-                     "default_fingers": default_fingers(d, tech, cfg)} for d in circuit.devices],
-        "constraints": {"grid_um": tech.grid / 1000.0, "min_finger_w_um": min_w(tech) / 1000.0,
-                        "max_finger_w_um": cfg["max_finger_w"], "max_row_width_um": cfg["max_row_width"],
-                        "user_net_width_um": cfg["net_width"]},
-    }
-    text = "Circuit:\\n" + json.dumps(data, ensure_ascii=False, indent=1)
-    if instructions.strip():
-        text += "\\n\\nDesigner's instructions:\\n" + instructions.strip()
-    if history:
-        text += ("\\n\\nThese plans were already placed, routed and checked. Results, oldest first:\\n%s\\n"
-                 "Study what limited the last result (long nets, unbalanced row widths, diffusion breaks, warnings, "
-                 "wasted area) and return a better plan without giving up matching. In summary, say what you "
-                 "changed and why. If nothing is worth changing, return the best earlier plan unchanged."
-                 % json.dumps(history, ensure_ascii=False))
-    if feedback:
-        text += ("\\n\\nA previous plan was rejected by the validator.\\nPlan:\\n%s\\nError:\\n%s\\nReturn a corrected plan."
-                 % (json.dumps(feedback[0], ensure_ascii=False), feedback[1]))
-    return text
+TAIL = "\\n請先想清楚再回答，最後只輸出一個 ``` 區塊，裡面是完整的擺法文字。\\n"
 
 
-def offline_prompt(circuit, tech, cfg, instructions=""):
-    \"\"\"給無法連外或要用其他模型時，手動貼上的完整提示詞。\"\"\"
-    return "%s\\n\\n%s\\n\\nReply with one JSON object only, matching this JSON Schema:\\n%s\\n" % (
-        SYSTEM, build_prompt(circuit, tech, cfg, instructions), json.dumps(SCHEMA, ensure_ascii=False))
+def describe(circuit, tech, cfg):
+    out = ["【電路】%s" % circuit.name, "port：%s" % " ".join(circuit.ports),
+           "元件（D G S B，總 W / L 單位 um，建議 finger 數）："]
+    for d in circuit.devices:
+        out.append("  %s  %s  D=%s G=%s S=%s B=%s  W=%g L=%g  %d 根"
+                   % (d.name, d.type + ("" if d.model.lower() == d.type else "(%s)" % d.model),
+                      d.d, d.g, d.s, d.b, d.w / 1000.0, d.l / 1000.0, default_fingers(d, tech, cfg)))
+    out.append("限制：格點 %gum，finger W 最小 %gum、建議最大 %gum，每列寬度建議不超過 %gum"
+               % (tech.grid / 1000.0, min_w(tech) / 1000.0, cfg["max_finger_w"], cfg["max_row_width"]))
+    if cfg["net_width"]:
+        out.append("使用者已指定線寬（優先於你的 NET）：%s" % ", ".join("%s=%g" % kv for kv in cfg["net_width"].items()))
+    return "\\n".join(out) + "\\n"
 
 
-def _ask(client, prompt, model):
-    import anthropic
-    try:
-        with client.beta.messages.stream(
-            model=model, max_tokens=64000, system=SYSTEM,
-            betas=["server-side-fallback-2026-07-01"], fallbacks="default",
-            output_config={"effort": "high", "format": {"type": "json_schema", "schema": SCHEMA}},
-            messages=[{"role": "user", "content": prompt}],
-        ) as stream:
-            msg = stream.get_final_message()
-    except anthropic.AuthenticationError:
-        raise LayoutError("Claude API 認證失敗，請執行 ant auth login 或設定 ANTHROPIC_API_KEY")
-    except anthropic.RateLimitError:
-        raise LayoutError("Claude API 已達用量上限，請稍後再試")
-    except anthropic.APIStatusError as e:
-        raise LayoutError("Claude API 錯誤 %s：%s" % (e.status_code, e.message))
-    except anthropic.APIConnectionError:
-        raise LayoutError("連不到 Claude API，請檢查網路；離線環境可用 prompt 匯出或內建規則")
-    if msg.stop_reason != "end_turn":
-        raise LayoutError("AI 沒有產生可用的 plan（%s），請重試或改用內建規則" % msg.stop_reason)
-    return json.loads(next(b.text for b in reversed(msg.content) if b.type == "text"))
+def first(circuit, tech, cfg, note=""):
+    return RULES + "\\n" + describe(circuit, tech, cfg) + ("\\n【設計者的要求】\\n%s\\n" % note.strip() if note.strip() else "") + TAIL
 
 
-def make_plan(circuit, tech, cfg, instructions="", model=MODEL, client=None, tries=3, history=None):
-    \"\"\"AI 產生 plan；每次都用 resolve() 驗證，不合格就把錯誤回饋給 AI 重做。\"\"\"
-    if client is None:
-        try:
-            import anthropic
-        except ImportError:
-            raise LayoutError("要用 AI 產生 plan 請先安裝：pip install anthropic")
-        try:
-            client = anthropic.Anthropic()
-        except anthropic.AnthropicError as e:
-            raise LayoutError("無法建立 Claude API 連線：%s" % e)
-    feedback = None
-    for _ in range(tries):
-        try:
-            plan = _ask(client, build_prompt(circuit, tech, cfg, instructions, feedback, history), model)
-        except TypeError as e:           # SDK 在完全沒有憑證時丟 TypeError
-            if "authentication" not in str(e).lower():
-                raise
-            raise LayoutError("找不到 Claude API 憑證，請執行 ant auth login 或設定 ANTHROPIC_API_KEY")
-        except ValueError as e:
-            raise LayoutError("AI 回傳的內容不是合法 JSON：%s" % e)
-        try:
-            resolve(plan, circuit, tech, cfg)
-            return plan
-        except LayoutError as e:
-            feedback = (plan, str(e))
-    raise LayoutError("AI 連續 %d 次產生不合格的 plan，最後的錯誤：%s" % (tries, feedback[1]))
+def fix(circuit, tech, cfg, text, error, note=""):
+    return (first(circuit, tech, cfg, note)[:-len(TAIL)]
+            + "\\n【上一版擺法】\\n```\\n%s\\n```\\n\\n【工具回報的錯誤】\\n%s\\n\\n請修正這些錯誤，其他部分盡量保留。" % (text.strip(), error)
+            + TAIL)
 
 
-__all__ = ["make_plan", "offline_prompt", "heuristic", "MODEL"]
+def improve(circuit, tech, cfg, plan, report, note=""):
+    s, v = report["stats"], report["verify"]
+    lines = ["尺寸 %g x %g um，面積 %g um2" % (s["width_um"], s["height_um"], s["area_um2"]),
+             "各列寬度（由上到下）：%s" % ", ".join("%s=%g" % kv for kv in reversed(list(s["row_widths_um"].items()))),
+             "擴散區斷開 %d 處；M2 總長 %g um，M3 總長 %g um" % (s["diffusion_breaks"], s["m2_length_um"], s["m3_length_um"]),
+             "各 net 金屬長度 um：%s" % ", ".join("%s=%g" % kv for kv in
+                                              sorted(s["net_length_um"].items(), key=lambda kv: -kv[1])[:40])]
+    if v:
+        lines.append("DRC %s，LVS %s" % ("通過" if v["drc_clean"] else "違規 %s" % v["drc_violations"],
+                                         "一致" if v["lvs_match"] else "不一致 %s" % v["lvs_messages"]))
+    lines += ["注意：" + w for w in report["plan_changes"] + report["warnings"]]
+    return (first(circuit, tech, cfg, note)[:-len(TAIL)]
+            + "\\n【目前的擺法】\\n```\\n%s```\\n\\n【實際擺放接線的結果】\\n%s\\n" % (dump(plan), "\\n".join(lines))
+            + "\\n請根據結果改出更好的一版：找出太長的 net、寬度不平均的列、多餘的斷開與浪費的面積，但不要犧牲匹配。"
+              "用 NOTE 說明改了什麼、為什麼。" + TAIL)
 """
 
 SOURCES["engine"] = """\
@@ -1077,7 +1109,7 @@ def generate(circuit, tech, rows, widths, pins=None):
             strip(x - tgap + w0 - dsp - df.l, df)
             x += w0 - tgap
         for i, (f, (left, right, shared)) in enumerate(zip(fingers, orient)):
-            tap_here = want_tap(i, x)
+            tap_here = (f.tap and i > 0) or want_tap(i, x)
             shared = shared and not tap_here
             if not shared:
                 if start is not None:          # 收尾前一段擴散區
@@ -1713,23 +1745,23 @@ def lvs(data, cell, circuit, tech):
 
 SOURCES["flow"] = """\
 \"\"\"整個流程的單一入口，CLI 與網頁共用。\"\"\"
-from . import LayoutError, ai, cdl, engine, export, plan as planmod
+from . import LayoutError, cdl, engine, export, plan as planmod
 
 
 def load_circuit(text, tech, cfg, top=None):
     return cdl.load(text, tech.models, top or None, cfg["w_is_total"], cfg["case_sensitive"])
 
 
-def run(circuit, tech, cfg, plan=None, verify=True, adapt=True):
-    \"\"\"plan → 版圖 → 所有輸出檔。回傳 (檔案 dict, 報告 dict)。
+def run(circuit, tech, cfg, text="", verify=True, strict=False):
+    \"\"\"擺法文字 → 版圖 → 所有輸出檔。回傳 (檔案 dict, 報告 dict, 實際使用的 Plan)。
 
-    plan 省略時用內建規則；adapt=True 時先把 plan 對齊到實際 CDL。
+    text 空白時用內建規則。strict=False 時會把擺法對齊到實際 CDL 並列出調整。
     \"\"\"
     notes = []
-    if plan is None:
+    if text.strip():
+        plan, notes = planmod.adapt(planmod.parse(text, circuit), circuit, tech, cfg, strict)
+    else:
         plan = planmod.heuristic(circuit, tech, cfg)
-    elif adapt:
-        plan, notes = planmod.adapt(plan, circuit, tech, cfg)
     rows, widths, pins, warnings = planmod.resolve(plan, circuit, tech, cfg)
     layout = engine.generate(circuit, tech, rows, widths, pins)
     cell = cfg["cell"] or circuit.name + "_auto"
@@ -1739,7 +1771,7 @@ def run(circuit, tech, cfg, plan=None, verify=True, adapt=True):
              cell + "_import_gds.tcl": export.import_tcl(cfg, cell + ".gds").encode("utf-8"),
              cell + ".svg": export.svg(layout).encode("utf-8")}
     report = {"cell": cell, "stats": layout.stats, "plan_changes": notes, "warnings": list(circuit.notes) + warnings + layout.warnings,
-              "verify": None, "plan": plan}
+              "verify": None, "plan": planmod.dump(plan)}
     if verify:
         from . import verify as v
         try:
@@ -1748,41 +1780,12 @@ def run(circuit, tech, cfg, plan=None, verify=True, adapt=True):
             report["verify"] = {"drc_clean": not bad, "drc_violations": bad, "lvs_match": ok, "lvs_messages": msgs}
         except LayoutError as e:
             report["warnings"].append("沒有做自動驗證：%s" % e)
-    return files, report
+    return files, report, plan
 
 
 def clean(report):
     v = report["verify"]
     return v is None or (v["drc_clean"] and v["lvs_match"])
-
-
-def optimize(circuit, tech, cfg, plan=None, note="", rounds=2, model=ai.MODEL, client=None):
-    \"\"\"AI 看著實際版圖結果反覆改進。回傳 (最後採用的 plan, 每輪摘要)。
-
-    每一輪都真的擺放、接線、檢查；沒通過檢查的版本不會被採用。
-    \"\"\"
-    history, table, best = [], [], None
-    for i in range(rounds + 1):
-        if i or plan is None:
-            plan = ai.make_plan(circuit, tech, cfg, note, model, client, history=history)
-        _, rep = run(circuit, tech, cfg, plan)
-        s = rep["stats"]
-        table.append({"round": i, "summary": rep["plan"]["summary"], "area_um2": s["area_um2"],
-                      "size_um": [s["width_um"], s["height_um"]],
-                      "wire_um": round(s["m2_length_um"] + s["m3_length_um"], 3), "clean": clean(rep)})
-        if clean(rep):
-            best = rep["plan"]
-        if history and rep["plan"]["rows"] == history[-1]["plan"]["rows"] and rep["plan"] == history[-1]["plan"]:
-            break
-        history.append({"plan": rep["plan"], "result": s, "warnings": rep["warnings"], "verify": rep["verify"]})
-        plan = rep["plan"]
-    if best is None:
-        raise LayoutError("AI 的所有版本都沒有通過檢查，請改用內建規則或調整指示")
-    return best, table
-
-
-make_ai_plan = ai.make_plan
-make_rule_plan = planmod.heuristic
 """
 
 SOURCES["server"] = """\
@@ -1792,7 +1795,7 @@ import json
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import LayoutError, ai, flow, plan as planmod, resource
+from . import LayoutError, flow, plan as planmod, prompt, resource
 from .tech import Tech
 
 MAX_BODY = 20 * 1024 * 1024
@@ -1813,20 +1816,17 @@ def api(path, body):
     cfg = planmod.settings(_obj(body.get("settings"), "設定"))
     circuit = flow.load_circuit(str(body.get("cdl", "")), tech, cfg, str(body.get("top") or "") or None)
     note = str(body.get("note") or "")
-    if path == "/api/plan":
-        pl = ai.make_plan(circuit, tech, cfg, note) if body.get("ai") else flow.make_rule_plan(circuit, tech, cfg)
-        return {"plan": pl}
-    if path == "/api/optimize":
-        old = body.get("plan")
-        pl, table = flow.optimize(circuit, tech, cfg, _obj(old, "Plan ") if str(old or "").strip() else None, note)
-        return {"plan": pl, "rounds": table}
+    text = str(body.get("place") or "")
+    if path == "/api/rule":
+        return {"place": planmod.dump(planmod.heuristic(circuit, tech, cfg))}
     if path == "/api/prompt":
-        return {"prompt": ai.offline_prompt(circuit, tech, cfg, note)}
+        if body.get("error"):
+            return {"prompt": prompt.fix(circuit, tech, cfg, text, str(body["error"]), note)}
+        return {"prompt": prompt.first(circuit, tech, cfg, note)}
     if path == "/api/run":
-        text = str(body.get("plan") or "").strip()
-        files, rep = flow.run(circuit, tech, cfg, _obj(text, "Plan ") if text else None)
+        files, rep, plan = flow.run(circuit, tech, cfg, text, strict=bool(body.get("strict")))
         svg = files.pop(rep["cell"] + ".svg").decode("utf-8")
-        return {"report": rep, "svg": svg,
+        return {"report": rep, "svg": svg, "improve": prompt.improve(circuit, tech, cfg, plan, rep, note),
                 "files": {k: base64.b64encode(v).decode("ascii") for k, v in files.items()}}
     return None
 
@@ -1857,6 +1857,7 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, resource("laker_autolayout", "web.html").encode("utf-8"), "text/html; charset=utf-8")
         elif self.path == "/api/example":
             self._json(200, {"cdl": {k: resource("examples", k.lower() + ".cdl") for k in ("INV", "OTA", "LOGIC")},
+                             "place": {k: resource("examples", k.lower() + "_place.txt") for k in ("INV", "OTA")},
                              "tech": resource("tech", "demo180.json"),
                              "settings": resource("examples", "settings.json")})
         else:
@@ -1913,13 +1914,13 @@ def serve(port, browser=False):
 """
 
 SOURCES["__main__"] = """\
-\"\"\"指令列：demo / plan / prompt / run / ui（不加指令＝開啟網頁介面）\"\"\"
+\"\"\"指令列：demo / prompt / run / rule / ui（不加指令＝開啟網頁介面）\"\"\"
 import argparse
 import json
 import os
 import sys
 
-from . import LayoutError, __version__, ai, flow, plan as planmod, resource, tech as techmod
+from . import LayoutError, __version__, flow, plan as planmod, prompt, resource, tech as techmod
 
 
 def _json(path):
@@ -1936,17 +1937,19 @@ def _write(path, data):
     print("  寫出 %s" % path)
 
 
-def _run(circuit, tech, cfg, plan, out, verify=True, adapt=True):
-    files, rep = flow.run(circuit, tech, cfg, plan, verify, adapt)
+def _run(circuit, tech, cfg, text, out, verify=True, strict=False):
+    files, rep, plan = flow.run(circuit, tech, cfg, text, verify, strict)
     os.makedirs(out, exist_ok=True)
     for n, d in files.items():
         _write(os.path.join(out, n), d)
     _write(os.path.join(out, "report.json"), json.dumps(rep, ensure_ascii=False, indent=2) + "\\n")
+    _write(os.path.join(out, "placement.txt"), rep["plan"])
+    _write(os.path.join(out, "improve_prompt.txt"), prompt.improve(circuit, tech, cfg, plan, rep))
     s, v = rep["stats"], rep["verify"]
     print("%s：%d 顆元件、%d fingers，%.2f x %.2f um，%d 條 net 已接線"
           % (rep["cell"], s["devices"], s["fingers"], s["width_um"], s["height_um"], s["nets_routed"]))
     for n in rep["plan_changes"]:
-        print("  plan 已依實際 CDL 調整：" + n)
+        print("  擺法已依實際 CDL 調整：" + n)
     for w in rep["warnings"]:
         print("  注意：" + w)
     if not v:
@@ -1958,7 +1961,7 @@ def _run(circuit, tech, cfg, plan, out, verify=True, adapt=True):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="laker_autolayout", description="AI plan + CDL → Laker 自動擺放與接線")
+    ap = argparse.ArgumentParser(prog="laker_autolayout", description="擺法文字 + CDL → Laker 自動擺放與接線")
     sub = ap.add_subparsers(dest="cmd")
     ap.add_argument("--version", action="version", version=__version__)
 
@@ -1967,20 +1970,15 @@ def main(argv=None):
         p.add_argument("--tech", help="製程檔 JSON（省略＝內附的示範製程）")
         p.add_argument("--settings", help="設定 JSON（lib、cell、線寬…）")
         p.add_argument("--top", help="top subckt 名稱（預設自動判斷）")
-    p = sub.add_parser("plan", help="產生 plan.json（加 --ai 使用 Claude，電路會送到 Anthropic API）")
+    p = sub.add_parser("prompt", help="輸出提示詞：貼給你慣用的語言模型，請它寫擺法文字（不連網）")
     common(p)
-    p.add_argument("--ai", action="store_true")
-    p.add_argument("--model", default=ai.MODEL)
-    p.add_argument("--note", default="", help="給 AI 的額外指示")
-    p.add_argument("--optimize", type=int, default=0, metavar="N", help="配合 --ai：看著版圖結果再改進 N 輪")
-    p.add_argument("-o", "--out", default="plan.json")
-    p = sub.add_parser("prompt", help="輸出提示詞，貼給任何 AI 使用（本機執行、不連網）")
+    p.add_argument("--note", default="", help="給模型的額外要求")
+    p = sub.add_parser("rule", help="用內建規則輸出一份擺法文字，可當修改的起點")
     common(p)
-    p.add_argument("--note", default="")
-    p = sub.add_parser("run", help="依 plan 擺放接線，輸出 Laker Tcl / GDS")
+    p = sub.add_parser("run", help="依擺法文字擺放接線，輸出 Laker Tcl / GDS")
     common(p)
-    p.add_argument("--plan", help="plan.json（省略則用內建規則）")
-    p.add_argument("--strict", action="store_true", help="plan 與 CDL 有出入就報錯，不自動調整")
+    p.add_argument("-p", "--place", metavar="FILE", help="擺法文字檔，可直接存模型的整段回覆；- 表示從標準輸入讀（省略＝內建規則）")
+    p.add_argument("--strict", action="store_true", help="擺法與 CDL 有出入就報錯，不自動調整")
     p.add_argument("--no-verify", action="store_true")
     p.add_argument("-o", "--out", default="out", help="輸出資料夾")
     p = sub.add_parser("ui", help="開啟本機網頁介面")
@@ -2002,28 +2000,27 @@ def main(argv=None):
         if a.cmd == "demo":
             tech, cfg = techmod.load(None), planmod.settings({})
             circuit = flow.load_circuit(resource("examples", "inv.cdl"), tech, cfg)
-            return _run(circuit, tech, cfg, None, a.out)
+            return _run(circuit, tech, cfg, resource("examples", "inv_place.txt"), a.out)
         tech = techmod.load(a.tech)
         cfg = planmod.settings(_json(a.settings) if a.settings else {})
         with open(a.cdl, encoding="utf-8", errors="replace") as f:
             circuit = flow.load_circuit(f.read(), tech, cfg, a.top)
         if a.cmd == "prompt":
-            print(ai.offline_prompt(circuit, tech, cfg, a.note))
+            print(prompt.first(circuit, tech, cfg, a.note))
             return 0
-        if a.cmd == "plan":
-            if a.ai and a.optimize > 0:
-                pl, table = flow.optimize(circuit, tech, cfg, None, a.note, a.optimize, a.model)
-                for r in table:
-                    print("第 %d 版：%.2f um2，繞線 %.1f um，%s — %s" % (
-                        r["round"], r["area_um2"], r["wire_um"], "通過" if r["clean"] else "未通過", r["summary"]))
-            elif a.ai:
-                pl = ai.make_plan(circuit, tech, cfg, a.note, a.model)
+        if a.cmd == "rule":
+            print(planmod.dump(planmod.heuristic(circuit, tech, cfg)), end="")
+            return 0
+        text = ""
+        if a.place:
+            if a.place == "-":
+                text = sys.stdin.read()
             else:
-                pl = flow.make_rule_plan(circuit, tech, cfg)
-            print(pl["summary"])
-            _write(a.out, json.dumps(pl, ensure_ascii=False, indent=2) + "\\n")
-            return 0
-        return _run(circuit, tech, cfg, _json(a.plan) if a.plan else None, a.out, not a.no_verify, not a.strict)
+                with open(a.place, encoding="utf-8") as f:
+                    text = f.read()
+            if not text.strip():
+                raise LayoutError("擺法文字是空的")
+        return _run(circuit, tech, cfg, text, a.out, not a.no_verify, a.strict)
     except LayoutError as e:
         print("錯誤：%s" % e, file=sys.stderr)
     except OSError as e:
@@ -2059,7 +2056,7 @@ button.go{background:var(--go);border-color:var(--go);color:var(--bg);font-weigh
 #layers label{display:inline-block;margin:0 10px 4px 0;color:var(--ink)}ul{margin:6px 0;padding-left:20px}summary{cursor:pointer}
 .empty{color:var(--sub);padding:40px 0;text-align:center}
 </style></head><body>
-<header><h1>Laker 自動擺放接線</h1><p>CDL 與參數 → AI 開 plan → 你確認修改 → 產生可在 Laker 執行的 Tcl</p></header>
+<header><h1>Laker 自動擺放接線</h1><p>設定 CDL 與參數 → 複製提示詞給你慣用的 AI → 貼回擺法文字 → 產生 Laker 用的 layout</p></header>
 <main><div>
 <section><h2>1. CDL 與參數</h2>
 <label for="ex">範例</label><select id="ex"></select>
@@ -2077,14 +2074,22 @@ button.go{background:var(--go);border-color:var(--go);color:var(--bg);font-weigh
 <textarea id="tech" spellcheck="false" style="min-height:260px" aria-label="製程檔 JSON"></textarea>
 <input type="file" id="techf" aria-label="載入製程檔"><p class="note">預設是示範規則，不是真實 PDK。實際使用請換成你的製程數值。</p></details>
 </section>
-<section><h2>2. Plan</h2>
-<label for="note">給 AI 的指示（選填）</label><textarea id="note" style="min-height:56px" placeholder="例：輸入對放中間、VDD 線寬 2um"></textarea>
-<button id="b_ai">請 AI 開 plan</button><button id="b_opt">AI 看結果再改進</button><button id="b_rule">用內建規則</button><button id="b_prompt">複製提示詞</button>
-<p class="note">兩個 AI 按鈕會把電路內容送到 Anthropic API；不能外傳的電路請用內建規則，或把提示詞貼給公司內部的模型。</p>
-<label for="plan">plan.json（可修改、貼上或載入；空白＝內建規則）</label><textarea id="plan" spellcheck="false" style="min-height:240px"></textarea>
-<input type="file" id="planf" aria-label="載入 plan">
-<p class="note">換成實際 CDL 後可沿用同一份 plan，尺寸或元件不同的地方會自動調整並列出。</p>
-<button id="b_run" class="go">產生 layout</button><button id="b_save">儲存 plan</button><div id="msg" role="status"></div></section>
+<section><h2>2. 擺法文字</h2>
+<label for="note">給 AI 的額外要求（選填）</label><textarea id="note" style="min-height:52px" placeholder="例：輸入對放中間、輸出從右邊出"></textarea>
+<button id="b_prompt">複製提示詞給 AI</button>
+<p class="note">本工具不連網。提示詞含電路內容與格式說明，貼到哪個模型由你決定。</p>
+<label for="place">貼上 AI 的回覆（可整段貼上；空白＝內建規則）</label><textarea id="place" spellcheck="false" style="min-height:240px" placeholder="ROW P1 : M3 M4 M4 M3
+ROW N1 : _ M1 M2 M2 M1 _
+NET VDD 1.0
+PIN INP left"></textarea>
+<input type="file" id="placef" aria-label="載入擺法文字">
+<label><input type="checkbox" id="strict"> 嚴格模式：擺法與 CDL 有出入就報錯，不自動調整</label>
+<button id="b_run" class="go">產生 layout</button><button id="b_rule">填入內建擺法</button>
+<div id="msg" role="status"></div><button id="b_fix" hidden>複製錯誤給 AI 修正</button>
+<details><summary>格式速查</summary><p class="note">
+ROW 名稱 : 元件…　一行一列，由上到下、由左到右；一個名稱＝一根 finger<br>
+M1*4 重複　(M1 M2)*2 整段重複　| 分群組　+ 插 tap　_ 群組兩端加 dummy poly<br>
+NET 名稱 線寬um　PIN 名稱 left/right/top/bottom　NOTE 說明</p></details></section>
 </div><div>
 <section><h2>3. 結果</h2><div id="rep"></div><div id="layers"></div><div id="view"><p class="empty">按「產生 layout」，版圖會顯示在這裡。</p></div></section>
 </div></main>
@@ -2097,33 +2102,33 @@ function settings(){const s={...base,lib:$('s_lib').value.trim(),cell:$('s_cell'
  return JSON.stringify(s)}
 function say(t,bad){$('msg').textContent=t;$('msg').className=bad?'bad':''}
 async function call(path,extra={}){const bs=document.querySelectorAll('button');bs.forEach(b=>b.disabled=true);
- try{const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cdl:$('cdl').value,tech:$('tech').value,settings:settings(),top:$('top').value.trim(),note:$('note').value,...extra})});
+ try{const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cdl:$('cdl').value,tech:$('tech').value,settings:settings(),top:$('top').value.trim(),note:$('note').value,place:$('place').value,...extra})});
   const j=await r.json();if(!r.ok)throw Error(j.error);return j}
  catch(e){say(e.message==='Failed to fetch'?'連不到本機服務，請確認終端機裡的程式還在執行':e.message,true);return null}
  finally{bs.forEach(b=>b.disabled=false)}}
-async function plan(ai){say(ai?'AI 規劃中，通常需要數十秒…':'規劃中…');const j=await call('/api/plan',{ai});if(j){$('plan').value=JSON.stringify(j.plan,null,2);say(j.plan.summary+(j.plan.warnings.length?'\\n注意：'+j.plan.warnings.join('\\n注意：'):''))}}
-$('b_ai').onclick=()=>plan(true);$('b_rule').onclick=()=>plan(false);
-$('b_opt').onclick=async()=>{say('AI 正在看版圖結果並改進，可能需要幾分鐘…');const j=await call('/api/optimize',{plan:$('plan').value});if(!j)return;$('plan').value=JSON.stringify(j.plan,null,2);
- say(j.rounds.map(r=>`第 ${r.round} 版：${r.area_um2} um²，繞線 ${r.wire_um} um，${r.clean?'通過':'未通過'} — ${r.summary}`).join('\\n'));};
-$('b_save').onclick=()=>{const a=el('a'),u=URL.createObjectURL(new Blob([$('plan').value]));a.href=u;a.download='plan.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
-$('b_prompt').onclick=async()=>{const j=await call('/api/prompt');if(!j)return;try{await navigator.clipboard.writeText(j.prompt);say('提示詞已複製，把 AI 回覆的 JSON 貼到下方 plan.json')}catch{$('plan').value=j.prompt;say('無法存取剪貼簿，提示詞已放在下方欄位，請自行複製')}};
+let lastErr='',improve='';
+async function copy(text,ok){try{await navigator.clipboard.writeText(text);say(ok)}catch{const t=el('textarea',text);t.readOnly=true;$('msg').replaceChildren('無法存取剪貼簿，請自行複製：',t);$('msg').className='';t.select()}}
+$('b_prompt').onclick=async()=>{const j=await call('/api/prompt');if(j)copy(j.prompt,'提示詞已複製，貼給 AI 後把整段回覆貼到下方')};
+$('b_fix').onclick=async()=>{const j=await call('/api/prompt',{error:lastErr});if(j){$('b_fix').hidden=true;copy(j.prompt,'已複製錯誤與上一版擺法，貼給 AI 修正')}};
+$('b_rule').onclick=async()=>{const j=await call('/api/rule');if(j){$('place').value=j.place;say('已填入內建擺法，可直接修改')}};
 function el(t,txt,c){const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e}
 let urls=[];
-$('b_run').onclick=async()=>{say('擺放、接線、驗證中…');const j=await call('/api/run',{plan:$('plan').value});if(!j)return;say('完成');
+$('b_run').onclick=async()=>{say('擺放、接線、檢查中…');$('b_fix').hidden=true;const j=await call('/api/run',{strict:$('strict').checked});if(!j){lastErr=$('msg').textContent;$('b_fix').hidden=!$('place').value.trim();return}say('完成');improve=j.improve;
  const r=j.report,s=r.stats,box=$('rep');box.replaceChildren();
  box.append(el('p',`${r.cell}：${s.width_um} × ${s.height_um} um，${s.devices} 顆元件、${s.fingers} fingers，${s.nets_routed} 條 net 全部接線`));
  if(r.verify){const v=r.verify,p=el('p');p.append(el('span','DRC '+(v.drc_clean?'通過':'違規 '+JSON.stringify(v.drc_violations)),v.drc_clean?'ok':'no'),'　',el('span','LVS '+(v.lvs_match?'一致':'不一致 '+v.lvs_messages.join('；')),v.lvs_match?'ok':'no'));box.append(p,el('p','以製程檔的規則自我檢查，投片前仍須跑正式的 DRC / LVS deck。','note'))}
- if(r.plan_changes.length){box.append(el('p','plan 已依實際 CDL 調整：'));const u=el('ul');r.plan_changes.forEach(w=>u.append(el('li',w)));box.append(u)}
- $('plan').value=JSON.stringify(r.plan,null,2);
+ if(r.plan_changes.length){box.append(el('p','擺法已依實際 CDL 調整：'));const u=el('ul');r.plan_changes.forEach(w=>u.append(el('li',w)));box.append(u)}
+ if(!$('place').value.trim())$('place').value=r.plan;
  if(r.warnings.length){const u=el('ul',null,'warn');r.warnings.forEach(w=>u.append(el('li',w)));box.append(u)}
  urls.forEach(URL.revokeObjectURL);urls=[];
  for(const[n,b]of Object.entries(j.files)){const a=el('a','下載 '+n,'dl');const u=URL.createObjectURL(new Blob([Uint8Array.from(atob(b),c=>c.charCodeAt(0))]));urls.push(u);a.href=u;a.download=n;box.append(a)}
+ const ib=el('button','複製結果請 AI 改進');ib.onclick=()=>copy(improve,'已複製目前擺法與實際結果，貼給 AI 後把新版貼回來');box.append(ib);
  box.append(el('p',`在 Laker 的 Tcl 訊息列執行： source ${r.cell}.tcl`,'note'));
  const d=new DOMParser().parseFromString(j.svg,'image/svg+xml').documentElement;$('view').replaceChildren(document.importNode(d,true));
  const L=$('layers');L.replaceChildren();$('view').querySelectorAll('g[data-layer]').forEach(g=>{const l=el('label'),c=el('input');c.type='checkbox';c.checked=true;c.onchange=()=>g.style.display=c.checked?'':'none';l.append(c,' '+g.dataset.layer);L.append(l)})};
 function file(i,t){$(i).onchange=async e=>{if(e.target.files[0])$(t).value=await e.target.files[0].text()}}
-file('cdlf','cdl');file('techf','tech');file('planf','plan');
-fetch('/api/example').then(r=>r.json()).then(j=>{for(const k in j.cdl)$('ex').append(new Option(k==='INV'?'INV 反相器 DEMO':k,k));$('ex').onchange=()=>{$('cdl').value=j.cdl[$('ex').value];$('plan').value='';$('s_cell').value='';$('top').value=''};$('ex').onchange();$('tech').value=j.tech;base=JSON.parse(j.settings);
+file('cdlf','cdl');file('techf','tech');file('placef','place');
+fetch('/api/example').then(r=>r.json()).then(j=>{for(const k in j.cdl)$('ex').append(new Option(k==='INV'?'INV 反相器 DEMO':k,k));$('ex').onchange=()=>{$('cdl').value=j.cdl[$('ex').value];$('place').value=j.place[$('ex').value]||'';$('s_cell').value='';$('top').value=''};$('ex').onchange();$('tech').value=j.tech;base=JSON.parse(j.settings);
  base.cell='';for(const k of['lib',...NUM])$('s_'+k).value=base[k];$('s_w_is_total').checked=base.w_is_total;$('nets').value='VDD=1, VSS=1'});
 </script></body></html>
 """
@@ -2186,6 +2191,34 @@ RESOURCES["examples/inv.cdl"] = """\
 MP Y A VDD VDD pch W=2u L=0.18u
 MN Y A VSS VSS nch W=1u L=0.18u
 .ENDS
+"""
+
+RESOURCES["examples/inv_place.txt"] = """\
+NOTE 反相器：PMOS 在上、NMOS 在下，左進右出
+ROW P : MP
+ROW N : MN
+NET VDD 0.6
+NET VSS 0.6
+PIN A left
+PIN Y right
+"""
+
+RESOURCES["examples/ota_place.txt"] = """\
+好的，以下是我的擺法。輸入對採 2D 同心排列：
+
+```
+NOTE 輸入對 2D 同心排列；TAIL 與偏壓電流鏡放正下方
+ROW P1 : M3 M4 M4 M3 M3 M4 M4 M3 | M5*8
+ROW N1 : _ M1 M2 M2 M1 _
+ROW N2 : _ M2 M1 M1 M2 _
+ROW N3 : (M6 XBIAS/MB1 M6 XBIAS/MB2)*2 M6*4
+NET VDD 1.0
+NET VSS 1.0
+PIN INP left
+PIN INN left
+PIN OUT right
+```
+這樣 TAIL 最短。
 """
 
 RESOURCES["examples/ota.cdl"] = """\

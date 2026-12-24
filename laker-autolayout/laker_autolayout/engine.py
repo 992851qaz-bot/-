@@ -177,7 +177,7 @@ def generate(circuit, tech, rows, widths, pins=None):
             strip(x - tgap + w0 - dsp - df.l, df)
             x += w0 - tgap
         for i, (f, (left, right, shared)) in enumerate(zip(fingers, orient)):
-            tap_here = want_tap(i, x)
+            tap_here = (f.tap and i > 0) or want_tap(i, x)
             shared = shared and not tap_here
             if not shared:
                 if start is not None:          # 收尾前一段擴散區

@@ -3,19 +3,19 @@
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-MODULES = ["__init__", "cdl", "tech", "plan", "ai", "engine", "export", "verify", "flow", "server", "__main__"]
+MODULES = ["__init__", "cdl", "tech", "plan", "prompt", "engine", "export", "verify", "flow", "server", "__main__"]
 RESOURCES = ["laker_autolayout/web.html", "tech/demo180.json", "examples/settings.json",
-             "examples/inv.cdl", "examples/ota.cdl", "examples/logic.cdl"]
+             "examples/inv.cdl", "examples/inv_place.txt", "examples/ota_place.txt", "examples/ota.cdl", "examples/logic.cdl"]
 
 HEAD = '''#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""laker-autolayout 單檔版：AI plan + CDL + 製程參數 -> Laker 自動擺放與接線
+"""laker-autolayout 單檔版：AI 寫的擺法文字 + CDL + 製程參數 -> Laker 自動擺放與接線
 
   python3 lal.py                開啟網頁介面
   python3 lal.py demo           跑內建 INV，輸出到 inv_demo/
   python3 lal.py --help         其他指令
 
-選用套件：klayout（自動 DRC/LVS）、anthropic（AI 開 plan）。
+不連網、不內建 AI。選用套件：klayout（自動 DRC/LVS）。
 此檔由 build_single.py 產生，請修改 laker_autolayout/ 後重新打包，不要直接改這裡。
 """
 import importlib.abc

@@ -1,0 +1,15 @@
+好的，以下是我的擺法。輸入對採 2D 同心排列：
+
+```
+NOTE 輸入對 2D 同心排列；TAIL 與偏壓電流鏡放正下方
+ROW P1 : M3 M4 M4 M3 M3 M4 M4 M3 | M5*8
+ROW N1 : _ M1 M2 M2 M1 _
+ROW N2 : _ M2 M1 M1 M2 _
+ROW N3 : (M6 XBIAS/MB1 M6 XBIAS/MB2)*2 M6*4
+NET VDD 1.0
+NET VSS 1.0
+PIN INP left
+PIN INN left
+PIN OUT right
+```
+這樣 TAIL 最短。

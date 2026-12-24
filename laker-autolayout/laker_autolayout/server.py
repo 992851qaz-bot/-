@@ -4,7 +4,7 @@ import json
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import LayoutError, ai, flow, plan as planmod, resource
+from . import LayoutError, flow, plan as planmod, prompt, resource
 from .tech import Tech
 
 MAX_BODY = 20 * 1024 * 1024
@@ -25,20 +25,17 @@ def api(path, body):
     cfg = planmod.settings(_obj(body.get("settings"), "設定"))
     circuit = flow.load_circuit(str(body.get("cdl", "")), tech, cfg, str(body.get("top") or "") or None)
     note = str(body.get("note") or "")
-    if path == "/api/plan":
-        pl = ai.make_plan(circuit, tech, cfg, note) if body.get("ai") else flow.make_rule_plan(circuit, tech, cfg)
-        return {"plan": pl}
-    if path == "/api/optimize":
-        old = body.get("plan")
-        pl, table = flow.optimize(circuit, tech, cfg, _obj(old, "Plan ") if str(old or "").strip() else None, note)
-        return {"plan": pl, "rounds": table}
+    text = str(body.get("place") or "")
+    if path == "/api/rule":
+        return {"place": planmod.dump(planmod.heuristic(circuit, tech, cfg))}
     if path == "/api/prompt":
-        return {"prompt": ai.offline_prompt(circuit, tech, cfg, note)}
+        if body.get("error"):
+            return {"prompt": prompt.fix(circuit, tech, cfg, text, str(body["error"]), note)}
+        return {"prompt": prompt.first(circuit, tech, cfg, note)}
     if path == "/api/run":
-        text = str(body.get("plan") or "").strip()
-        files, rep = flow.run(circuit, tech, cfg, _obj(text, "Plan ") if text else None)
+        files, rep, plan = flow.run(circuit, tech, cfg, text, strict=bool(body.get("strict")))
         svg = files.pop(rep["cell"] + ".svg").decode("utf-8")
-        return {"report": rep, "svg": svg,
+        return {"report": rep, "svg": svg, "improve": prompt.improve(circuit, tech, cfg, plan, rep, note),
                 "files": {k: base64.b64encode(v).decode("ascii") for k, v in files.items()}}
     return None
 
@@ -69,6 +66,7 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, resource("laker_autolayout", "web.html").encode("utf-8"), "text/html; charset=utf-8")
         elif self.path == "/api/example":
             self._json(200, {"cdl": {k: resource("examples", k.lower() + ".cdl") for k in ("INV", "OTA", "LOGIC")},
+                             "place": {k: resource("examples", k.lower() + "_place.txt") for k in ("INV", "OTA")},
                              "tech": resource("tech", "demo180.json"),
                              "settings": resource("examples", "settings.json")})
         else:

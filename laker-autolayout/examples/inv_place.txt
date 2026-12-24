@@ -1,0 +1,7 @@
+NOTE 反相器：PMOS 在上、NMOS 在下，左進右出
+ROW P : MP
+ROW N : MN
+NET VDD 0.6
+NET VSS 0.6
+PIN A left
+PIN Y right

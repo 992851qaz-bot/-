@@ -6,13 +6,12 @@ import re
 import shutil
 import subprocess
 import sys
-import types
 
 import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from laker_autolayout import LayoutError, ai, cdl, engine, export, flow, plan as P, verify  # noqa: E402
+from laker_autolayout import LayoutError, cdl, engine, export, flow, plan as P, prompt, verify  # noqa: E402
 from laker_autolayout.tech import Tech  # noqa: E402
 
 TECH = json.load(open(os.path.join(ROOT, "tech", "demo180.json"), encoding="utf-8"))
@@ -60,12 +59,9 @@ def rand_cdl(r):
 
 
 def spice_up(pl, c, r):
-    """隨機打開 dummy 與 pin 位置。"""
-    for row in pl["rows"]:
-        for g in row["groups"]:
-            g["dummy"] = r.random() < 0.5
-    pl["pins"] = [{"port": p, "side": r.choice(P.SIDES)} for p in c.ports]
-    return pl
+    """隨機打開 dummy、強制 tap 與 pin 位置。"""
+    rows = [(n, [g._replace(dummy=r.random() < 0.5, tap=r.random() < 0.3) for g in gs]) for n, gs in pl.rows]
+    return pl._replace(rows=rows, pins={p: r.choice(P.SIDES) for p in c.ports})
 
 
 def rand_tech(r):
@@ -86,12 +82,13 @@ def test_fuzz(seed):
     c = flow.load_circuit(text, tech, cfg)
     pl = P.heuristic(c, tech, cfg)
     if seed % 4 > 1:
-        spice_up(pl, c, r)
+        pl = spice_up(pl, c, r)
     try:
+        pl = P.adapt(P.parse(P.dump(pl), c), c, tech, cfg)[0]
         rows, widths, pins, _ = P.resolve(pl, c, tech, cfg)
         lay = engine.generate(c, tech, rows, widths, pins)
     except LayoutError as e:
-        assert re.search("最小寬度|diff_min_area", str(e))      # 規則隨機放大時的合理拒絕
+        assert re.search("最小寬度|diff_min_area|太小或不在格點", str(e))      # 規則隨機放大時的合理拒絕
         pytest.skip(str(e))
     data = export.gds(lay, tech, "t")
     bad = verify.drc(data, "t", tech)
@@ -206,68 +203,140 @@ def test_cdl_errors(body, msg):
         cdl.load(".SUBCKT t a b\n%s\n.ENDS" % body, models())
 
 
-# ---- plan ----
-def test_plan_validation():
+# ---- 擺法文字 ----
+def ota(**cfg):
+    tech, cfg = Tech(TECH), P.settings(cfg)
+    return flow.load_circuit(OTA, tech, cfg), tech, cfg
+
+
+PLACE = open(os.path.join(ROOT, "examples", "ota_place.txt"), encoding="utf-8").read()
+
+
+def test_pasted_reply_makes_exactly_that_layout():
+    c, tech, cfg = ota()
+    _, rep, plan = flow.run(c, tech, cfg, PLACE)
+    assert flow.clean(rep) and rep["verify"] and rep["plan_changes"] == []
+    assert [n for n, _ in plan.rows] == ["P1", "N1", "N2", "N3"]
+    rows, widths, pins, _ = P.resolve(plan, c, tech, cfg)
+    assert [f.device for f in rows[1][2]] == ["M2", "M1", "M1", "M2"]              # 引擎由下到上：倒數第二列
+    assert {f.w for f in rows[1][2]} == {2000} and pins["OUT"] == "right" and widths["VDD"] == 1000
+    lay = engine.generate(c, tech, rows, widths, pins)
+    assert max(s[3] for s in lay.shapes["nwell"]) > max(s[3] for s in lay.shapes["diff"])        # 第一行 ROW（PMOS）在最上面
+    assert P.parse(P.dump(plan), c) == plan
+
+
+@pytest.mark.parametrize("text,want", [
+    ("ROW a : M1*2 (M2 M3)*2", ["M1", "M1", "M2", "M3", "M2", "M3"]),
+    ("ROW a : ((M1 M2)*2 M3)*2", ["M1", "M2", "M1", "M2", "M3"] * 2),
+    ("ROW a : (M1 M2) (M3 M4)*2", ["M1", "M2", "M3", "M4", "M3", "M4"]),
+    ("ROW a:M1|M2+M3", ["M1", "M2", "M3"]),
+    ("row a : M1 * 2, M2", ["M1", "M1", "M2"]),
+    ("說明：我放了 M1\n- ROW a ： M1×2 ｜ M2   # 註解\n謝謝", ["M1", "M1", "M2"]),
+    ("ROW: M1 M2", ["M1", "M2"]),
+    ("```\n沒用的\n```\n```text\nROW a : M1\nROW b : M2", ["M1", "M2"])])
+def test_syntax(text, want):
+    plan = P.parse(text, ota()[0])
+    assert [n for _, gs in plan.rows for g in gs for n in g.seq] == want
+
+
+def test_group_marks():
+    gs = P.parse("ROW a : _ M1 M2 _ + M3 | M4", ota()[0]).rows[0][1]
+    assert [(g.dummy, g.tap) for g in gs] == [(True, False), (False, True), (False, False)]
+
+
+@pytest.mark.parametrize("line,msg", [
+    ("ROW a : (M1 M2", "少了"), ("ROW a : M1)", "多了"), ("ROW a :", "沒有元件"), ("ROW a : *3 M1", "前面"),
+    ("ROW a : M1*99999999", "看不懂"), ("ROW a : ((M1*1000)*1000)*1000", "不合理"), ("NET VDD wide", "NET 的格式"),
+    ("PIN INP up", "PIN 的格式"), ("ROW M1 M2", "ROW 的格式"), ("PLACE M1", "看不懂"), ("NET VDD 1.2.3", "NET 的格式"), ("", "找不到|空的")])
+def test_syntax_errors(line, msg):
+    with pytest.raises(LayoutError, match=msg):
+        P.parse("```\nROW ok : M1\n%s\n```" % line if line else " \n", ota()[0])
+
+
+def test_all_errors_reported_together():
+    c, tech, cfg = ota()
+    with pytest.raises(LayoutError) as e:
+        P.parse("```\nROW a : (M1\nNET x\nPIN y z\n```", c)
+    assert len(str(e.value).splitlines()) == 3 and "第 2 行" in str(e.value)
+    with pytest.raises(LayoutError) as e:
+        flow.run(c, tech, cfg, "ROW a : M1*7 M3 M99\nNET gone 1", strict=True)
+    text = str(e.value)
+    assert all(k in text for k in ("M99", "混用", "M1 出現 7 次", "可用的次數", "M2", "gone"))
+
+
+def test_heuristic_finds_matched_groups():
+    c, tech, cfg = ota()
+    pl = P.heuristic(c, tech, cfg)
+    seqs = [g.seq for _, gs in pl.rows for g in gs]
+    for pair in ({"M1", "M2"}, {"M3", "M4"}):
+        assert [s == s[::-1] for s in seqs if set(s) == pair] == [True]
+
+
+# ---- pin / dummy ----
+def test_pins_reach_cell_edges_and_dummies_exist():
+    c, tech, cfg, pl, base = build(OTA)
+    pl = pl._replace(pins={"INP": "left", "OUT": "right", "IREF": "bottom", "VDD": "top"},
+                     rows=[(n, [g._replace(dummy=True) for g in gs]) for n, gs in pl.rows])
+    lay = check(OTA, plan=pl)
+    x0, y0, x1, y1 = lay.bbox()
+    m2, m3 = ({n: [s for s in lay.shapes[k] if s[4] == n] for n in c.ports} for k in ("m2", "m3"))
+    assert min(s[0] for s in m2["INP"]) == x0 and max(s[2] for s in m2["OUT"]) == x1
+    assert min(s[1] for s in m3["IREF"]) == y0 and max(s[3] for s in m3["VDD"]) == y1
+    assert len(lay.shapes["poly"]) > len(base.shapes["poly"])
+
+
+# ---- 擺法套用到實際 CDL ----
+def test_placement_is_reusable_on_a_different_cdl():
     tech, cfg = Tech(TECH), P.settings({})
-    c = flow.load_circuit(OTA, tech, cfg)
-    good = P.heuristic(c, tech, cfg)
-    names = [g["name"] for r in good["rows"] for g in r["groups"]]
-    assert any(n.startswith("diffpair_M1_M2") for n in names) and any(n.startswith("mirror_M3_M4") for n in names)
-
-    def bad(msg, f):
-        p = copy.deepcopy(good)
-        f(p)
-        with pytest.raises(LayoutError, match=msg):
-            P.resolve(p, c, tech, cfg)
-    bad("漏掉", lambda p: p["rows"].pop())
-    bad("同時出現", lambda p: p["rows"].append(p["rows"][0]))
-    bad("混用", lambda p: p.update(rows=[{"name": "x", "groups": [g for r in p["rows"] for g in r["groups"]]}]))
-    bad("平均拆成", lambda p: p["fingers"].append({"device": "M1", "count": 7}))
-    bad("最小寬度", lambda p: p["fingers"].append({"device": "M1", "count": 40}))
-    bad("缺少", lambda p: p.pop("rows"))
-    bad("沒有的元件", lambda p: p["rows"][0]["groups"][0]["devices"].append("M99"))
+    real = OTA.replace("W=8u L=0.35u NF=2", "W=1.26u L=0.35u NF=1").replace("\nM1 ", "\nm1 ")
+    real = re.sub(r"M6 .*", "M7 N9 N1 VDD VDD pch W=2u L=0.5u\nM8 N9 N9 VSS VSS nch W=2u L=0.5u", real)
+    c = flow.load_circuit(real, tech, cfg)
+    _, rep, plan = flow.run(c, tech, cfg, PLACE + "\n")
+    text = "\n".join(rep["plan_changes"])
+    assert flow.clean(rep) and "M6" in text and "M7, M8" in text and "已改為 3 根" in text
+    with pytest.raises(LayoutError, match="完全對不上"):
+        flow.run(flow.load_circuit(LOGIC, tech, cfg), tech, cfg, PLACE)
+    assert P.adapt(plan, c, tech, cfg) == (plan, [])
 
 
-def test_common_centroid_is_symmetric():
-    tech, cfg = Tech(TECH), P.settings({})
-    c = flow.load_circuit(OTA, tech, cfg)
-    for _, _, fs in P.resolve(P.heuristic(c, tech, cfg), c, tech, cfg)[0]:
-        g = [f.device for f in fs if f.group.startswith("diffpair")]
-        assert g == g[::-1]
+# ---- 提示詞 ----
+def test_prompts():
+    c, tech, cfg = ota(net_width={"VDD": 2})
+    p = prompt.first(c, tech, cfg, "輸入放中間")
+    assert "輸入放中間" in p and "XBIAS/MB1" in p and "VDD=2" in p and "ROW 名稱" in p
+    p = prompt.fix(c, tech, cfg, "ROW a : M1", "漏掉 M2")
+    assert "漏掉 M2" in p and "ROW a : M1" in p
+    _, rep, plan = flow.run(c, tech, cfg, PLACE)
+    assert "面積" in prompt.improve(c, tech, cfg, plan, rep)
+    # 提示詞裡的範例本身必須是合法的擺法
+    ex = P.parse(prompt.RULES, c)
+    assert len(ex.rows) == 4 and ex.pins == {"INP": "left", "INN": "left"}
 
 
-# ---- AI（假 client，不連網）----
-class FakeClient:
-    def __init__(self, replies):
-        self.replies, self.calls = list(replies), []
-        self.beta = types.SimpleNamespace(messages=self)
+# ---- 單檔版 ----
+def test_single_file(tmp_path):
+    import build_single
+    with open(os.path.join(ROOT, "lal.py"), encoding="utf-8") as f:
+        src = f.read()
+    assert src == build_single.build(), "請重新執行 build_single.py"
+    assert "anthropic" not in src.lower() and "urllib" not in src          # 不內建 AI、不連外
+    shutil.copy(os.path.join(ROOT, "lal.py"), str(tmp_path / "lal.py"))
+    env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH="")
 
-    def stream(self, **kw):
-        self.calls.append(kw)
-        stop, body = self.replies.pop(0)
-        msg = types.SimpleNamespace(stop_reason=stop, content=[types.SimpleNamespace(type="text", text=body)])
-
-        class Ctx:
-            def __enter__(s):
-                return types.SimpleNamespace(get_final_message=lambda: msg)
-
-            def __exit__(s, *a):
-                return False
-        return Ctx()
-
-
-def test_ai_retries_with_validator_feedback():
-    pytest.importorskip("anthropic")
-    tech, cfg = Tech(TECH), P.settings({})
-    c = flow.load_circuit(OTA, tech, cfg)
-    good = P.heuristic(c, tech, cfg)
-    bad = dict(good, rows=good["rows"][:1])
-    fc = FakeClient([("end_turn", json.dumps(bad)), ("end_turn", json.dumps(good))])
-    assert ai.make_plan(c, tech, cfg, "輸入對放中間", client=fc) == good
-    assert "漏掉元件" in fc.calls[1]["messages"][0]["content"] and "輸入對放中間" in fc.calls[1]["messages"][0]["content"]
-    with pytest.raises(LayoutError, match="refusal"):
-        ai.make_plan(c, tech, cfg, client=FakeClient([("refusal", "")]))
-    assert "JSON Schema" in ai.offline_prompt(c, tech, cfg)
+    def lal(*a, **k):
+        p = subprocess.run([sys.executable, "lal.py"] + list(a), cwd=str(tmp_path), stdout=subprocess.PIPE,
+                           stderr=subprocess.STDOUT, env=env, **k)
+        return p.returncode, p.stdout.decode()
+    rc, out = lal("demo")
+    assert rc == 0, out
+    rep = json.loads((tmp_path / "inv_demo" / "report.json").read_text(encoding="utf-8"))
+    assert flow.clean(rep) and rep["verify"] and (tmp_path / "inv_demo" / "INV_auto.tcl").exists()
+    ota_cdl = os.path.join(ROOT, "examples", "ota.cdl")
+    rc, out = lal("run", ota_cdl, "-p", "-", input=PLACE.encode())
+    assert rc == 0 and "一致" in out, out
+    rc, out = lal("run", ota_cdl, "--strict", "-p", "-", input=b"ROW a : M1")
+    assert rc == 1 and "M2" in out
+    assert "ROW" in lal("prompt", ota_cdl)[1] and "ROW" in lal("rule", ota_cdl)[1]
 
 
 # ---- 網頁服務 ----
@@ -292,90 +361,17 @@ def test_server():
         body = json.loads(op.open(url + "/api/example").read().decode())
         assert set(body["cdl"]) == {"INV", "OTA", "LOGIC"}
         body["cdl"] = body["cdl"]["OTA"]
-        assert post("/api/run", dict(body, plan=""))[1]["report"]["plan"]["rows"]
-        code, j = post("/api/plan", body)
-        assert code == 200
-        code, j = post("/api/run", dict(body, plan=json.dumps(j["plan"])))
-        assert code == 200 and j["report"]["verify"]["lvs_match"] and "ota_auto.tcl" in j["files"]
-        assert post("/api/plan", dict(body, cdl="x"))[0] == 400
-        assert post("/api/plan", body, **{"Content-Type": "text/plain"})[0] == 415
-        assert post("/api/plan", body, Host="evil.example")[0] == 403
+        assert "ROW" in post("/api/run", dict(body, place=""))[1]["report"]["plan"]
+        assert "ROW" in post("/api/rule", body)[1]["place"]
+        assert "漏掉 M2" in post("/api/prompt", dict(body, place="ROW a : M1", error="漏掉 M2"))[1]["prompt"]
+        code, j = post("/api/run", dict(body, place=PLACE))
+        assert code == 200 and j["report"]["verify"]["lvs_match"] and "ota_auto.tcl" in j["files"] and "面積" in j["improve"]
+        assert post("/api/rule", dict(body, cdl="x"))[0] == 400
+        assert post("/api/rule", body, **{"Content-Type": "text/plain"})[0] == 415
+        assert post("/api/rule", body, Host="evil.example")[0] == 403
     finally:
         s.shutdown()
         s.server_close()
-
-
-# ---- pin / dummy ----
-def test_pins_reach_cell_edges_and_dummies_exist():
-    c, tech, cfg, pl, base = build(OTA)
-    pl["pins"] = [{"port": "INP", "side": "left"}, {"port": "OUT", "side": "right"}, {"port": "IREF", "side": "bottom"},
-                  {"port": "VDD", "side": "top"}]
-    for row in pl["rows"]:
-        for g in row["groups"]:
-            g["dummy"] = True
-    lay = check(OTA, plan=pl)
-    x0, y0, x1, y1 = lay.bbox()
-    m2, m3 = ({n: [s for s in lay.shapes[k] if s[4] == n] for n in c.ports} for k in ("m2", "m3"))
-    assert min(s[0] for s in m2["INP"]) == x0 and max(s[2] for s in m2["OUT"]) == x1
-    assert min(s[1] for s in m3["IREF"]) == y0 and max(s[3] for s in m3["VDD"]) == y1
-    assert len(lay.shapes["poly"]) > len(base.shapes["poly"])
-
-
-# ---- plan 套用到實際 CDL ----
-def test_plan_is_reusable_on_a_different_cdl():
-    tech, cfg = Tech(TECH), P.settings({})
-    draft = P.heuristic(flow.load_circuit(OTA, tech, cfg), tech, cfg)
-    draft["fingers"] = [{"device": "M1", "count": 4}, {"device": "M2", "count": 4}]
-    draft["net_widths"] = [{"net": "gone", "width_um": 1, "reason": ""}]
-    # 實際電路：尺寸不同、名稱大小寫不同、少一顆、多兩顆
-    real = OTA.replace("W=8u L=0.35u NF=2", "W=1.26u L=0.35u NF=1").replace("\nM1 ", "\nm1 ")
-    real = re.sub(r"M6 .*", "M7 N9 N1 VDD VDD pch W=2u L=0.5u\nM8 N9 N9 VSS VSS nch W=2u L=0.5u", real)
-    c = flow.load_circuit(real, tech, cfg)
-    pl, notes = P.adapt(draft, c, tech, cfg)
-    P.resolve(pl, c, tech, cfg)
-    text = "\n".join(notes)
-    assert "M6" in text and "M7, M8" in text and "gone" in text and "不能拆成 4" in text
-    _, rep = flow.run(c, tech, cfg, draft)
-    assert flow.clean(rep) and rep["plan_changes"] == notes
-    with pytest.raises(LayoutError, match="完全對不上"):
-        P.adapt(draft, flow.load_circuit(LOGIC, tech, cfg), tech, cfg)
-    same, notes = P.adapt(P.heuristic(c, tech, cfg), c, tech, cfg)
-    assert notes == [] and same == P.heuristic(c, tech, cfg)
-
-
-def test_old_plan_without_new_fields():
-    tech, cfg = Tech(TECH), P.settings({})
-    c = flow.load_circuit(OTA, tech, cfg)
-    pl = {"rows": [{"name": r["name"], "groups": [{k: g[k] for k in ("name", "devices", "pattern")} for g in r["groups"]]}
-                   for r in P.heuristic(c, tech, cfg)["rows"]]}
-    assert flow.clean(flow.run(c, tech, cfg, pl)[1])
-
-
-def test_ai_optimize_uses_real_results():
-    pytest.importorskip("anthropic")
-    tech, cfg = Tech(TECH), P.settings({})
-    c = flow.load_circuit(OTA, tech, cfg)
-    a = P.heuristic(c, tech, cfg)
-    b = copy.deepcopy(a)
-    b["summary"] = "第二版"
-    b["rows"][0]["groups"].reverse()
-    fc = FakeClient([("end_turn", json.dumps(x)) for x in (a, b, b)])
-    best, table = flow.optimize(c, tech, cfg, rounds=5, client=fc)
-    assert best["summary"] == "第二版" and len(table) == 3 and all(t["clean"] for t in table)
-    assert "net_length_um" in fc.calls[1]["messages"][0]["content"]
-
-
-# ---- 單檔版 ----
-def test_single_file(tmp_path):
-    import build_single
-    with open(os.path.join(ROOT, "lal.py"), encoding="utf-8") as f:
-        assert f.read() == build_single.build(), "請重新執行 build_single.py"
-    shutil.copy(os.path.join(ROOT, "lal.py"), str(tmp_path / "lal.py"))
-    p = subprocess.run([sys.executable, "lal.py", "demo"], cwd=str(tmp_path), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                       env=dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=""))
-    assert p.returncode == 0, p.stdout.decode()
-    rep = json.loads((tmp_path / "inv_demo" / "report.json").read_text(encoding="utf-8"))
-    assert flow.clean(rep) and rep["verify"] and (tmp_path / "inv_demo" / "INV_auto.tcl").exists()
 
 
 # ---- 大小寫與具名接腳 ----
@@ -405,23 +401,24 @@ def test_random_plans_stay_clean():
     """AI 可能排出任何順序：隨機分群、排列、finger、pin 都要能完成。"""
     tech, cfg = Tech(TECH), P.settings({"max_finger_w": 2.0})
     done = 0
-    for seed in range(60):
+    for seed in range(*map(int, os.environ.get("PLANS", "0,60").split(","))):
         r = random.Random(seed)
         c = flow.load_circuit(rand_cdl(r), tech, cfg)
         lanes = {}
         for d in c.devices:
-            lanes.setdefault((d.type, d.b), []).append(d.name)
+            ok = [k for k in range(1, 13) if P._splittable(d, k, tech)]
+            lanes.setdefault((d.type, d.b), []).extend([d.name] * r.choice(ok))
         rows = []
         for names in lanes.values():
             r.shuffle(names)
-            while names:
-                rows.append({"name": "r%d" % len(rows), "groups": [
-                    {"name": "g%d" % i, "devices": [names.pop() for _ in range(min(len(names), r.randint(1, 4)))],
-                     "pattern": r.choice(P.PATTERNS), "dummy": r.random() < .5} for i in range(1 if len(names) < 9 else 2)]})
+            while names:                                   # 任意 finger 順序，同一元件可跨列
+                k = r.randint(1, 30)
+                row, names[:k] = names[:k], []
+                rows.append("ROW r%d : %s" % (len(rows), " ".join(
+                    x + r.choice(["", "", "", " |", " +", " _"]) for x in row)))
         r.shuffle(rows)
-        pl = {"rows": rows, "fingers": [{"device": d.name, "count": r.randint(1, 12)} for d in c.devices],
-              "pins": [{"port": p, "side": r.choice(P.SIDES)} for p in c.ports]}
-        _, rep = flow.run(c, tech, cfg, pl)
+        text = "\n".join(rows + ["PIN %s %s" % (p, r.choice(P.SIDES)) for p in c.ports] + ["NET VDD %g" % r.choice([.1, .777, 2.5])])
+        _, rep, _ = flow.run(c, tech, cfg, text, strict=True)
         assert flow.clean(rep) or any("tap 間距" in w for w in rep["warnings"]), (seed, rep["verify"])
         done += 1
-    assert done == 60
+    assert done
