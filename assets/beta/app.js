@@ -158,7 +158,7 @@
     return v || '';
   }
   GZ.hooks.pickWeapon = async (name, list) => {
-    const names = (list || []).map((w) => (typeof w === 'string' ? w : w.name || w.zh || (w.weapon && (w.weapon.name || w.weapon)) || '')).filter((x) => typeof x === 'string' && x);
+    const names = (list || []).map((w) => (typeof w === 'string' ? w : w.zhName || w.name || w.zh || (w.weapon && (w.weapon.name || w.weapon)) || '')).filter((x) => typeof x === 'string' && x);
     const v = await dialog(T('確認武器', 'Confirm weapon'), `<p style="margin-bottom:12px">${T(`圖片辨識到「${esc(name || '空白')}」，請選正確的武器。`, `Read as "${esc(name)}". Pick the right weapon.`)}</p><div class="opts">${[...new Set(names)].slice(0, 60).map((n) => `<button type="button" class="btn" data-value="${esc(n)}">${esc(n)}</button>`).join('')}</div>`);
     return v || null;
   };
@@ -172,40 +172,23 @@
       toast(T('UID 要剛好 9 位數', 'A UID has exactly 9 digits'), 'bad');
     }
   }
-  /* 圖片左上角的角色名：算出有幾個字，再和名單裡同字數的名字比字形。差距夠明顯才直接採用，不然排序後給玩家選 */
-  function readName(image) {
-    const S = 32, k = image.width / 1920, cut = document.createElement('canvas'), W = 360, H = 86;
-    cut.width = W; cut.height = H; const c = cut.getContext('2d', { willReadFrequently: true }); c.drawImage(image, 66 * k, 10 * k, W * k, H * k, 0, 0, W, H);
-    const ink = (ctx, w, h) => { const d = ctx.getImageData(0, 0, w, h).data; return (x, y) => { const o = (y * w + x) * 4; return Math.min(d[o], d[o + 1], d[o + 2]); }; };
-    const box = (at, w, h, lim, gap) => { let l = -1, r = -1, t = h, b = -1; for (let x = 0; x < w; x++) { let hit = false; for (let y = 0; y < h; y++) if (at(x, y) > lim) { hit = true; if (l < 0 || x - r <= gap) { t = Math.min(t, y); b = Math.max(b, y); } } if (hit) { if (l < 0) l = x; else if (x - r > gap) break; r = x; } } return l < 0 ? null : { x: l, y: t, w: r - l + 1, h: b - t + 1 }; };
-    const shape = (src, a, n) => { const v = document.createElement('canvas'); v.width = S * n; v.height = S; const x = v.getContext('2d', { willReadFrequently: true }); x.filter = 'blur(1px)'; x.drawImage(src, a.x, a.y, a.w, a.h, 0, 0, S * n, S); const d = x.getImageData(0, 0, S * n, S).data, out = []; let sum = 0; for (let i = 0; i < d.length; i += 4) { out.push(d[i]); sum += d[i]; } const m = sum / out.length; let q = 0; for (let i = 0; i < out.length; i++) { out[i] -= m; q += out[i] ** 2; } q = Math.sqrt(q) || 1; return out.map((e) => e / q); };
-    const a = box(ink(c, W, H), W, H, 190, 16), none = { name: '', count: 0, list: [], pic: cut.toDataURL() };
-    if (!a || a.h < 28) return none;
-    const count = Math.max(1, Math.round(a.w / 54)), mine = shape(cut, a, count), t = document.createElement('canvas'); t.width = 420; t.height = 90;
-    const x = t.getContext('2d', { willReadFrequently: true });
-    const list = ui.roleList().filter((n) => [...n].length === count).map((n) => {
-      x.fillStyle = '#000'; x.fillRect(0, 0, 420, 90); x.fillStyle = '#fff'; x.font = '50px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif'; x.fillText(n, 10, 62);
-      const b = box(ink(x, 420, 90), 420, 90, 120, 30); if (!b) return [n, 0]; const y = shape(t, b, count); return [n, mine.reduce((s, v, i) => s + v * y[i], 0)];
-    }).sort((p, q) => q[1] - p[1]);
-    const [p, q] = list; return { ...none, count, list: list.map((e) => e[0]), score: p && [p[1], q ? q[1] : 0], name: p && p[1] > .45 && p[1] - (q ? q[1] : 0) > .1 ? p[0] : '' };
-  }
-  GZ.readName = readName;
   const analyze = (url) => withJob(T('正在下載圖片…', 'Downloading image…'), async () => {
     const [image] = await Promise.all([loadImage(url), GZ.loadIcons(), window.Tesseract ? null : script('https://cdn.jsdelivr.net/npm/tesseract.js@5.0.3/dist/tesseract.min.js')]);
     await processImage(image);
     const g = g_globalData, echoes = g_echoesData, chains = g_chains;
     g._imageUrl = url;
     for (const e of echoes) { const c = splitCost(e); if (c.set) e.cost = `${c.cost}-${c.set}`; } // 簡繁兩個圖示範本長得一樣，統一存成繁體
-    /* 角色名：字形比對有把握就用它（文字辨識會把「心」讀成別的角色）；兩邊都沒把握才問玩家 */
-    const seen = readName(image), known = ui.roleList().includes(g.role);
-    if (seen.name ? seen.name !== g.role : !known) {
-      const near = known || g.role === '漂泊者' ? '' : g_weightNames.find((n) => [...new Set(g.role || '')].filter((c) => n.includes(c)).length >= 2);
-      const role = seen.name || near || (progress(T('讀不出角色名稱，等你選擇…', 'Waiting for you to pick the character…'), 96), await askRole(g.role, seen));
+    /* 補讀沒把握的欄位；角色和武器還是沒把握才問玩家 */
+    const seen = await GZ.scan.refine(image, g, echoes);
+    if (!seen.name) {
+      progress(T('讀不出角色名稱，等你選擇…', 'Waiting for you to pick the character…'), 96);
+      const role = await askRole(g.role, seen);
       if (!role) return toast(T('沒有選角色，這次沒有存檔', 'No character chosen, nothing saved'));
-      if (role !== g.role) { g.role = role; const w = await matchAndCorrectWeapon(g.weapon || '', role).catch(() => ''); if (w) g.weapon = w; }
+      g.role = role;
     }
+    g.weapon = GZ.scan.weapon(g._ocrRaw.weapon, g.role) || (progress(T('武器名稱不確定，等你確認…', 'Waiting for you to confirm the weapon…'), 97), await GZ.hooks.pickWeapon(g.weapon, GZ.scan.weapons(g._ocrRaw.weapon, g.role))) || g.weapon;
     let uid = String(g.uid || '').replace(/\D/g, '');
-    if (uid.length !== 9 || ['露西', '麗貝卡'].includes(g.role)) uid = await askUid(uid.length === 9 ? g.role : '', uid);
+    if (uid.length !== 9 || g._uidGuess || ['露西', '麗貝卡'].includes(g.role)) uid = await askUid(uid.length === 9 ? g.role : '', uid);
     if (!uid) return toast(T('已取消，沒有存檔', 'Cancelled, nothing saved'));
     if (uid === BLOCKED) throw new Error(T('這個 UID 目前無法查詢', 'This UID is unavailable'));
     g.uid = uid;
@@ -411,7 +394,7 @@
   async function boot() {
     failed = ''; paintTheme(); top(); render();
     GZ.custom.sync();
-    GZ.loadIcons().then(() => rank.alias(ui.aliases())).then(() => { GZ.clearRankCache(); GZ.hooks.refresh(); }, () => {}); // 圖示晚點到沒關係
+    GZ.loadIcons().then(() => GZ.scan.ready()).then(() => rank.alias(ui.aliases())).then(() => { GZ.clearRankCache(); GZ.hooks.refresh(); }, () => {}); // 圖示晚點到沒關係
     const ww = GZ.ww.load().then(() => rank.wwuid(WW)).then(() => rank.alias(ui.aliases()));
     try { await Promise.all([GZ.loadWeights(), GZ.ww.mode === 'ww' ? ww : void ww.then(() => ready && GZ.hooks.refresh(), () => {})]); ready = true; } catch (e) { failed = e.message; }
     render(); GZ.dailyBackup(); if (ready) setTimeout(resend, 1500);

@@ -45,7 +45,7 @@
     const out = {};
     for (const name of SHEETS) { const rows = json.data[name]; if (rows && rows.length) out[name] = { headers: rows[0], rows: rows.slice(1) }; }
     return out;
-  }, (data) => { g_zhDbSheetsData = data; syncProfilePicturesFromZHDatabase(); }));
+  }, (data) => { g_zhDbSheetsData = data; GZ.scan.extend(); syncProfilePicturesFromZHDatabase(); }));
 
   /* ---- 紀錄 ---- */
   const isLocal = (item) => !!(item.isCustomRole || item.uploadStatus === 'custom_local');
