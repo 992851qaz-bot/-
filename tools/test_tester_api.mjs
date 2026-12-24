@@ -8,6 +8,7 @@ const reset = () => { store = new Map(); sent = []; human = { success: true, act
 globalThis.caches = { default: { match: async (r) => store.has(r.url) ? new Response(store.get(r.url)) : undefined, put: async (r, v) => { store.set(r.url, await v.text()); } } };
 globalThis.fetch = async (u, o) => {
   if (String(u).includes('siteverify')) return new Response(JSON.stringify(human));
+  assert(['manual', 'follow'].includes(o.redirect ?? 'follow'), 'Cloudflare Workers 的 fetch 不支援 redirect: ' + o.redirect);
   assert.equal(u, HOOK); sent.push(JSON.parse(o.body)); return new Response(null, { status: hookOk ? 204 : 500 });
 };
 const good = { email: 'Player.One@gmail.com', device: 'Pixel 9', agree: true, website: '', elapsed: 9000, token: 't' };

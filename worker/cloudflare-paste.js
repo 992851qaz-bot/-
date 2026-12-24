@@ -593,7 +593,7 @@ async function handleTester(request, env, ctx) {
   };
   let sent = false;
   try {
-    const res = await fetch(cfg.webhook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), redirect: 'error', signal: AbortSignal.timeout(8000) });
+    const res = await fetch(cfg.webhook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), redirect: 'manual', signal: AbortSignal.timeout(8000) });
     sent = res.ok;
   } catch (e) { sent = false; }
   if (!sent) return testerJson(502, { error: 'upstream' }, origin);
