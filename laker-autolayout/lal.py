@@ -851,7 +851,7 @@ RULES = \"\"\"你是資深的類比／客製 IC layout 工程師。請為下面�
 
 【格式】
 ROW 名稱 : 元件 元件 元件 ...
-  - 一行 ROW 是一列電晶體。第一行在畫面最上面，往下排；列內由左到右。
+  - 一行 ROW 是一列電晶體。第一行在畫面最上面，往下排；列內由左到右，各列自動水平置中。
   - 寫一次元件名稱 = 放一根 finger。M1*4 = 連續 4 根；(M1 M2 M2 M1)*2 = 整段重複。
   - |  分隔不相關的群組（工具只會在群組交界或單一元件內部自動補 tap，不會切開匹配群組）
   - +  分隔群組，並在此處強制放一條 tap
@@ -1161,6 +1161,19 @@ def generate(circuit, tech, rows, widths, pins=None):
         placed.append(dict(name=rname, type=typ, h=hrow, gates=gates, cols=cols, actives=actives, taps=taps,
                            dummies=dummies, tapw=tapw, tcc=tcc, x1=x, bulk=bulk))
 
+    # 各列水平置中：讓匹配元件對齊中線
+    full = max(p["x1"] for p in placed)
+    shift = [(full - p["x1"]) // 2 // g * g for p in placed]
+    for p, dx in zip(placed, shift):
+        p["w"] = p["x1"]
+        p["x1"] += dx
+        p["taps"] = [a + dx for a in p["taps"]]
+        p["gates"] = [(a + dx, f) for a, f in p["gates"]]
+        p["cols"] = [(a + dx, w, n) for a, w, n in p["cols"]]
+        p["actives"] = [(a + dx, b + dx, w) for a, b, w in p["actives"]]
+        p["dummies"] = [(a + dx, ln, w) for a, ln, w in p["dummies"]]
+    terms = defaultdict(list, {n: [(c, a + shift[c // 2]) for c, a in v] for n, v in terms.items()})
+
     ports = set(circuit.ports)
     # 只在擴散區內部共用、沒有其他端點的 net 不需要金屬
     internal = {n for n, ts in terms.items() if len(ts) == 1 and n not in ports}
@@ -1390,7 +1403,7 @@ def generate(circuit, tech, rows, widths, pins=None):
         "area_um2": round((x1 - x0) * (y1 - y0) / 1e6, 3),
         "m2_length_um": length["m2"] / 1000.0, "m3_length_um": length["m3"] / 1000.0,
         "net_length_um": {n: round(sum(v), 3) for n, v in sorted(netlen.items())},
-        "row_widths_um": {p["name"]: p["x1"] / 1000.0 for p in placed},
+        "row_widths_um": {p["name"]: p["w"] / 1000.0 for p in placed},
         "shapes": sum(len(v) for v in L.shapes.values()),
     }
     return L
@@ -2039,7 +2052,7 @@ RESOURCES["laker_autolayout/web.html"] = """\
 <style>
 :root{--bg:#f4f5f3;--card:#fff;--ink:#1d2420;--sub:#5d6862;--line:#d6dbd7;--go:#0f6b4f;--bad:#b3261e;--warn:#8a5a00}
 @media(prefers-color-scheme:dark){:root{--bg:#141816;--card:#1d2320;--ink:#e6ebe8;--sub:#9aa69f;--line:#343d38;--go:#4fc79c;--bad:#ff8a80;--warn:#e5b454}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,"Noto Sans TC",sans-serif}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,"Noto Sans TC",sans-serif}
 header{padding:16px 20px 4px}h1{font-size:20px;margin:0}header p{margin:2px 0;color:var(--sub)}
 main{display:grid;grid-template-columns:minmax(330px,440px) minmax(0,1fr);gap:16px;padding:12px 20px 24px}
 @media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}

@@ -299,6 +299,13 @@ def test_placement_is_reusable_on_a_different_cdl():
     assert P.adapt(plan, c, tech, cfg) == (plan, [])
 
 
+def test_rows_are_centered():
+    lay = build(OTA, plan=P.parse(PLACE, ota()[0]))[4]
+    mids = [(s[0] + s[2]) / 2 for s in lay.shapes["nwell"]]
+    gates = [s for s in lay.shapes["poly"] if s[4] in ("INP", "INN")]
+    assert abs((min(s[0] for s in gates) + max(s[2] for s in gates)) / 2 - mids[0]) <= 50
+
+
 # ---- 提示詞 ----
 def test_prompts():
     c, tech, cfg = ota(net_width={"VDD": 2})
