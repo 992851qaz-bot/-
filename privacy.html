@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GAMEZH 手機版 App 隱私權政策</title>
+  <meta name="description" content="GAMEZH Android App 的隱私權政策：說明蒐集哪些資料、用途、傳輸對象、保存方式，以及如何要求刪除。">
+  <!-- 草稿：上線前刪掉下一行、.draft 橫幅，並處理所有 class="todo" -->
+  <meta name="robots" content="noindex">
+  <link rel="canonical" href="https://992851qaz-bot.github.io/-/privacy.html">
+  <link rel="icon" href="icons/favicon-48.png">
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; background: #0e121b; color: #dfe3ec; font: 16px/1.8 system-ui, -apple-system, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; }
+    main { max-width: 760px; margin: 0 auto; padding: 28px 20px 64px; }
+    h1 { font-size: 1.7rem; line-height: 1.35; margin: 20px 0 4px; color: #fff; }
+    h2 { font-size: 1.2rem; margin: 36px 0 8px; color: #fff; }
+    h3 { font-size: 1rem; margin: 22px 0 4px; color: #e5c07b; }
+    a { color: #7cc7ff; overflow-wrap: anywhere; }
+    ul { padding-left: 1.3em; margin: 8px 0; }
+    li { margin: 4px 0; }
+    .meta { color: #a3abba; margin: 0 0 20px; font-size: .92rem; }
+    .draft, .todo { background: #3a2a08; color: #ffd98a; border-radius: 6px; }
+    .draft { padding: 12px 16px; border: 1px solid #8a6414; }
+    .todo { padding: 1px 6px; }
+  </style>
+</head>
+<body>
+<main>
+  <a href="./">← GAMEZH 首頁</a>
+  <p class="draft"><b>草稿，尚未生效。</b>標示「待確認」的內容要對照 App 程式碼核對後才能發布。</p>
+
+  <h1>GAMEZH 手機版 App 隱私權政策</h1>
+  <p class="meta">適用：GAMEZH Android App（2.1.0 版起）　最後更新：2026 年 12 月 24 日</p>
+
+  <p>本政策說明 GAMEZH（以下稱「我們」）的 Android App 如何蒐集、使用、傳輸及保存你的資料。GAMEZH 是玩家自製的第三方工具，與庫洛遊戲沒有關聯。</p>
+
+  <h2>一、在手機上處理的資料</h2>
+  <h3>遊戲畫面、截圖與照片</h3>
+  <p>你使用沉浸式分析、截圖分析或拍照分析時，App 會讀取你開啟或選擇的畫面，用 Google ML Kit 辨識聲骸的文字與數值。文字辨識在手機上進行，ML Kit 不會把圖片或辨識出的文字傳給 Google。</p>
+  <p><span class="todo">待確認：App 本身是否會把圖片傳到伺服器，以及圖片用完後是否立即刪除。</span></p>
+  <h3>手動輸入的內容與設定</h3>
+  <p>包括你選擇的角色、評分標準和詞條，用來計算分數。<span class="todo">待確認：哪些內容存在手機上。</span></p>
+
+  <h2>二、會傳到伺服器的資料</h2>
+  <p>App 的部分功能會連到我們以 Google Apps Script 架設的後端。</p>
+  <h3>鳴潮 UID</h3>
+  <p>你查詢 UID 或排行名次時，App 會傳送你輸入的 UID，用來找出對應的資料。UID 是遊戲內的識別碼；我們不會要求你的遊戲密碼。</p>
+  <h3>聲骸與評分資料</h3>
+  <p>用於評分與排行榜功能。<span class="todo">待確認：App 只下載資料，還是也會上傳你的詞條與分數；上傳後其他玩家是否看得到。</span></p>
+  <h3>AUTH 驗證資訊</h3>
+  <p>你輸入 AUTH 驗證碼時，用來確認使用權限。<span class="todo">待確認：驗證時是否一併傳送 IP 位址、裝置識別碼，以及是否與 UID 或 Discord 帳號綁定。</span></p>
+  <h3>使用統計與問題回報</h3>
+  <p><span class="todo">待確認：是否傳送啟動次數、辨識成功率、裝置型號、系統版本、錯誤訊息或回報截圖；沒有就刪除這一節。</span></p>
+
+  <h2>三、第三方服務</h2>
+  <ul>
+    <li><b>Google ML Kit</b>：提供文字辨識。圖片在手機上處理，但 ML Kit 可能向 Google 傳送裝置與 App 資訊、安裝識別碼、效能與使用狀況，用於診斷與分析。詳見 <a href="https://developers.google.com/ml-kit/android-data-disclosure">ML Kit 資料揭露說明</a>。</li>
+    <li><b>Google Apps Script</b>：我們的後端在 Google 的服務上執行，第二節的資料會經由 Google 處理。詳見 <a href="https://policies.google.com/privacy?hl=zh-TW">Google 隱私權政策</a>。</li>
+    <li><b>Discord</b>：App 內有社群連結。你點開後，由 Discord 依 <a href="https://discord.com/privacy">Discord 隱私權政策</a>處理你的資料。</li>
+  </ul>
+  <p><span class="todo">待確認：App 是否使用其他統計、當機回報或廣告服務。</span></p>
+
+  <h2>四、分享與出售</h2>
+  <p>我們不出售你的個人資料。除了上述服務供應商，以及法律要求的情況，<span class="todo">待確認：沒有其他分享對象</span>。</p>
+
+  <h2>五、手機權限</h2>
+  <p><span class="todo">待確認：依 AndroidManifest 列出實際權限與用途，例如螢幕擷取、顯示在其他應用程式上層、相機、網路。</span></p>
+
+  <h2>六、保存與刪除</h2>
+  <ul>
+    <li>存在手機上的資料：在 Android 設定清除 App 資料，或解除安裝 App，即可刪除。<span class="todo">待確認：是否啟用 Android 自動備份。</span></li>
+    <li>伺服器上的資料：<span class="todo">待確認：UID、評分與 AUTH 資料各保存多久。</span></li>
+    <li>要求查詢、更正或刪除：請透過下方的 Discord 與我們聯絡，並提供相關的 UID。我們可能需要先確認你是資料的本人。</li>
+  </ul>
+
+  <h2>七、資料安全</h2>
+  <p>App 與 Google Apps Script 後端之間以 HTTPS 加密傳輸。沒有任何傳輸或保存方式能保證絕對安全。</p>
+
+  <h2>八、兒童隱私</h2>
+  <p><span class="todo">待確認：須與 Play Console「目標對象」填寫的年齡層一致。</span></p>
+
+  <h2>九、網站的測試者報名</h2>
+  <p>在 GAMEZH 網站報名 Android 測試時，我們會收到你填寫的 Google Play 帳號信箱與手機型號（選填），只用於寄送測試邀請與聯絡。資料存放在我們的私人 Discord 頻道，測試結束後刪除。報名表單使用 Cloudflare 驗證真人並限制重複送出，過程會處理你的 IP 位址。</p>
+
+  <h2>十、政策更新</h2>
+  <p>政策有變更時，我們會更新本頁內容與最後更新日期。</p>
+
+  <h2>十一、聯絡我們</h2>
+  <p>對隱私有任何問題或要求，請到 GAMEZH Discord：<a href="https://discord.gg/WWewHKwMwa">https://discord.gg/WWewHKwMwa</a></p>
+</main>
+</body>
+</html>
