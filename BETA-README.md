@@ -18,6 +18,8 @@
 | `assets/beta/wwuid.js`、`wwuid.json` | WWUID 評分標準（主＋副詞條，單顆 50、總分 250，SSS～C），也提供缺少的頭像、套裝圖示和簡繁名稱。資料由 `python tools/build_beta_wwuid.py` 產生，**WWUID 出新角色或改權重後要重跑** |
 | `assets/beta/plan.js` | 養成目標、聲骸互換建議、成就、成長曲線、自訂權重 |
 | `assets/beta/media.js` | 產生圖片與 GIF（橫式、直式、全角色、成長紀錄），內含 GIF 編碼器 |
+| `assets/beta/guide.js` | 新手引導（圖片網址怎麼來）、貼錯網址的說明 |
+| `assets/beta/rewards.js` | 任務積分、挑戰抽獎、兌換碼、測試版問卷 |
 | `assets/beta/tools.js` | 錯誤回報、詞條模擬、DPS 循環、編隊 |
 | `assets/beta/pages.js` | 我的角色、排行、聲骸庫、更多 |
 | `assets/beta/app.js` | 換頁、辨識流程、修改試算、Ctrl K 搜尋 |
@@ -40,9 +42,13 @@ node tools/build_beta_core.mjs <acorn 資料夾>
 - 共用同一份 localStorage 紀錄（`ww_history` 等），在哪邊分析都看得到。
 - 測試版自己的設定用 `gzbeta_` 開頭；備份在 IndexedDB `gamezh-beta`，全服資料在 `gamezh-beta-rank`。
 - 每天第一次開啟會自動備份，在「更多」可以還原、匯出、匯入。舊測試版做的備份也還在。
-- 有 `noindex`，canonical 指向正式版，不會搶搜尋排名。
+- 已開放搜尋收錄，canonical 是 `beta.html` 自己。圖示、預覽圖與首頁示範動畫在 `assets/beta/img/`，用範例資料錄製，介面大改時要重錄。
+- 全服資料有存每筆的原圖網址後半段，排行與角色頁可以看原圖。
+- 「重置這台裝置」不會動到雲端，會清掉這台裝置上和正式版共用的紀錄，清空前會先備份（永久刪除除外）。
 - 編隊和正式版的矩陣編隊共用同一份專案資料（`ww_matrix_projects_v2_<UID>`）。
-- 還沒搬進來的：問卷領獎、積分與挑戰抽獎、兌換碼（「備份設定」頁有連結）。
+- 測試版問卷用正式版同一個後端動作 `submitSurvey`，欄位名稱相同。來源標記有三處：`communitySuggestions` 第一行自動加「【測試版問卷】來源：beta.html v…」、`teamEncouragement` 等文字欄開頭加「【測試版】」、另外送 `source: beta`、`version`、`remark`。後端一個 UID 只有一份問卷，正式版填過的人送出會更新同一份，原本的答案放在 `answers.stableAnswers`。
+- 挑戰達 90% 會用正式版同一個 Discord 通知，內容多一行「來源: 測試版 beta.html」。積分存 sessionStorage，關分頁歸零。
+- 正式版的 `DISCORD_WEBHOOKS` 有換的話，`rewards.js` 的 `HOOKS` 要跟著換。
 - 養成目標存在 `gamezh_goals`，自訂權重存在 `gamezh_custom_weights`；沒用 `gzbeta_` 開頭是為了讓它們進備份。自訂權重是該角色多出來的最後一個流派，只影響本機顯示，不影響上傳與全服名次。
 - 互換建議只配對同 Cost、同套裝、同主詞條的聲骸。
 - 圖片的每一種版型都是「畫第 t 刻」的函式：t = 1 是靜態圖，0～1 逐格畫就是 GIF。要加新版型，在 `media.js` 的 `KINDS` 加一項。
@@ -50,6 +56,6 @@ node tools/build_beta_core.mjs <acorn 資料夾>
 
 ## 轉成正式版之前
 
-1. 搬完或決定不要上面那幾項。
-2. 拿掉 `noindex`，canonical 改成新網址，補 og 標籤與統計碼。
+1. 問卷題目與來源標記改回正式版用語。
+2. canonical、og 網址改成新網址，補統計碼。
 3. 用幾個真實 UID 對照兩邊的分數與名次。

@@ -107,7 +107,7 @@
 
   /* ================= 成就：全部由這台裝置上的紀錄算出來 ================= */
   function awards() {
-    const head = `<div class="head"><div><h1>${T('成就', 'Achievements')}</h1><p class="b-mut">${T('依這台裝置上的紀錄計算，會跟著目前的評分標準變', 'Based on the records on this device and the current scoring standard')}</p></div></div>`;
+    const head = `<p class="b-mut" style="margin-bottom:12px">${T('依這台裝置上的紀錄計算，會跟著目前的評分標準變', 'Based on the records on this device and the current scoring standard')}</p>`;
     const uid = GZ.uid(), all = GZ.history().filter((h) => !GZ.isLocal(h) && (!uid || !h.global.uid || String(h.global.uid) === uid));
     if (!all.length) return head + `<div class="empty"><p>${T('先載入 UID 或分析一張角色圖，才有紀錄可以統計。', 'Load a UID or analyse a character first.')}</p><a class="btn pri" href="#/">${T('去載入', 'Load')}</a></div>`;
     /* 同一顆聲骸會在多筆紀錄重複出現，只算一次，留分數最高的那次 */
@@ -121,11 +121,12 @@
     const lines = echoes.reduce((n, x) => n + x.e.subs.filter((s) => s.valid && /^暴擊/.test(s.name)).length, 0), roles = new Set(all.map((h) => h.global.role)).size, grads = GZ.roster(uid).filter((h) => evaluate(h).pct >= top).length, best = peak ? peak.pct : 0, letter = grades()[isWw() ? 2 : 1][1];
     const list = [['初試探尋', 'First steps', T('累積 10 筆分析', '10 analyses'), all.length, 10], ['聲骸大師', 'Echo master', T('累積 50 筆分析', '50 analyses'), all.length, 50], ['百變幻影', 'Many faces', T('分析過 5 個角色', '5 characters'), roles, 5], ['群星閃耀', 'Full cast', T('分析過 20 個角色', '20 characters'), roles, 20],
       ['大畢業達人', 'Graduate', T(`拿到 1 顆 ${letter} 級以上的聲骸`, `1 echo at ${letter} or above`), good, 1], ['精品收藏家', 'Collector', T(`拿到 25 顆 ${letter} 級以上的聲骸`, `25 echoes at ${letter} or above`), good, 25], ['雷霆之力', 'Thunder', T('累積 150 條雙暴詞條', '150 crit substats'), lines, 150], ['雙暴入魂', 'Crit soul', T('單顆副詞條雙暴達 36（暴擊×2＋暴傷）', 'One echo with 36 crit value'), crit, 36],
-      ['五星陣容', 'Dream team', T(`5 個角色總分到 ${letter}`, `5 characters at ${letter}`), grads, 5], ['巔峰造極', 'Summit', T(`角色總分到 ${grades()[0][1]}（${goalLabel(grades()[0][0])}）`, `Reach ${grades()[0][1]} with one character`), isWw() ? best * 2.5 : best, isWw() ? grades()[0][0] * 2.5 : grades()[0][0]]];
+      ['五星陣容', 'Dream team', T(`5 個角色總分到 ${letter}`, `5 characters at ${letter}`), grads, 5], ['巔峰造極', 'Summit', T(`角色總分到 ${grades()[0][1]}（${goalLabel(grades()[0][0])}）`, `Reach ${grades()[0][1]} with one character`), isWw() ? best * 2.5 : best, isWw() ? grades()[0][0] * 2.5 : grades()[0][0]],
+      ['天選之人', 'Chosen one', T('挑戰抽獎開出 90% 以上', '90% in the challenge'), GZ.rewards.best(), 90], ['測試先鋒', 'Beta pioneer', T('填過測試版問卷', 'Filled in the beta survey'), GZ.rewards.surveyDone() ? 1 : 0, 1]];
     const got = list.filter((x) => x[3] >= x[4]).length, num = (n) => (Number.isInteger(n) ? int(n) : fmt(n));
     return head + `<dl class="facts four"><div><dt>${T('已解鎖', 'Unlocked')}</dt><dd>${got}<small> / ${list.length}</small></dd></div><div><dt>${T('分析紀錄', 'Analyses')}</dt><dd>${int(all.length)}</dd></div><div><dt>${T('不同的聲骸', 'Unique echoes')}</dt><dd>${int(echoes.length)}</dd></div><div><dt>${T('最高總分', 'Best score')}</dt><dd>${peak ? totalText(best) : '–'}${peak ? `<small> ${esc(roleName(peak.h.global.role))}</small>` : ''}</dd></div></dl>
       <ul class="awards">${list.map(([zh, en, text, now, max]) => `<li class="${now >= max ? 'got' : ''}">${icon(now >= max ? 'medal' : 'lock')}<div><b>${T(zh, en)}</b><p>${text}</p><span class="b-bar"><i style="width:${Math.min(100, (now / max) * 100)}%"></i></span></div><span class="num">${now >= max ? T('完成', 'Done') : `${num(now)} / ${num(max)}`}</span></li>`).join('')}</ul>
-      <section class="gap"><div class="head"><h2>${T('最強的五顆聲骸', 'Your five best echoes')}</h2></div><div class="b-echoes">${echoes.slice(0, 5).map((x) => `<div class="own"><a class="b-row" href="#/c/${idOf(x.h)}/report">${avatar(x.h.global.role, 'b-av b-s')}${esc(roleName(x.h.global.role))}</a>${GZ.echoCard(x.e, x.r, x.i, false, x.w)}</div>`).join('')}</div></section>`;
+      <section class="gap"><div class="head"><h2>${T('最強的五顆聲骸', 'Your five best echoes')}</h2></div><div class="deck"><div class="b-echoes">${echoes.slice(0, 5).map((x) => `<div class="own"><a class="b-row" href="#/c/${idOf(x.h)}/report">${avatar(x.h.global.role, 'b-av b-s')}${esc(roleName(x.h.global.role))}</a>${GZ.echoCard(x.e, x.r, x.i, false, x.w)}</div>`).join('')}</div></div></section>`;
   }
 
   /* ================= 成長曲線：同一個角色歷次上傳的總分 ================= */

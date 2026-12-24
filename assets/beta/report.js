@@ -85,7 +85,30 @@
       ${r ? `<footer><span>${T(`有效 ${r.validCount} 條`, `${r.validCount} useful`)}${weak ? ` · ${T('最弱', 'weakest')}` : ''}</span><span class="b-row" style="gap:7px"><span class="pct">${echoText(r)}</span><span class="badge ${grade(echoPct(r)).cls}">${grade(echoPct(r)).letter}</span></span></footer>` : ''}</article>`;
   }
   const weakest = (ev) => { let at = -1; ev.echoes.forEach((r, i) => { if (r && (at < 0 || r.score < ev.echoes[at].score)) at = i; }); return at; };
-  const echoRow = (item, ev) => { const w = weakest(ev); return `<div class="b-echoes">${item.echoes.map((e, i) => echoCard(e, ev.echoes[i], i, i === w && ev.echoes.length > 1, ev.weights)).join('')}</div>`; };
+/* 五顆聲骸。手機預設放成一張角色卡（點一下或用手指放大），也可以改成逐顆左右滑 */
+  let cards = 0;
+  function deck(item, ev, weak) {
+    const card = innerWidth <= 720 && !ev.missing, asCard = card && GZ.read('gzbeta_deck', 'card') !== 'one', cv = 'ccv' + (++cards);
+    if (asCard) setTimeout(() => { const el = document.getElementById(cv); if (el) GZ.media.still(el, item).catch(() => {}); });
+    const seg = card ? `<div class="b-row dseg"><div class="seg2" role="group" aria-label="${T('顯示方式', 'View')}">${[['card', T('角色卡', 'Card')], ['one', T('逐顆看', 'One by one')]].map(([v, t]) => `<button type="button" data-act="deck-view" data-v="${v}" aria-pressed="${asCard === (v === 'card')}">${t}</button>`).join('')}</div>${asCard ? `<span class="b-mut">${T('點一下或用手指放大', 'Tap or pinch to zoom')}</span>` : ''}</div>` : '';
+    if (asCard) return `${seg}<div class="orig"><button type="button" class="pic" data-act="pic" aria-label="${T('放大或縮小角色卡', 'Zoom the card')}"><canvas id="${cv}" width="1600" height="900"></canvas></button></div>`;
+    return `${seg}<div class="deck"><div class="dnav" role="group" aria-label="${T('五顆聲骸', 'Echoes')}">${item.echoes.map((e, i) => { const p = echoPct(ev.echoes[i]), g = grade(p); return `<button type="button" class="${g.cls}${i === weak ? ' weak' : ''}" data-act="deck" data-i="${i}"${i ? '' : ' aria-current="true"'}><small>${esc(splitCost(e).cost)}C</small><b>${ev.missing ? '–' : fmt(p, 0)}</b></button>`; }).join('')}</div><div class="b-echoes">${item.echoes.map((e, i) => echoCard(e, ev.echoes[i], i, i === weak, ev.weights)).join('')}</div></div>`;
+  }
+  const echoRow = (item, ev) => deck(item, ev, ev.echoes.length > 1 ? weakest(ev) : -1);
+  addEventListener('scroll', (e) => { // 滑到哪一顆，上面的按鈕就跟著亮
+    const el = e.target, nav = el.classList && el.classList.contains('b-echoes') && el.previousElementSibling; if (!nav || !nav.matches('.dnav')) return;
+    const max = el.scrollWidth - el.clientWidth, n = el.children.length, at = max < 2 ? 0 : Math.round(el.scrollLeft / max * (n - 1));
+    [...nav.children].forEach((b, i) => (i === at ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')));
+  }, true);
+  /* 原圖：和辨識結果放在一起對照。點圖片可以放大 */
+  const hasImage = (url) => !!url && url.startsWith(ALLOWED_DOMAIN);
+  function viewImage(url, title, item, ev) {
+    const lines = item.echoes.map((e, i) => { const { cost } = splitCost(e); return `<li><b>${esc(cost)}C ${esc(ui.mainStat(e.main1))}</b><span>${(e.subs || []).map((s) => `${esc(stat(ui.statKey(s)))} ${esc(s.val)}`).join('　')}</span></li>`; }).join('');
+    ui.dialog(title, `<div class="orig"><button type="button" class="pic" data-act="pic" aria-label="${T('放大或縮小', 'Zoom')}"><img src="${esc(url)}" alt="${T('WuWa Bot 產生的角色圖', 'WuWa Bot image')}" referrerpolicy="no-referrer"></button><p class="b-mut" id="orig-msg">${T('點一下或用手指放大', 'Tap or pinch to zoom')}</p></div><h3 style="margin:14px 0 6px">${T('網站讀到的數值', 'What the site read')}</h3><ol class="olist">${lines}</ol><div class="b-row end" style="margin-top:14px"><a class="btn" href="${esc(url)}" target="_blank" rel="noopener">${icon('out')}${T('在新分頁開啟', 'Open in a new tab')}</a></div>`, { cls: 'guide', onOpen: (el) => {
+      const pic = el.querySelector('.pic'), img = pic.querySelector('img');
+      img.addEventListener('error', () => { pic.hidden = true; el.querySelector('#orig-msg').textContent = T('這張圖已經打不開了，可能是官方刪除了舊圖。下面仍是當時讀到的數值。', 'This image is no longer available. The recorded values are below.'); });
+    } });
+  }
 
   function diagnose(item, ev) {
     if (ev.missing) return `<div class="hero">${header(item, ev)}</div><div class="empty"><p>${T(`${isWw() ? 'WWUID' : 'GAME ZH'} 還沒有這個角色的評分權重。`, `${isWw() ? 'WWUID' : 'GAME ZH'} has no weights for this character yet.`)}</p>${(isWw() ? ui.buildsOf(item.global.role).length : GZ.ww.has(item.global.role)) ? `<button type="button" class="btn pri" data-act="score-mode" data-mode="${isWw() ? 'zh' : 'ww'}">${T(`改用 ${isWw() ? 'GAME ZH' : 'WWUID'} 評分`, `Score with ${isWw() ? 'GAME ZH' : 'WWUID'}`)}</button>` : ''}</div>${echoRow(item, ev)}`;
@@ -136,9 +159,9 @@
 
   const TABS = [['report', '診斷', 'Report'], ['compare', '比較', 'Compare'], ['damage', '傷害', 'Damage'], ['dps', 'DPS', 'DPS'], ['share', '圖片', 'Images']];
   function character(item, tab) {
-    const ev = evaluate(item), tools = `<div class="b-row acts"><button type="button" class="btn" data-act="edit">${icon('edit')}<span class="txt">${T('修改／試算', 'Edit / try')}</span></button>${item.url && item.url.startsWith(ALLOWED_DOMAIN) ? `<a class="btn" href="${esc(item.url)}" target="_blank" rel="noopener">${icon('out')}<span class="txt">${T('原圖', 'Image')}</span></a>` : ''}${item.id === 'demo' ? '' : `<button type="button" class="ib" data-act="delete" aria-label="${T('從這台裝置移除這筆紀錄', 'Remove from this device')}">${icon('trash')}</button>`}</div>`;
+    const ev = evaluate(item), tools = `<div class="b-row acts"><button type="button" class="btn" data-act="edit">${icon('edit')}<span class="txt">${T('修改／試算', 'Edit / try')}</span></button>${hasImage(item.url) ? `<button type="button" class="btn" data-act="orig">${icon('image')}<span class="txt">${T('原圖', 'Image')}</span></button>` : ''}${item.id === 'demo' ? '' : `<button type="button" class="ib" data-act="delete" aria-label="${T('從這台裝置移除這筆紀錄', 'Remove from this device')}">${icon('trash')}</button>`}</div>`;
     const tabs = `<div class="tabrow"><nav class="b-tabs" aria-label="${T('角色分頁', 'Character tabs')}">${TABS.map(([id, zh, en]) => `<a href="#/c/${encodeURIComponent(item.id)}/${id}"${id === tab ? ' aria-current="page"' : ''}>${T(zh, en)}</a>`).join('')}</nav>${tools}</div>`;
     return tabs + (tab === 'dps' ? GZ.tools.dps(item) : tab === 'share' ? GZ.media.page(item) : tab === 'compare' ? compare(item, ev) : tab === 'damage' ? '<div id="damage"></div>' : diagnose(item, ev));
   }
-  Object.assign(GZ, { character, usage, summary, echoCard, weakest, subTotals, mainKey, resource });
+  Object.assign(GZ, { character, usage, summary, echoCard, deck, viewImage, hasImage, weakest, subTotals, mainKey, resource });
 })();

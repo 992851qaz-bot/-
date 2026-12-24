@@ -160,10 +160,21 @@
     await backup('before-restore');
     apply(data);
   }
+  /* 重置。prefs：只清測試版自己的設定；all：先備份再清空這個網站在瀏覽器裡的資料；wipe：連備份一起刪 */
+  const dropDb = (name) => new Promise((resolve) => { const r = indexedDB.deleteDatabase(name); r.onsuccess = r.onerror = r.onblocked = resolve; });
+  async function reset(kind) {
+    if (kind === 'prefs') { for (const k of Object.keys(localStorage)) if (/^gzbeta_/.test(k) && k !== 'gzbeta_snap_last') localStorage.removeItem(k); localStorage.removeItem('ww_lang'); return; }
+    if (kind === 'all') await backup('before-reset'); // 備份失敗就會中斷，不會清掉資料
+    localStorage.clear(); sessionStorage.clear();
+    await dropDb('gamezh-beta-rank');
+    if (kind === 'wipe') await dropDb('gamezh-beta');
+  }
+  /* 目前 UID 的紀錄有幾筆在雲端、幾筆只在這台裝置 */
+  function cloud() { const list = history().filter((h) => String(h.global.uid || '') === GZ.uid()), up = list.filter((h) => h.uploadStatus === 'success').length; return { up, local: list.length - up }; }
   function dailyBackup() {
     if (Date.now() - read('gzbeta_snap_last', 0) < 20 * 36e5 || !localStorage.getItem('ww_history')) return;
     backup('auto').then(() => write('gzbeta_snap_last', Date.now())).catch(() => {});
   }
 
-  Object.assign(GZ, { T, read, write, sleep, api, loadWeights, loadIcons, history, roster, isLocal, timeOf, save, remove, fromRow, syncUid, upload, backups, backup, restore, importFile, dump, dailyBackup });
+  Object.assign(GZ, { T, read, write, sleep, api, loadWeights, loadIcons, history, roster, isLocal, timeOf, save, remove, fromRow, syncUid, upload, backups, backup, restore, importFile, dump, reset, cloud, dailyBackup });
 })();

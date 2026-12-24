@@ -28,7 +28,7 @@
   sysLight.addEventListener('change', () => { paintTheme(); if (ready) GZ.hooks.refresh(); });
 
   /* ---- 路由 ---- */
-  const NAV = [['', 'users', '我的角色', 'Roster'], ['plan', 'target', '養成', 'Planner'], ['rank', 'trophy', '排行', 'Ranking'], ['library', 'grid', '聲骸庫', 'Library'], ['teams', 'team', '編隊', 'Teams'], ['sim', 'dice', '模擬', 'Simulator'], ['awards', 'medal', '成就', 'Awards'], ['more', 'more', '備份設定', 'Settings']];
+  const NAV = [['', 'users', '我的角色', 'Roster'], ['plan', 'target', '養成', 'Planner'], ['rank', 'trophy', '排行', 'Ranking'], ['library', 'grid', '聲骸庫', 'Library'], ['teams', 'team', '編隊', 'Teams'], ['sim', 'dice', '模擬', 'Simulator'], ['awards', 'medal', '成就獎勵', 'Rewards'], ['more', 'more', '備份設定', 'Settings']];
   /* 直接開到角色的某個分頁：用正在看的角色，沒有的話用分數最高的 */
   const TOOL_TABS = [['report', 'check', '診斷建議', 'Report'], ['compare', 'bars', '和大家比', 'Compare'], ['damage', 'bolt', '傷害表', 'Damage'], ['dps', 'clock', 'DPS 循環', 'DPS'], ['share', 'image', '圖片／GIF', 'Images and GIF']];
   let lastId = '';
@@ -38,6 +38,7 @@
     const [path, query = ''] = location.hash.replace(/^#\/?/, '').split('?'), [page = '', id = '', tab = 'report'] = path.split('/');
     return { page, id: decodeURIComponent(id), tab, query: Object.fromEntries(new URLSearchParams(query)), key: path };
   }
+  const TITLE = document.title; // 首頁用 beta.html 寫好的標題，搜尋結果才會一致
   let ready = false, failed = '', shown = '', job = null;
   function render() {
     const r = route(), main = $('#main'), active = r.page === 'c' ? '' : r.page;
@@ -53,13 +54,15 @@
     }
     if (r.page === 'c' && r.tab === 'damage' && shown === r.key && $('#damage')) return strip(r); // 傷害表自己管理畫面
     const focus = document.activeElement && document.activeElement.id, caret = focus && document.activeElement.selectionStart;
-    main.innerHTML = jobBar() + (r.page === 'c' ? (item ? GZ.character(item, r.tab) : `<div class="empty"><p>${T('找不到這筆紀錄，可能已經被移除。', 'Record not found.')}</p><a class="btn" href="#/">${T('回到我的角色', 'Back to roster')}</a></div>`) : r.page === 'rank' ? pages.ranking(r.query) : r.page === 'library' ? pages.library(r.query) : r.page === 'awards' ? GZ.plan.awards() : r.page === 'plan' ? GZ.plan.page() : r.page === 'teams' ? GZ.tools.teams() : r.page === 'sim' ? GZ.tools.simulator() : r.page === 'more' ? pages.more() : pages.home());
+    const slid = shown === r.key ? [...main.querySelectorAll('.deck > .b-echoes')].map((x) => x.scrollLeft) : [];
+    main.innerHTML = jobBar() + (r.page === 'c' ? (item ? GZ.character(item, r.tab) : `<div class="empty"><p>${T('找不到這筆紀錄，可能已經被移除。', 'Record not found.')}</p><a class="btn" href="#/">${T('回到我的角色', 'Back to roster')}</a></div>`) : r.page === 'rank' ? pages.ranking(r.query) : r.page === 'library' ? pages.library(r.query) : r.page === 'awards' ? GZ.rewards.page(r.id) : r.page === 'guide' ? GZ.guide.page() : r.page === 'plan' ? GZ.plan.page() : r.page === 'teams' ? GZ.tools.teams() : r.page === 'sim' ? GZ.tools.simulator() : r.page === 'more' ? pages.more() : pages.home());
     if (r.page === 'rank' && rank.info === null && !rank.loading && !rank.error && GZ.autoRank()) setTimeout(loadRank, 50);
+    if (slid.some(Boolean)) main.querySelectorAll('.deck > .b-echoes').forEach((x, i) => { if (slid[i]) x.scrollLeft = slid[i]; });
     strip(r);
     if (focus && focus !== 'main') { const el = document.getElementById(focus); if (el && el !== document.activeElement) { el.focus({ preventScroll: true }); if (caret != null && el.setSelectionRange) el.setSelectionRange(caret, caret); } }
     if (item && r.tab === 'damage') mountDamage();
     if (shown !== r.key) { if (shown) { scrollTo(0, 0); } shown = r.key; }
-    document.title = (item ? roleName(item.global.role) + '｜' : '') + T('GAMEZH 測試版', 'GAMEZH Beta');
+    document.title = item ? roleName(item.global.role) + '｜' + T('聲骸評分 - GAMEZH', 'Echo score - GAMEZH') : r.page && r.page !== 'c' ? T((NAV.find((n) => n[0] === r.page) || [0, 0, '新手教學'])[2], (NAV.find((n) => n[0] === r.page) || [0, 0, 0, 'Guide'])[3]) + '｜' + T('鳴潮聲骸評分 - GAMEZH', 'GAMEZH') : TITLE;
   }
   /* 角色切換列：在角色、排行、聲骸庫都能直接點頭像換人，停留在同一個分頁 */
   let stripHtml = '';
@@ -73,7 +76,7 @@
   }
   function allTools() {
     const id = encodeURIComponent(bestId()), go = (href, ic, t) => `<a href="${href}" data-close>${icon(ic)}<span>${t}</span></a>`;
-    dialog(T('全部功能', 'All features'), `<div class="allg">${NAV.map(([p, ic, zh, en]) => go('#/' + p, ic, T(zh, en))).join('')}${TOOL_TABS.map(([t, ic, zh, en]) => go(`#/c/${id}/${t}`, ic, T(zh, en))).join('')}<button type="button" data-value="feedback">${icon('flag')}<span>${T('回報問題', 'Report a problem')}</span></button><button type="button" data-value="palette">${icon('search')}<span>${T('搜尋', 'Search')}</span></button></div>`, { cls: 'sheet', onOpen: (el) => { el.addEventListener('click', (e) => { const a = e.target.closest('a[href]'); if (a) { e.preventDefault(); el.dataset.go = a.getAttribute('href'); } }, true); el.addEventListener('close', () => { go2 = el.dataset.go || ''; }); } }).then((v) => { if (go2) location.hash = go2; else if (v) acts[v](); go2 = ''; });
+    dialog(T('全部功能', 'All features'), `<div class="allg">${NAV.map(([p, ic, zh, en]) => go('#/' + p, ic, T(zh, en))).join('')}${TOOL_TABS.map(([t, ic, zh, en]) => go(`#/c/${id}/${t}`, ic, T(zh, en))).join('')}${go('#/guide', 'check', T('新手教學', 'Guide'))}<button type="button" data-value="feedback">${icon('flag')}<span>${T('回報問題', 'Report a problem')}</span></button><button type="button" data-value="palette">${icon('search')}<span>${T('搜尋', 'Search')}</span></button></div>`, { cls: 'sheet', onOpen: (el) => { el.addEventListener('click', (e) => { const a = e.target.closest('a[href]'); if (a) { e.preventDefault(); el.dataset.go = a.getAttribute('href'); } }, true); el.addEventListener('close', () => { go2 = el.dataset.go || ''; }); } }).then((v) => { if (go2) location.hash = go2; else if (v) acts[v](); go2 = ''; });
   }
   let go2 = '';
   let queued = 0;
@@ -84,7 +87,7 @@
   addEventListener('hashchange', render);
 
   function top() {
-    $('#top').innerHTML = `<form data-form="go"><label class="sr" for="go">${T('UID 或圖片網址', 'UID or image link')}</label><input class="in" id="go" name="q" autocomplete="off" placeholder="${T('輸入 UID，或貼上角色圖網址', 'UID or image link')}"><button class="btn">${T('分析', 'Go')}</button></form>
+    $('#top').innerHTML = `<form data-form="go"><label class="sr" for="go">${T('UID 或圖片網址', 'UID or image link')}</label><input class="in" id="go" name="q" autocomplete="off" placeholder="${T('輸入 UID，或貼上角色圖網址', 'UID or image link')}"><button class="btn">${T('分析', 'Go')}</button><button type="button" class="btn helpb" data-act="gd-open" >${T('網址怎麼來', 'Get a link')}</button></form>
       <div class="state"><span class="wide">${GZ.modeSwitch()}</span><button type="button" class="btn thin" data-act="score-mode" data-mode="${isWw() ? 'zh' : 'ww'}" aria-label="${T(`評分標準：${isWw() ? 'WWUID' : 'GAME ZH'}，點一下切換`, `Scoring: ${isWw() ? 'WWUID' : 'GAME ZH'}. Tap to switch`)}">${isWw() ? 'WWUID' : 'GAME ZH'}${icon('sync')}</button><button type="button" class="btn wide" data-act="palette">${icon('search')}<span class="txt">${T('搜尋', 'Search')} <span class="b-mut">Ctrl K</span></span></button></div>`;
   }
 
@@ -134,15 +137,17 @@
 
   /* ---- 輸入：UID 或圖片網址 ---- */
   function submit(text) {
-    const q = text.trim();
-    if (/^\d{9}$/.test(q)) return q === BLOCKED ? toast(T('這個 UID 目前無法查詢', 'This UID is unavailable'), 'bad') : openUid(q);
-    if (q.startsWith(ALLOWED_DOMAIN)) return analyze(q);
-    toast(!q ? T('請輸入 UID 或圖片網址', 'Enter a UID or image link') : /^\d+$/.test(q) ? T('UID 要剛好 9 位數', 'A UID has exactly 9 digits') : T('只支援 WuWa Bot 的官方圖片網址（wutheringwaves-dc.kurogames-global.com）', 'Only official WuWa Bot image links are supported'), 'bad');
+    const q = text.trim(), link = GZ.guide.extract(q), uid = (/^(?:UID)?[\s:：]*(\d{9})$/i.exec(q) || [])[1];
+    if (uid) return uid === BLOCKED ? toast(T('這個 UID 目前無法查詢', 'This UID is unavailable'), 'bad') : openUid(uid);
+    if (link) return analyze(link);
+    if (/^\d+$/.test(q)) toast(T(`UID 要剛好 9 位數，你輸入了 ${q.length} 位`, 'A UID has exactly 9 digits'), 'bad');
+    else GZ.guide.open(q ? GZ.guide.reason(q) : '');
     return false;
   }
+  GZ.submit = submit;
   const openUid = (uid) => withJob(T(`正在讀取 UID ${uid} 的紀錄…`, `Loading UID ${uid}…`), async () => {
     const n = await GZ.syncUid(uid);
-    if (!n) return toast(T('這個 UID 還沒有分析過的紀錄，先貼一張角色圖網址', 'No records for this UID yet'), 'bad');
+    if (!n) { GZ.guide.open(T(`UID ${uid} 還沒有分析過的紀錄。先照下面的步驟貼一張角色圖，之後就能用 UID 載入。`, `No records for UID ${uid} yet. Paste a character image first.`)); return; }
     setUid(uid); location.hash = '#/';
     toast(T(`已載入 ${n} 筆紀錄`, `${n} records loaded`), 'ok');
   });
@@ -192,7 +197,7 @@
     await send(item);
   });
   async function send(item) {
-    try { await GZ.upload(item); toast(T('分析完成，已上傳', 'Done and uploaded'), 'ok'); } catch (e) { toast(T('已存在這台裝置，但上傳失敗：', 'Saved here, but upload failed: ') + e.message, 'bad'); }
+    try { await GZ.upload(item); const n = GZ.rewards.uploaded(item); toast(T('分析完成，已上傳', 'Done and uploaded') + (n ? T(`，獲得 ${n} 積分`, `, +${n} points`) : ''), 'ok'); } catch (e) { toast(T('已存在這台裝置，但上傳失敗：', 'Saved here, but upload failed: ') + e.message, 'bad'); }
   }
 
   /* ---- 修改／試算：改一個詞條，分數馬上跟著變 ---- */
@@ -258,6 +263,9 @@
     const mine = GZ.roster(GZ.uid()), items = [
       ...mine.map((h) => ({ t: roleName(h.global.role), k: h.global.role + ' ' + lookupRoleEN(h.global.role), n: T('我的角色', 'My character'), av: h.global.role, go: `#/c/${encodeURIComponent(h.id)}/report` })),
       ...NAV.map(([p, ic, zh, en]) => ({ t: T(zh, en), k: zh + ' ' + en, n: T('頁面', 'Page'), ic, go: '#/' + p })),
+      { t: T('重置這台裝置', 'Reset this device'), k: '重置 清空 清除 登出 刪除 reset logout', n: T('設定', 'Settings'), ic: 'sync', act: 'reset' },
+      { t: T('怎麼取得角色圖網址', 'How to get an image link'), k: '教學 新手 連結 網址 說明 help guide', n: T('教學', 'Guide'), ic: 'flag', go: '#/guide' },
+      ...[['挑戰抽獎 月卡 積分', 'Challenge', 'challenge', '挑戰抽獎'], ['兌換碼 序號', 'Redeem code', 'code', '兌換碼'], ['問卷 測試版 領獎', 'Beta survey', 'survey', '測試版問卷']].map(([k, en, id, zh]) => ({ t: T(zh, en), k: k + ' ' + en, n: T('成就獎勵', 'Rewards'), ic: 'medal', go: '#/awards/' + id })),
       { t: T('回報問題或建議', 'Report a problem'), k: '回報 意見 錯誤 bug feedback', n: T('功能', 'Feature'), ic: 'flag', act: 'feedback' },
       ...TOOL_TABS.map(([t, ic, zh, en]) => ({ t: T(zh, en), k: zh + ' ' + en + (t === 'damage' ? ' 傷害' : ''), n: T('功能', 'Feature'), ic, go: `#/c/${encodeURIComponent(bestId())}/${t}` })),
       ...[['備份與還原', 'Backup and restore'], ['語言', 'Language'], ['清除快取', 'Clear cache']].map(([zh, en]) => ({ t: T(zh, en), k: zh + ' ' + en, n: T('備份設定', 'Settings'), ic: 'more', go: '#/more' })),
@@ -298,6 +306,12 @@
   const current = () => find(route().id);
   const acts = {
     palette, all: allTools, feedback: () => GZ.tools.feedback(current(), errors), 'rank-load': () => loadRank(!!rank.info), reload: () => boot(),
+    orig: () => { const it = current(); if (it) GZ.viewImage(it.url, T(`${it.global.role}的原圖`, `${roleName(it.global.role)}: original image`), it); },
+    'rank-orig': (b) => pages.rankImage(b.dataset.key),
+    'deck-view': (b) => { GZ.write('gzbeta_deck', JSON.stringify(b.dataset.v)); render(); },
+    pic: (b, e) => { const r = b.getBoundingClientRect(), x = e.clientX ? (e.clientX - r.left) / r.width : .5, y = e.clientX ? (e.clientY - r.top) / r.height : 0; if (b.classList.toggle('big')) { b.scrollLeft = x * b.scrollWidth - b.clientWidth / 2; b.scrollTop = y * b.scrollHeight - b.clientHeight / 2; } },
+    deck: (b) => { const row = b.closest('.deck').querySelector('.b-echoes'), card = row.children[+b.dataset.i]; row.scrollTo({ left: card.offsetLeft - row.offsetLeft - 8, behavior: 'smooth' }); },
+    'lib-view': (b) => { GZ.write('gzbeta_libview', JSON.stringify(b.dataset.v)); render(); },
     'score-mode': (b) => setMode(b.dataset.mode),
     edit: () => { const it = current(); if (it) edit(it); },
     async delete() { const it = current(); if (it && await confirmBox(T('移除這筆紀錄？', 'Remove this record?'), T('只會從這台裝置移除。已上傳的紀錄，下次載入 UID 會再出現。', 'Removes it from this device only. Uploaded records return next time you load the UID.'), T('移除', 'Remove'), true)) { GZ.remove(it.id); location.hash = '#/'; } },
@@ -308,6 +322,15 @@
     async restore(b) { if (!await confirmBox(T('還原這份備份？', 'Restore this backup?'), T('目前的紀錄會換成備份當時的內容。還原前會先自動備份一次，可以再換回來。', 'Current records are replaced. A backup is made first, so you can switch back.'), T('還原', 'Restore'))) return; try { await GZ.restore(b.dataset.id); location.reload(); } catch (e) { toast(e.message, 'bad'); } },
     export() { const a = document.createElement('a'), d = new Date(), p = (n) => String(n).padStart(2, '0'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'gamezh', ts: Date.now(), data: GZ.dump() })], { type: 'application/json' })); a.download = `gamezh-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); },
     import() { const f = document.createElement('input'); f.type = 'file'; f.accept = '.json,application/json'; f.onchange = async () => { if (!f.files[0]) return; try { const text = await f.files[0].text(); if (!await confirmBox(T('從檔案還原？', 'Restore from file?'), T('目前的紀錄會換成檔案內容，還原前會先自動備份。', 'Current records are replaced. A backup is made first.'), T('還原', 'Restore'))) return; await GZ.importFile(text); location.reload(); } catch (e) { toast(e instanceof SyntaxError ? T('檔案讀不懂，請確認是匯出的 .json', 'Not a valid backup file') : e.message, 'bad'); } }; f.click(); },
+    'cloud-sync': () => { const uid = GZ.uid(); if (/^\d{9}$/.test(uid)) openUid(uid); },
+    async reset() {
+      const c = GZ.cloud(), opt = (v, t, d, cls = '') => `<button type="button" class="modec ${cls}" data-value="${v}"><b>${t}</b><span>${d}</span></button>`;
+      const v = await dialog(T('重置這台裝置', 'Reset this device'), `<p class="gdwhy">${icon('cloud')}<span>${T('雲端資料不會被刪除。重置後輸入 UID，已上傳的角色就會全部回來。', 'Cloud data is not deleted. Enter your UID afterwards and uploaded characters return.')}</span></p><div class="modes one">${opt('prefs', T('只恢復預設設定', 'Settings only'), T('評分標準、外觀、語言、排序等恢復預設，角色紀錄都留著。', 'Scoring, theme, language and sorting go back to default. Records are kept.'))}${opt('all', T('清空這台裝置的資料', 'Clear this device'), T(`回到第一次使用的樣子。${c.local ? `有 ${c.local} 筆還沒上傳，只存在這台裝置。` : '目前的角色紀錄都在雲端。'}目標、自訂權重、編隊也只存在這台裝置，所以會先自動備份，可以在「備份設定」還原。`, `Back to a fresh start. ${c.local} records are not uploaded. Goals, weights and teams only live here, so a backup is made first.`))}${opt('wipe', T('清空，連本機備份也刪掉', 'Clear, including local backups'), T('適合公用電腦。沒上傳的紀錄、目標、權重和編隊無法復原；雲端資料不受影響。', 'For shared computers. Anything not uploaded cannot be recovered. Cloud data is unaffected.'), 'danger')}</div><p class="b-mut" style="margin-top:14px">${T('正式版和測試版在這台裝置上共用紀錄，後面兩項會一起清掉。', 'The stable version shares the records on this device, so the last two options clear them too.')}</p>`);
+      if (!v) return;
+      if (v === 'wipe' && !await confirmBox(T('連本機備份一起刪掉？', 'Delete local backups too?'), T('這台裝置上的資料和備份會清空，沒上傳的內容無法復原。雲端資料不會刪除。', 'Data and backups on this device are removed. Cloud data is kept.'), T('清空這台裝置', 'Clear this device'), true)) return;
+      try { await GZ.reset(v); } catch (e) { return toast(T('備份失敗，所以沒有清除任何資料：', 'Backup failed, so nothing was cleared: ') + e.message, 'bad'); }
+      history.replaceState(null, '', '#/'); location.reload();
+    },
     flush() { ['ww_wc', 'ww_zh_db_cache'].forEach((k) => localStorage.removeItem(k)); indexedDB.deleteDatabase('gamezh-beta-rank'); setTimeout(() => location.reload(), 200); },
     async diag() { const text = [`GAMEZH beta`, new Date().toLocaleString(), navigator.userAgent, `${innerWidth}×${innerHeight} @${devicePixelRatio}`, `page ${route().page || 'home'}/${route().tab}`, `weights ${g_weightNames.length} / score ${GZ.ww.mode}`, `rank ${rank.info ? rank.info.total : rank.error || '-'}`, `records ${GZ.history().length}`, 'errors:', ...errors.slice(-15)].join('\n'); try { await navigator.clipboard.writeText(text); toast(T('已複製', 'Copied'), 'ok'); } catch (e) { dialog(T('診斷資訊', 'Diagnostics'), `<textarea class="in" readonly>${esc(text)}</textarea>`); } },
   };
@@ -315,7 +338,7 @@
   addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]'), name = b && b.dataset.act;
     if (!b || b.disabled) return;
-    if (acts[name]) acts[name](b);
+    if (acts[name]) acts[name](b, e);
     else if (GZ.tools.acts[name]) { const out = GZ.tools.acts[name](b, current()); if (out === undefined) render(); }
   });
   addEventListener('submit', (e) => { if (e.target.dataset.form !== 'go') return; e.preventDefault(); const input = e.target.elements.q; if (submit(input.value) !== false) input.value = ''; });

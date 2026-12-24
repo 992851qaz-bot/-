@@ -101,7 +101,7 @@
   const card = {
     size: () => [1600, 900], secs: 2, load: cardArt,
     draw(p, item, art, t) {
-      const { c, col } = p, ev = evaluate(item), g = item.global, pct = ev.pct * part(t, 0, .6), gr = grade(pct);
+      const { c, col } = p, ev = evaluate(item, item.build), g = item.global, pct = ev.pct * part(t, 0, .6), gr = grade(pct);
       p.panel(40, 40, 1520, 330, 24); p.face(art.face, 70, 70, 270, 24, g.role);
       p.text(roleName(g.role), 380, 140, 62, col.t, { w: 800, max: 560 });
       p.text(`${g.weapon || ''}　${chainText(ev.chain)}`, 382, 192, 28, col.t2, { max: 560 });
@@ -342,19 +342,7 @@
     'mk-growth': (b) => { set.kind = 'growth'; keep(); location.hash = `#/c/${b.dataset.id}/share`; return false; },
   };
   function change(e) { const { id, checked } = e.target; if (id !== 'share-name' && id !== 'share-uid') return false; set[id.slice(6)] = checked; keep(); return true; }
-  /* 首頁展示：用範例角色循環播放，看不到的時候不畫 */
-  async function demo(cv, item) {
-    const mats = await cardArt(item); if (!cv.isConnected) return;
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return paint(cv, card, item, mats, 1, .5, 'burst', document.documentElement.dataset.theme);
-    let seen = true, last = -1, told = 0; const t0 = performance.now(), secs = card.secs + INTRO;
-    const watch = new IntersectionObserver(([x]) => { seen = x.isIntersecting; }); watch.observe(cv);
-    const tick = (now) => {
-      if (!cv.isConnected) return watch.disconnect();
-      const t = Math.min(1, Math.max(0, ((now - t0) / 1000) % (secs + HOLD)) / secs);
-      if (seen && t !== last && (now - told > 30 || t === 1)) { last = t; told = now; paint(cv, card, item, mats, t, .5, 'burst', document.documentElement.dataset.theme); }
-      requestAnimationFrame(tick);
-    };
-    tick(t0);
-  }
-  GZ.media = { page, change, acts, demo };
+  /* 靜態角色卡：手機看五顆聲骸用 */
+  async function still(cv, item) { const mats = await cardArt(item); if (cv.isConnected) paint(cv, card, item, mats, 1, 1, 'fade', document.documentElement.dataset.theme); }
+  GZ.media = { page, change, acts, still };
 })();

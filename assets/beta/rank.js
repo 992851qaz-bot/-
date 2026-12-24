@@ -4,7 +4,7 @@
   'use strict';
   /* 這個函式會轉成文字放進 Worker，不能用外面的變數 */
   function body() {
-    const KEEP = 12 * 36e5, SCHEMA = 1, W = 7; // 每顆聲骸 7 格：Cost／主詞條／5 條副詞條
+    const KEEP = 12 * 36e5, SCHEMA = 2, IMG = 'https://wutheringwaves-dc.kurogames-global.com/back/', W = 7; // 每顆聲骸 7 格：Cost／主詞條／5 條副詞條
     let meta = null, job = null, alias = {}, custom = { map: {}, name: '' };
     const canon = (name) => alias[name] || name;
     const roles = new Map(), scored = new Map();
@@ -40,7 +40,7 @@
             if (quoted) { if (c === 92) { if (at + 1 >= buf.length) break; at++; } else if (c === 34) quoted = false; continue; }
             if (c === 34) quoted = true;
             else if (c === 123) { if (!depth++) start = at; }
-            else if (c === 125) { if (!--depth) { const d = JSON.parse(buf.slice(start, at + 1)); start = -1; count++; latest.set((d.uid || '') + '|' + (d.role || ''), d); d.imageUrl = d.url = d.notes = undefined; } }
+            else if (c === 125) { if (!--depth) { const d = JSON.parse(buf.slice(start, at + 1)); start = -1; count++; latest.set((d.uid || '') + '|' + (d.role || ''), d); const pic = String(d.url || d.imageUrl || ''); d.img = pic.startsWith(IMG) ? pic.slice(IMG.length) : ''; d.imageUrl = d.url = d.notes = undefined; /* 原圖只留網址後半，省空間 */ } }
             else if (c === 93 && !depth) { tail = buf.slice(at + 1); state = 2; break; }
           }
           if (state === 1) { const cut = start >= 0 ? start : at; buf = buf.slice(cut); at -= cut; if (start >= 0) start = 0; }
@@ -76,7 +76,7 @@
             for (let s = 0; s < 5; s++) e[o + 2 + s] = s === 4 ? id(subs.slice(4).join(',')) : id(subs[s] || '');
           });
         });
-        packed.set(role, { n, e, weapon, chain, ts, uid: list.map((d) => String(d.uid || '')), player: list.map((d) => String(d.player || '')), size: list.map((d) => Math.min(5, d.echoes.length)) });
+        packed.set(role, { n, e, weapon, chain, ts, uid: list.map((d) => String(d.uid || '')), player: list.map((d) => String(d.player || '')), img: list.map((d) => d.img || ''), size: list.map((d) => Math.min(5, d.echoes.length)) });
         counts[role] = n;
       }
       return { packed, meta: { schema: SCHEMA, ts: Date.now(), total: rows.length, counts, weights, dict } };
@@ -194,7 +194,7 @@
         if (!t) return { rows: [], total: 0 };
         const needle = String(find || '').trim().toLowerCase(), hits = [];
         t.order.forEach((i, rank) => { if ((!needle || t.g.player[i].toLowerCase().includes(needle) || t.g.uid[i] === needle) && (!weapon || canon(meta.dict[t.g.weapon[i]]) === weapon)) hits.push([i, rank]); });
-        return { total: hits.length, rows: hits.slice(offset, offset + limit).map(([i, rank]) => ({ ...unpack(role, i), rank: rank + 1, score: t.score[i], pct: t.pct[i] })) };
+        return { total: hits.length, rows: hits.slice(offset, offset + limit).map(([i, rank]) => ({ ...unpack(role, i), url: t.g.img && t.g.img[i] ? IMG + t.g.img[i] : '', rank: rank + 1, score: t.score[i], pct: t.pct[i] })) };
       },
     };
     onmessage = async ({ data }) => {
