@@ -4105,6 +4105,47 @@
             z-index: 1;
         }
 
+        /* 畫面比內容矮時改為靠上，避免置中把頂端切掉而捲不到 */
+        .welcome-panels.active {
+            align-items: safe center;
+            justify-content: safe center;
+        }
+
+        /* 未登入入口：返回首頁、手機版、電腦版 */
+        .ios-site-links {
+            width: 100%;
+            max-width: 420px;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-top: 14px;
+        }
+        .ios-site-link {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            padding: 12px 6px;
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            background: rgba(255, 255, 255, 0.04);
+            color: #e6e6ea;
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-align: center;
+            text-decoration: none;
+        }
+        .ios-site-link:hover,
+        .ios-site-link:focus-visible {
+            border-color: rgba(229, 192, 123, 0.55);
+            background: rgba(229, 192, 123, 0.1);
+        }
+        .ios-site-link small {
+            color: #a0a0aa;
+            font-size: 0.72rem;
+            font-weight: 400;
+        }
+
         .ios-chip {
             background: rgba(255, 255, 255, 0.05);
             border: 1px solid rgba(255, 255, 255, 0.09);
@@ -15477,6 +15518,25 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- 返回首頁、手機版、電腦版 -->
+                <nav class="ios-site-links" aria-label="GAMEZH">
+                    <a class="ios-site-link" href="./">
+                        <span aria-hidden="true">🏠</span>
+                        <span data-lang-zh="返回首頁" data-lang-en="Home">返回首頁</span>
+                        <small data-lang-zh="全部工具" data-lang-en="All tools">全部工具</small>
+                    </a>
+                    <a class="ios-site-link" href="./#app">
+                        <span aria-hidden="true">📱</span>
+                        <span data-lang-zh="手機版 App" data-lang-en="Android App">手機版 App</span>
+                        <small data-lang-zh="介紹與測試報名" data-lang-en="Info and testing">介紹與測試報名</small>
+                    </a>
+                    <a class="ios-site-link" href="exe.html">
+                        <span aria-hidden="true">🖥️</span>
+                        <span data-lang-zh="電腦版 HUD" data-lang-en="PC Overlay">電腦版 HUD</span>
+                        <small data-lang-zh="介紹與下載" data-lang-en="Info and download">介紹與下載</small>
+                    </a>
+                </nav>
 
                 <!-- Footer: Security & Skip -->
                 <div class="ios-entry-footer">

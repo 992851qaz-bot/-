@@ -1,22 +1,21 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant-TW">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-  <meta http-equiv="Pragma" content="no-cache">
-  <meta http-equiv="Expires" content="0">
-  <title>Redirecting...</title>
+  <title>找不到頁面｜GAMEZH 鳴潮工具箱</title>
+  <meta name="robots" content="noindex">
   <script>
+    // 路徑錯誤一律回首頁；參數與 # 一起帶過去，舊的 ?uid= 連結由首頁轉到分析儀
     (function () {
-      var path = window.location.pathname || '';
-      if (path.endsWith('/bak.html')) return;
-      var target = 'https://992851qaz-bot.github.io/-/20260828.html' + window.location.search + window.location.hash;
-      if (window.location.href !== target) window.location.replace(target);
+      // GitHub Pages 的網站在 /-/ 底下，其他網域（Cloudflare）在根目錄
+      var home = /\.github\.io$/.test(location.hostname) ? '/-/' : '/';
+      location.replace(home + location.search + location.hash);
     })();
   </script>
+  <noscript><meta http-equiv="refresh" content="0; url=https://992851qaz-bot.github.io/-/"></noscript>
 </head>
 <body>
-  <p>正在跳轉至新版網站：<a href="https://992851qaz-bot.github.io/-/20260828.html">https://992851qaz-bot.github.io/-/20260828.html</a></p>
+  <p>找不到這個頁面，正在回到首頁：<a href="https://992851qaz-bot.github.io/-/">前往 GAMEZH 鳴潮工具箱</a></p>
 </body>
 </html>
