@@ -217,13 +217,14 @@
     footer { border-top: 1px solid var(--line); padding: 32px 0 calc(32px + var(--safe-b)); color: var(--dim); font-size: 13px; }
 
     /* 活動入口：hero 裡的小膠囊（活動結束後自動隱藏；要拿掉就刪這段和 #evPill） */
-    .ev-pill { display: inline-flex; align-items: center; gap: 10px; margin: 18px auto 0; padding: 7px 8px 7px 14px; border: 1px solid var(--line-2);
+    .news { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 26px; }
+    .ev-pill { display: inline-flex; align-items: center; gap: 10px; padding: 7px 8px 7px 14px; border: 1px solid var(--line-2);
       background: rgba(19,26,46,.72); backdrop-filter: blur(6px); font-size: 13.5px; color: var(--muted); transition: border-color .2s, color .2s; }
     .ev-pill:hover { border-color: var(--gold); color: var(--text); }
     .ev-pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--mark); box-shadow: 0 0 0 0 rgba(255,210,63,.6); animation: evp 2s infinite; flex: none; }
     .ev-pill b { padding: 3px 10px; background: rgba(227,205,154,.12); color: var(--gold); font-weight: 600; }
     @keyframes evp { 70% { box-shadow: 0 0 0 8px rgba(255,210,63,0); } 100% { box-shadow: 0 0 0 0 rgba(255,210,63,0); } }
-    @media (max-width: 480px) { .ev-pill { font-size: 12.5px; } .ev-pill span { display: none; } }
+    @media (max-width: 640px) { .news { flex-direction: column; gap: 8px; } .ev-pill { min-height: 44px; text-align: left; } .ev-pill span { flex: 1; } }
 
     /* sheets & form */
     .backdrop { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.65); display: flex; align-items: flex-end; justify-content: center; }
@@ -267,11 +268,13 @@
 
     /* hero (centered) */
     .hero-in { display: block !important; text-align: center; }
-    .hero-logo { width: 96px; height: 96px; border-radius: 22px; margin: 0 auto 22px; box-shadow: 0 0 0 1px var(--line-2), 0 20px 50px rgba(0,0,0,.5); }
     .eyebrow.center { justify-content: center; }
     .eyebrow.center::after { content: ""; width: 32px; height: 1px; background: var(--gold-2); }
     .hero-in .lead { margin: 0 auto; max-width: 36em; }
     .hero-in .lead b { color: var(--text); }
+    .hero-in .cta { justify-content: center; margin-top: 28px; }
+    .hero-in .cta .btn { min-height: 52px; padding: 0 26px; font-size: 16px; }
+    .hero-in .cta .btn:not(.gold) { background: rgba(19,26,46,.72); }
 
     /* routes */
     .routes { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 24px; margin-top: 48px; }
@@ -336,8 +339,7 @@
       .route-body { padding: 20px; }
       .route-actions .btn { width: 100%; min-height: 52px; }
       .route-actions .link { width: 100%; justify-content: center; }
-      .hero-logo { width: 80px; height: 80px; border-radius: 18px; }
-      .cmp-row { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+        .cmp-row { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
       .cmp-row > span:first-child { grid-column: 1 / -1; padding: 10px 14px 0; border: 0; }
       .cmp-row > span:nth-child(2) { border-left: 0; }
       .cmp-row > span { padding: 8px 14px 12px; font-size: 14px; }
@@ -358,7 +360,7 @@
     .dc-txt b { display: block; font-size: 14px; letter-spacing: .14em; line-height: 1.2; }
     .dc-txt small { display: block; font-size: 11.5px; color: var(--muted); line-height: 1.3; }
     @media (max-width: 1099.98px) { .dc-float { bottom: calc(78px + var(--safe-b)); padding: 5px 12px 5px 5px; } .dc-ico { width: 34px; height: 34px; } .dc-ico svg { width: 19px; height: 19px; } }
-    @media (max-width: 380px) { .dc-txt small { display: none; } }
+    @media (max-width: 640px) { .dc-float { padding: 5px; border-radius: 50%; } .dc-txt { display: none; } }
     footer { padding-bottom: calc(96px + var(--safe-b)) !important; }
 
     /* 回報：引導輸入框 + 按鈕 */
@@ -398,7 +400,30 @@
       .report .btn { width: 100%; min-height: 52px; }
     }
     @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; animation: none !important; } }
-      .demo3d { transform: perspective(1300px) rotateY(-14deg) rotateX(4deg); transition: transform .6s cubic-bezier(.2,.8,.2,1); }
+    /* 六個頁籤在較窄的桌機上收緊，避免壓到下載按鈕 */
+    @media (min-width: 1100px) and (max-width: 1279.98px) {
+      .flow-nav a { padding: 0 9px; gap: 6px; }
+      .flow-nav .fn-full { display: none; }
+      .flow-nav .fn-short { display: inline; }
+    }
+    /* 有底部頁籤時不重複顯示上方選單 */
+    body.has-flow-nav .hd .nav { display: none; }
+    body.has-flow-nav .hd-dl { margin-left: auto; }
+    @media (max-width: 640px) {
+      /* 手機：下載按鈕已在首屏，標題列只留語言切換 */
+      .hd .hd-dl { display: none; }
+      .hd .wrap > .lang-toggle { margin-left: auto; min-height: 44px; min-width: 44px; }
+      .flow-nav .fn-label { letter-spacing: 0; }
+      /* 截圖改成左右滑動，縮短頁面 */
+      .shots3, .app-games { display: flex; align-items: flex-start; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-left: var(--gl); scrollbar-width: none; }
+      .shots3::-webkit-scrollbar, .app-games::-webkit-scrollbar { display: none; }
+      .shots3 > *, .app-games > * { flex: 0 0 84%; scroll-snap-align: start; }
+      .app-games { margin: 0 calc(-1 * var(--gr)) 0 calc(-1 * var(--gl)); padding: 0 var(--gr) 0 var(--gl); }
+      .shots3 .frame { box-shadow: none; }
+      .shots3 .frame::after { display: none; }
+      .app-more { margin-top: 36px; }
+    }
+    .demo3d { transform: perspective(1300px) rotateY(-14deg) rotateX(4deg); transition: transform .6s cubic-bezier(.2,.8,.2,1); }
     .demo3d:hover { transform: perspective(1300px) rotateY(-3deg) rotateX(1deg); }
     @media (max-width: 860px) { .demo3d { transform: none; } }
   </style>
@@ -409,6 +434,7 @@
     <a href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21H3z"/><path d="M9 21v-6h6v6"/></svg><span data-en="Home" class="fn-label">首頁</span></a>
     <a href="#analyzer"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 15l3-3 3 2 4-5"/></svg><span data-en="Analyzer" class="fn-label">分析儀</span></a>
     <a href="#hud"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span data-en="HUD" class="fn-label">懸浮分析</span></a>
+    <a href="#app"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg><span data-en="App" class="fn-label">手機版</span></a>
     <a href="#tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg><span class="fn-label"><span data-en="Top-up / More" class="fn-full">CP值計算器/其他</span><span data-en="More" class="fn-short">CP值/其他</span></span></a>
     <a href="#report"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg><span data-en="Report" class="fn-label">回報</span></a>
   </nav>
@@ -435,13 +461,18 @@
   <main>
     <section class="hero" id="home">
       <div class="wrap hero-in">
-        <img class="hero-logo" src="icons/logo.png" alt="GAMEZH" width="96" height="96">
         <div data-en="Wuthering Waves toolbox · FAN-MADE" class="eyebrow center">鳴潮玩家工具箱 · FAN-MADE</div>
-        <a class="ev-pill" id="evPill" data-only="zh" href="lottery.html"><i></i><span>4.0 開服慶・截圖抽愛彌斯限定鍵帽</span><b>活動詳情 →</b></a>
-        <script>if (Date.now() > Date.parse('2027-01-03T00:00:00+08:00')) document.getElementById('evPill').remove();</script>
-        <a class="ev-pill" id="ttPill" href="#app"><i></i><span data-en="Android app: testers wanted">手機版 App 招募測試者</span><b data-en="See it and sign up →">介紹與報名 →</b></a>
         <h1 data-en="Build Echoes&lt;span&gt;without the guesswork.&lt;/span&gt;">養聲骸，<span>少走冤枉路。</span></h1>
-        <p data-en="GAMEZH is a fan-made toolkit for Wuthering Waves with two ways to use it: &lt;b&gt;a full character check-up on the web&lt;/b&gt;, or &lt;b&gt;live Echo scoring on PC while you play&lt;/b&gt;. All free." class="lead">GAMEZH 是玩家自製的鳴潮工具，分成兩種用法：<b>網頁上幫整隻角色做健檢</b>，或是<b>電腦上邊玩邊幫聲骸打分</b>。全部免費。</p>
+        <p data-en="&lt;b&gt;Check a whole character on the web&lt;/b&gt;, or &lt;b&gt;score Echoes live on PC while you play&lt;/b&gt;. Fan-made and free." class="lead"><b>網頁上幫整隻角色做健檢</b>，或在<b>電腦上邊玩邊幫聲骸打分</b>。玩家自製，全部免費。</p>
+        <div class="cta">
+          <a class="btn gold" href="20260828.html" data-tool="echo" data-en="Analyze my character →">分析我的角色 →</a>
+          <a class="btn" data-dl data-tool="hud" href="https://github.com/992851qaz-bot/-/releases/latest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><span data-only="zh">下載懸浮程式</span><span data-only="en" data-cheer-label>Cheer for English</span></a>
+        </div>
+        <div class="news">
+          <a class="ev-pill" id="evPill" data-only="zh" href="lottery.html"><i></i><span>4.0 開服慶・抽愛彌斯限定鍵帽</span><b>活動詳情 →</b></a>
+          <script>if (Date.now() > Date.parse('2027-01-03T00:00:00+08:00')) document.getElementById('evPill').remove();</script>
+          <a class="ev-pill" id="ttPill" href="#app"><i></i><span data-en="Android app: testers wanted">手機版 App 招募測試者</span><b data-en="Sign up →">介紹與報名 →</b></a>
+        </div>
         <div data-en="You&#x27;re offline. The home page works, but the tools need a connection." class="offline" role="status">目前離線中。首頁可以開，但工具需要網路才能使用。</div>
       </div>
 
@@ -464,7 +495,7 @@
           </div>
         </div>
         <div class="route">
-          <a class="route-pic" href="exe.html" data-tool="hud" tabindex="-1"><img data-en-alt="Echo leveling screen with HUD score and advice right on the game" src="img/hud3d/home-hud.webp" width="1400" height="787" alt="鳴潮聲骸強化畫面，評分軟體的分數和建議直接顯示在遊戲裡"></a>
+          <a class="route-pic" href="exe.html" data-tool="hud" tabindex="-1"><img data-en-alt="Echo leveling screen with HUD score and advice right on the game" src="img/hud3d/home-hud.webp" width="1400" height="787" loading="lazy" alt="鳴潮聲骸強化畫面，評分軟體的分數和建議直接顯示在遊戲裡"></a>
           <div class="route-body">
             <div data-en="&lt;span&gt;B&lt;/span&gt;PC · Live in game" class="route-tag pc"><span>B</span>電腦版 · 遊戲中即時</div>
             <h2 data-en="Echo Score HUD">聲骸評分軟體</h2>
@@ -554,7 +585,7 @@
           <div class="route-actions"><a class="btn gold dl-btn" data-dl data-tool="hud" href="https://github.com/992851qaz-bot/-/releases/latest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><span class="dl-txt"><b data-only="zh">立即下載</b><b data-only="en" data-cheer-label>Cheer for English</b><small data-only="zh"><span data-dl-name>GameZH HUD 安裝檔</span> · <span data-dl-size>Windows</span></small><small data-only="en">English version in development</small></span></a><a class="link" href="exe.html" data-tool="hud" data-en="Enter the 3D demo →">進入 3D 演示 →</a></div>
         </div>
         <a data-en-aria-label="Enter the 3D demo" href="exe.html#damage" data-tool="hud" class="frame demo3d" aria-label="進入 3D 演示">
-          <video src="img/hud3d/dmg-chain.mp4" poster="img/hud3d/dmg-chain.webp" width="1770" height="1140" autoplay muted loop playsinline preload="none" style="display:block;width:100%;height:auto"></video>
+          <video src="img/hud3d/dmg-chain.mp4" poster="img/hud3d/dmg-chain.webp" width="1770" height="1140" muted loop playsinline preload="none" data-autoplay style="display:block;width:100%;height:auto"></video>
         </a>
       </div>
     </section>
@@ -566,8 +597,10 @@
       .app-shots img + img { margin-top: 48px; }
       .app-note { margin-top: 14px; font-size: 13px; color: var(--dim); }
       .app-more { margin-top: 56px; }
-      .app-games { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; align-items: start; }
-      @media (max-width: 860px) { .app-games { grid-template-columns: 1fr; } }
+      @media (min-width: 641px) { .app-games { display: grid; } }
+      .app-games { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; align-items: start; }
+      @media (max-width: 640px) { .app-games { gap: 14px; } }
+      @media (min-width: 641px) and (max-width: 860px) { .app-games { grid-template-columns: 1fr; } }
       .app-game { margin: 0; }
       .app-game img { display: block; width: 100%; height: auto; border: 6px solid #232a3d; border-radius: 26px; box-shadow: 0 24px 60px rgba(0,0,0,.55); }
       .app-game figcaption { margin-top: 14px; text-align: center; font-size: 14px; color: var(--muted); }
@@ -583,7 +616,7 @@
       <div class="wrap split">
         <div>
           <div class="sec-head" style="margin-bottom:24px;">
-            <span class="num" data-en="Android app">手機版 App</span>
+            <span class="num" data-en="04 / Android app">04 / 手機版 App</span>
             <h2 data-en="Echo scores,&lt;br&gt;now on your phone">聲骸評分，<br>手機也能用</h2>
             <p data-en="Scores appear right beside the stats. PS5 players can take a photo of the screen.">分數直接標在遊戲數值旁；PS5 玩家拍一張螢幕也能評分。</p>
           </div>
@@ -694,7 +727,7 @@
     <section class="sec" id="tools">
       <div class="wrap">
         <div class="sec-head">
-          <span data-en="04 / Top-up calculator / More" class="num">04 / CP值計算器／其他</span>
+          <span data-en="05 / Top-up calculator / More" class="num">05 / CP值計算器／其他</span>
           <h2 data-en="Top-up calculator and more tools">CP 值計算器與其他工具</h2>
         </div>
         <nav data-en-aria-label="More tools" class="tools" id="grid" aria-label="其他工具"></nav>
@@ -865,6 +898,20 @@
     // 頂欄捲動陰影
     var topBar = $('top');
     window.addEventListener('scroll', function () { topBar.classList.toggle('scrolled', window.scrollY > 4); }, { passive: true });
+
+    // 影片捲到附近才下載播放，離開畫面就暫停；使用者要求減少動態時只顯示封面
+    (function () {
+      var vids = document.querySelectorAll('video[data-autoplay]');
+      if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      var io = new IntersectionObserver(function (es) {
+        es.forEach(function (e) {
+          if (!e.isIntersecting) { e.target.pause(); return; }
+          var p = e.target.play();
+          if (p) p.catch(function () {});
+        });
+      }, { rootMargin: '200px' });
+      vids.forEach(function (v) { io.observe(v); });
+    })();
 
     // 離線提示
     function syncOnline() { document.body.classList.toggle('is-offline', !navigator.onLine); }
