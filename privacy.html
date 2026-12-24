@@ -55,7 +55,7 @@
 
   <h2>三、第三方服務</h2>
   <ul>
-    <li><b>Google ML Kit</b>：提供文字辨識。圖片在手機上處理，但 ML Kit 可能向 Google 傳送裝置與 App 資訊、安裝識別碼、效能與使用狀況，用於診斷與分析。詳見 <a href="https://developers.google.com/ml-kit/android-data-disclosure">ML Kit 資料揭露說明</a>。</li>
+    <li><b>Google ML Kit</b>：提供文字辨識。圖片與辨識結果只在手機上處理，不會傳給 Google。ML Kit 會以 HTTPS 向 Google 傳送裝置資訊（例如廠牌、型號、系統版本）、App 名稱與版本、安裝識別碼、效能、使用事件與錯誤代碼，用於診斷與使用分析。<span class="todo">待確認：若使用非內建模型版（thin），還要加上「裝置識別碼」。</span>詳見 <a href="https://developers.google.com/ml-kit/android-data-disclosure">ML Kit 資料揭露說明</a>。</li>
     <li><b>Google Apps Script</b>：我們的後端在 Google 的服務上執行，第二節的資料會經由 Google 處理。詳見 <a href="https://policies.google.com/privacy?hl=zh-TW">Google 隱私權政策</a>。</li>
     <li><b>Discord</b>：App 內有社群連結。你點開後，由 Discord 依 <a href="https://discord.com/privacy">Discord 隱私權政策</a>處理你的資料。</li>
   </ul>
