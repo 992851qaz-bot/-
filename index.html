@@ -592,9 +592,46 @@
 
     <!-- 手機版 App：放在首頁 #hud 區塊後面。圖片放 img/app/ -->
     <style>
-      .app-shots { position: relative; display: flex; justify-content: center; align-items: flex-start; gap: 18px; min-width: 0; }
-      .app-shots img { width: 46%; max-width: 270px; border: 6px solid #232a3d; border-radius: 26px; box-shadow: 0 24px 60px rgba(0,0,0,.55); }
-      .app-shots img + img { margin-top: 48px; }
+      /* 可以操作的 App 示範：手機框裡是真的 App 介面（app-demo/），--s 是縮放比例 */
+      .app-live { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "head phone" "steps phone" "acts phone"; grid-template-rows: auto auto 1fr; column-gap: 72px; align-items: start; }
+      .app-live .sec-head { grid-area: head; margin-bottom: 20px; }
+      .app-phone { grid-area: phone; --s: .88; width: calc(375px * var(--s) + 14px); }
+      .app-screen { position: relative; box-sizing: content-box; width: calc(375px * var(--s)); height: calc(780px * var(--s)); border: 7px solid #232a3d; border-radius: 40px; overflow: hidden; background: #0b0e17; box-shadow: 0 24px 60px rgba(0,0,0,.55); }
+      .app-screen img { width: 100%; height: 100%; object-fit: cover; }
+      .app-screen iframe { position: absolute; left: 0; top: 0; width: 375px; height: 780px; border: 0; transform: scale(var(--s)); transform-origin: 0 0; opacity: 0; transition: opacity .4s; }
+      .app-screen.on iframe { opacity: 1; }
+      .app-cover { position: absolute; inset: 0; width: 100%; padding: 0; border: 0; background: transparent; cursor: pointer; }
+      .app-cover:focus-visible { outline: 3px solid var(--gold); outline-offset: -5px; border-radius: 33px; }
+      .app-screen.play .app-cover { display: none; }
+      body.app-playing .dc-float { opacity: 0; pointer-events: none; } /* 操作示範時不要蓋住手機下方的按鈕 */
+      .app-hint { margin-top: 14px; text-align: center; font-size: 13.5px; color: var(--muted); }
+      .app-steps { grid-area: steps; list-style: none; margin: 0 0 26px; padding: 0; }
+      .app-steps button { position: relative; display: block; width: 100%; padding: 15px 0 16px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--muted); font: inherit; text-align: left; cursor: pointer; }
+      .app-steps b { display: block; font: 900 19px/1.45 var(--serif); color: var(--muted); transition: color .2s; }
+      .app-steps span { display: block; font-size: 14.5px; line-height: 1.65; color: var(--dim); }
+      .app-steps button:hover b, .app-steps [aria-pressed="true"] b { color: var(--gold); }
+      .app-steps [aria-pressed="true"] span { color: var(--text); }
+      .app-steps button::after { content: ""; position: absolute; left: 0; bottom: -1px; height: 2px; width: 100%; background: var(--gold); transform: scaleX(0); transform-origin: 0 0; }
+      .app-steps [aria-pressed="true"]::after { transform: scaleX(1); }
+      .app-steps.auto [aria-pressed="true"]::after { animation: appStep 7s linear both; }
+      .app-steps.auto.hold [aria-pressed="true"]::after { animation-play-state: paused; }
+      @keyframes appStep { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+      .app-acts { grid-area: acts; }
+      @media (max-width: 960px) { .app-live { column-gap: 36px; } .app-phone { --s: .8; } }
+      @media (max-width: 760px) {
+        .app-live { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "steps" "phone" "acts"; }
+        .app-phone { --s: .82; margin: 0 auto 28px; }
+        /* 四個重點排成一列，只顯示選到的說明，手機畫面才不會被推太遠 */
+        .app-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 84px; position: relative; }
+        .app-steps button { min-height: 48px; padding: 10px 2px; text-align: center; }
+        .app-steps b { font-size: 15px; }
+        .app-steps span { display: none; position: absolute; left: 0; right: 0; top: calc(100% + 12px); text-align: center; }
+        .app-steps li { position: static; } .app-steps button { position: static; }
+        .app-steps li { border-bottom: 1px solid var(--line); } .app-steps button { border: 0; }
+        .app-steps button::after { position: static; display: block; margin-top: 6px; }
+        .app-steps [aria-pressed="true"] span { display: block; }
+      }
+      @media (prefers-reduced-motion: reduce) { .app-steps.auto [aria-pressed="true"]::after { animation: none; } .app-screen iframe { transition: none; } }
       .app-note { margin-top: 14px; font-size: 13px; color: var(--dim); }
       .app-more { margin-top: 56px; }
       @media (min-width: 641px) { .app-games { display: grid; } }
@@ -613,33 +650,34 @@
       .tester .agree input { width: 20px; height: 20px; flex: none; margin: 1px 0 0; }
     </style>
     <section class="sec" id="app">
-      <div class="wrap split">
-        <div>
-          <div class="sec-head" style="margin-bottom:24px;">
-            <span class="num" data-en="04 / Android app">04 / 手機版 App</span>
-            <h2 data-en="Echo scores,&lt;br&gt;now on your phone">聲骸評分，<br>手機也能用</h2>
-            <p data-en="Scores appear right beside the stats. PS5 players can take a photo of the screen.">分數直接標在遊戲數值旁；PS5 玩家拍一張螢幕也能評分。</p>
+      <div class="wrap app-live">
+        <div class="sec-head">
+          <span class="num" data-en="04 / Android app">04 / 手機版 App</span>
+          <h2 data-en="Which Echo to replace?&lt;br&gt;Open it and see">該換哪一顆，<br>打開就知道</h2>
+          <p data-en="Open your Echoes in the game once. The app remembers them and works out what to do next.">在遊戲裡把聲骸點開看一遍，App 會自動記住，算出每位角色下一步該做什麼。</p>
+        </div>
+        <ul class="app-steps" id="appSteps">
+          <li><button type="button" data-scene="gear" aria-pressed="true"><b data-en="Replace">先換哪顆</b><span data-en="All five Echoes side by side. The weakest is marked red, with the damage you gain by replacing it.">最弱那顆標紅，換掉能多打多少也寫出來。</span></button></li>
+          <li><button type="button" data-scene="stats" aria-pressed="false"><b data-en="Farm">該刷什麼</b><span data-en="How much damage each stat adds, and a warning when your crit rate overflows.">哪種詞條最痛都算好，暴擊溢出也會提醒。</span></button></li>
+          <li><button type="button" data-scene="next" aria-pressed="false"><b data-en="Pull">抽不抽</b><span data-en="Next Resonance Chain, a better Echo or a weapon rank: compared in one list.">抽命座、換聲骸、疊武器，哪個提升最多。</span></button></li>
+          <li><button type="button" data-scene="log" aria-pressed="false"><b data-en="Keep">留不留</b><span data-en="Every Echo you looked at gets an answer: equip it, keep leveling, stop, or feed it.">給誰換上、繼續開、停手，還是當素材。</span></button></li>
+        </ul>
+        <div class="app-phone">
+          <div class="app-screen" id="appScreen">
+            <img src="img/app/app_demo.webp" width="750" height="1560" loading="lazy" data-en-alt="App screen: Echo scores for one character, slot 5 is the weakest, replacing it adds 7.9% damage" alt="App 畫面：鎖暝的五顆聲骸分數，5 號位最弱，換掉傷害多 7.9%">
+            <button class="app-cover" type="button" id="appCover" data-en-aria-label="Try the app demo" aria-label="操作 App 示範"></button>
           </div>
-          <ul class="checks">
-            <li data-en="&lt;b&gt;Check the reading&lt;/b&gt;: tap the floating ball to see what was read."><span><b>核對辨識</b>：點一下懸浮球，右下角列出讀到的文字。</span></li>
-            <li data-en="&lt;b&gt;Works without the overlay&lt;/b&gt;: screenshots, photos or manual input."><span><b>不開懸浮也能用</b>：截圖、拍照、手動輸入都可以。</span></li>
-            <li data-en="&lt;b&gt;Two standards&lt;/b&gt;: GAMEZH or WWUID, weights and scores together."><span><b>兩種評分</b>：GAMEZH 或 WWUID，權重和評分一起換。</span></li>
-            <li data-en="&lt;b&gt;More inside&lt;/b&gt;: rankings, pull planning and a pull simulator."><span><b>還有更多</b>：查排行、星聲計算、模擬抽卡。</span></li>
-          </ul>
+          <p class="app-hint" id="appHint" role="status" data-en="Tap the phone to try it yourself">點一下手機，可以自己操作</p>
+        </div>
+        <div class="app-acts">
           <div class="route-actions">
             <!-- 上架後改成 <a class="btn gold" href="Google Play 網址">Google Play 下載</a> -->
-            <span class="btn" aria-disabled="true" data-en="Coming soon to Google Play">Google Play 即將推出</span>
-            <a class="btn gold" id="ttJump" href="#app" style="display:none" data-en="Join the test">報名測試</a>
+            <a class="btn gold" id="ttJump" href="#testerForm" data-en="Sign up to try it first">報名搶先試用</a>
           </div>
-          <p class="app-note" data-en="Free, no ads. Android 8.0 or later. The interface is in Traditional Chinese.">免費、無廣告。支援 Android 8.0 以上。</p>
+          <p class="app-note" id="ttState" role="status" data-en="Not on Google Play yet. Testers can install it first; you need a Google account.">Google Play 還沒正式上架，報名測試者就能先裝。需要 Google 帳號。</p>
+          <p class="app-note" data-en="Also inside: scoring from a photo for PS5 players, GAMEZH or WWUID scores, rankings, pull planning.">還有 PS5 拍照評分、GAMEZH 與 WWUID 兩種評分、查排行、星聲計算。</p>
+          <p class="app-note" data-en="Free, no ads. Android 8.0 or later. The interface is in Traditional Chinese. The demo uses sample characters and Echoes.">免費、無廣告。支援 Android 8.0 以上。示範裡的角色與配裝都是範例。</p>
           <p class="app-note"><a href="privacy.html" data-en="Android app privacy policy (Chinese)">手機版 App 隱私權政策</a></p>
-        </div>
-        <div>
-          <div class="app-shots">
-            <img src="img/app/app_main.webp" width="720" height="1500" loading="lazy" alt="手機版主畫面：角色、評分標準與各項功能">
-            <img src="img/app/app_manual.webp" width="720" height="1500" loading="lazy" alt="手機版手動評分：分數、等級與開滿機率">
-          </div>
-          <p class="app-note" style="text-align:center" data-en="Illustrative screens">畫面為示意</p>
         </div>
       </div>
       <div class="wrap app-more">
@@ -649,8 +687,8 @@
           <figcaption data-en="&lt;b&gt;Tested on a real phone&lt;/b&gt;: open an Echo and its score appears beside the stats. Image enhanced for clarity."><b>真機實測</b>：點開聲骸，分數就標在詞條旁。畫面經高清修復</figcaption>
         </figure>
         <figure class="app-game">
-          <img src="img/app/app_ingame.webp" width="1500" height="796" loading="lazy" data-en-alt="Immersive mode: scores and advice shown right beside the Echo stats in the game" alt="沉浸式：評分與建議直接標在遊戲的聲骸數值旁">
-          <figcaption data-en="&lt;b&gt;Immersive mode&lt;/b&gt;: scores sit beside the stats and tell you whether to keep leveling. Illustrative screen."><b>沉浸式分析</b>：分數標在數值旁，直接告訴你要不要繼續強化。畫面為示意</figcaption>
+          <img src="img/app/app_immersive.webp" width="1376" height="757" loading="lazy" data-en-alt="Immersive mode: score, PR and advice shown right beside the Echo stats in the game" alt="沉浸式：分數、PR 與建議直接標在遊戲的聲骸數值旁">
+          <figcaption data-en="&lt;b&gt;Immersive mode&lt;/b&gt;: scores sit beside the stats and tell you whether to keep leveling. PR 70 means it beats 70% of Echoes at the same stage. Illustrative screen."><b>沉浸式分析</b>：直接告訴你要不要繼續強化。PR 70 是贏過 70% 開到同一階段的聲骸。畫面為示意</figcaption>
         </figure>
         </div>
         <form class="tester" id="testerForm" novalidate hidden>
@@ -669,6 +707,53 @@
       </div>
     </section>
     <script>
+    /* 手機版示範：捲到附近才載入，看得到才輪播；點一下手機或重點就停下來讓人自己操作 */
+    (function () {
+      var el = function (id) { return document.getElementById(id); };
+      var box = el('appScreen'), list = el('appSteps'), hint = el('appHint'), cover = el('appCover');
+      var tabs = [].slice.call(list.querySelectorAll('button')), frame = null, ready = false, seen = false, auto = true, at = 0;
+      var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (still) auto = false;
+      function send(m) { if (ready) frame.contentWindow.postMessage(m, location.origin); }
+      function show(i) {
+        at = i;
+        tabs.forEach(function (b, k) { b.setAttribute('aria-pressed', k === i); });
+        send({ scene: tabs[i].getAttribute('data-scene') });
+      }
+      function mode() { list.classList.toggle('auto', auto && ready); list.classList.toggle('hold', !seen); }
+      function load() {
+        if (frame) return;
+        frame = document.createElement('iframe');
+        frame.src = 'app-demo/index.html'; frame.title = '手機版 App 示範'; frame.inert = true;
+        box.insertBefore(frame, cover);
+      }
+      function words() {
+        var zh = '示範資料，隨意點；重點標題也能切換', en = 'Sample data. Tap anything.';
+        hint.setAttribute('data-en', en); if (hint.hasAttribute('data-zh')) hint.setAttribute('data-zh', zh);
+        hint.textContent = document.documentElement.getAttribute('data-lang') === 'en' ? en : zh;
+      }
+      function play() { load(); auto = false; mode(); send({ stop: 1 }); frame.inert = false; box.classList.add('play'); document.body.classList.add('app-playing'); words(); }
+      addEventListener('message', function (e) {
+        if (!frame || e.source !== frame.contentWindow || !e.data) return;
+        if (e.data.gzDemo === 'ready') { ready = true; box.classList.add('on'); send({ pause: !seen }); show(at); mode(); }
+        if (e.data.gzDemo === 'immersive') setTimeout(function () { document.querySelector('.app-games').scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' }); }, 1100);
+      });
+      // 進度線走完就換下一個，不另外計時
+      list.addEventListener('animationend', function () { if (auto) show((at + 1) % tabs.length); });
+      tabs.forEach(function (b, i) { b.addEventListener('click', function () { load(); auto = false; mode(); show(i); }); });
+      cover.addEventListener('click', play);
+      if ('IntersectionObserver' in window) {
+        var near = new IntersectionObserver(function (e) { if (e[0].isIntersecting) { near.disconnect(); load(); } }, { rootMargin: '500px' });
+        near.observe(box);
+        new IntersectionObserver(function (e) {
+          seen = e[0].isIntersecting; mode(); send({ pause: !seen });
+          // 滑走再回來時先還給頁面，手指滑過才不會卡在手機畫面裡
+          if (!seen && box.classList.contains('play')) { box.classList.remove('play'); document.body.classList.remove('app-playing'); frame.inert = true; }
+        }, { threshold: .35 }).observe(box);
+      } else { seen = true; load(); }
+    })();
+    </script>
+    <script>
     (function () {
       var API = 'https://www.992851qaz.workers.dev/api/tester';
       var form = document.getElementById('testerForm'), send = document.getElementById('ttSend'), msg = document.getElementById('ttMsg');
@@ -679,16 +764,28 @@
       function refresh() { send.disabled = busy || !token; }
       // 捲到附近才問後端有沒有開放；沒開放就不顯示表單
       function check() {
-        fetch(API).then(function (r) { return r.json(); }).then(function (c) {
-          if (c.open && c.sitekey) { sitekey = c.sitekey; form.hidden = false; el('ttJump').style.display = ''; }
-        }).catch(function () {});
+        return fetch(API).then(function (r) { return r.json(); }).then(function (c) {
+          if (c.open && c.sitekey) { sitekey = c.sitekey; form.hidden = false; return 'open'; }
+          return 'closed';
+        }).catch(function () { return 'fail'; });
       }
+      function note(zh, e) { var n = el('ttState'); n.setAttribute('data-zh', zh); n.setAttribute('data-en', e); n.textContent = en() ? e : zh; }
       if ('IntersectionObserver' in window) {
         var io = new IntersectionObserver(function (e) { if (e[0].isIntersecting) { io.disconnect(); check(); } }, { rootMargin: '600px' });
         io.observe(el('app'));
       } else check();
-      // 介紹旁的「報名測試」：有開放才顯示，點了捲到表單
-      el('ttJump').addEventListener('click', function (e) { e.preventDefault(); form.scrollIntoView({ block: 'center' }); });
+      // 報名按鈕一直都在：開放就捲到表單，沒開放或連不上就直接說明
+      function toForm() { form.scrollIntoView({ block: 'center' }); el('ttEmail').focus({ preventScroll: true }); }
+      el('ttJump').addEventListener('click', function (e) {
+        e.preventDefault();
+        if (!form.hidden) return toForm();
+        note('正在確認報名狀態…', 'Checking sign-ups…');
+        check().then(function (r) {
+          if (r === 'open') { note('Google Play 還沒正式上架，報名測試者就能先裝。需要 Google 帳號。', 'Not on Google Play yet. Testers can install it first; you need a Google account.'); toForm(); }
+          else if (r === 'closed') note('目前沒有開放報名，開放時會在 Discord 公告。', 'Sign-ups are closed for now. We will announce the next round on Discord.');
+          else note('現在連不上報名服務，請稍後再按一次，或到 Discord 找我們。', 'Cannot reach the sign-up service. Try again later or find us on Discord.');
+        });
+      });
       // 用戶點進表單才載入人機驗證，平常不影響首頁速度
       function start() {
         if (started) return; started = true; opened = Date.now();
