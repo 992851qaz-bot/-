@@ -5,7 +5,7 @@
   const { T, ui } = GZ;
   const { esc, $, icon, fmt, roleName, stat, statKey, splitCost, grade, grades, isWw, totalNum, totalText, echoText, evaluate, echoPct, tier, toast } = ui;
   const INK = '#14161b';
-  const set = Object.assign({ name: true, uid: false, kind: 'card', gif: false, look: 'dark' }, GZ.read('gzbeta_share', {}));
+  const set = Object.assign({ name: true, uid: false, kind: 'card', gif: false, look: 'dark', fx: 'burst' }, GZ.read('gzbeta_share', {}));
   const keep = () => GZ.write('gzbeta_share', set);
   let backdrop = null; // 使用者自己選的背景圖，只留在記憶體，不存也不上傳
 
@@ -20,10 +20,13 @@
     el.remove(); return out;
   }
 
+  /* ---- 動畫特效：只影響 GIF 和預覽，t = 1 時一定和靜態圖相同 ---- */
+  const FX = [['burst', '抽卡光效', 'Pull reveal'], ['flip', '翻牌', 'Card flip'], ['fade', '淡入', 'Fade in']], INTRO = 1.3;
+
   /* ---- 畫筆 ---- */
   const clamp = (v) => Math.max(0, Math.min(1, v)), ease = (v) => 1 - (1 - clamp(v)) ** 3, part = (t, a, b) => ease((t - a) / (b - a));
   const FONT = '"Microsoft JhengHei UI","PingFang TC","Noto Sans TC",sans-serif';
-  function pen(canvas, W, H, scale, look) {
+  function pen(canvas, W, H, scale, look, fx = 'fade') {
     const w = Math.round(W * scale), h = Math.round(H * scale);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     const c = canvas.getContext('2d', { willReadFrequently: scale < 1 }), col = colors(look);
@@ -49,6 +52,42 @@
         for (let q = 0; q < t.of; q++) { c.fillStyle = col.p3; c.fillRect(x + q * (one + gap), y + size * .46, one, 6); if (q < t.at * show) { c.fillStyle = live ? col.you : col.mute; c.fillRect(x + q * (one + gap), y + size * .46, one, 6); } }
       },
       foot(note = '') { p.text(`GAMEZH 鳴潮聲骸分析　${T('評分標準', 'Scoring')}：${isWw() ? 'WWUID' : 'GAME ZH'}${note}`, 40, H - 28, 22, backdrop ? col.t : col.t3); p.text('992851qaz-bot.github.io/-/', W - 40, H - 28, 22, backdrop ? col.t : col.t3, { a: 'right' }); },
+      /* 一張卡進場。v：0 到 1；翻牌時前半段是卡背，後半段才是內容 */
+      enter(v, x, y, bw, bh, draw) {
+        if (fx !== 'flip') return p.fade(v, 40, draw);
+        if (v <= 0) return;
+        const turn = Math.cos(Math.PI * (1 - v)), cx = x + bw / 2;
+        c.save(); c.translate(cx, 0); c.scale(Math.max(.01, Math.abs(turn)), 1); c.translate(-cx, 0);
+        if (turn > 0) draw(); else { p.box(x, y, bw, bh, 18, col.p3); c.strokeStyle = col.ac; c.lineWidth = 3; c.beginPath(); c.roundRect(x + 12, y + 12, bw - 24, bh - 24, 12); c.stroke(); p.star(cx, y + bh / 2, Math.min(bw, bh) * .2, col.ac); }
+        c.restore();
+      },
+      star(x, y, r, color) { c.fillStyle = color; c.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 - Math.PI / 2, k = i % 2 ? r * .28 : r; c.lineTo(x + Math.cos(a) * k, y + Math.sin(a) * k); } c.fill(); },
+      /* 一道光掃過面板，放在動畫快結束的時候 */
+      shine(t, x, y, bw, bh, r) {
+        const v = (t - .68) / .3; if (fx === 'fade' || v <= 0 || v >= 1) return;
+        const at = x - 260 + (bw + 520) * v, g = c.createLinearGradient(at - 130, 0, at + 130, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.5, 'rgba(255,255,255,.34)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+        c.save(); c.beginPath(); c.roundRect(x, y, bw, bh, r); c.clip(); c.transform(1, 0, -.35, 1, (y + bh / 2) * .35, 0); c.fillStyle = g; c.fillRect(at - 130, y - 20, 260, bh + 40); c.restore();
+      },
+      /* 抽卡開場：流星落到中央、光圈炸開，顏色是這次的等級色 */
+      intro(v, color) {
+        const cx = W / 2, cy = H / 2, R = Math.hypot(W, H) / 2, fall = clamp(v / .5), boom = ease((v - .5) / .5);
+        c.fillStyle = '#0a0c12'; c.fillRect(0, 0, W, H);
+        for (let i = 0; i < 70; i++) { c.globalAlpha = .25 + .5 * ((i * 37) % 10) / 10; c.fillStyle = '#cfd8ea'; const s = 2 + (i % 3); c.fillRect((i * 397) % W, (i * 613) % H, s, s); }
+        c.globalAlpha = 1;
+        if (v < .55) {
+          const k = fall * fall, x = W * .95 + (cx - W * .95) * k, y = -H * .05 + (cy + H * .05) * k, tx = x + W * .3 * (1 - k * .4), ty = y - H * .36 * (1 - k * .4), g = c.createLinearGradient(x, y, tx, ty);
+          g.addColorStop(0, color); g.addColorStop(1, 'rgba(10,12,18,0)'); c.strokeStyle = g; c.lineWidth = 16; c.lineCap = 'round'; c.beginPath(); c.moveTo(x, y); c.lineTo(tx, ty); c.stroke(); p.star(x, y, 46, '#ffffff');
+        }
+        if (boom > 0) {
+          for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8 + boom * .35, w = i % 2 ? .035 : .075; c.globalAlpha = .55 * (1 - boom * .3); c.fillStyle = color; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a - w) * R * boom, cy + Math.sin(a - w) * R * boom); c.lineTo(cx + Math.cos(a + w) * R * boom, cy + Math.sin(a + w) * R * boom); c.fill(); }
+          c.globalAlpha = 1; c.fillStyle = color; c.beginPath(); c.arc(cx, cy, R * boom * boom, 0, 7); c.fill(); c.globalAlpha = .55; c.fillStyle = '#ffffff'; c.beginPath(); c.arc(cx, cy, R * boom ** 4, 0, 7); c.fill(); c.globalAlpha = 1;
+        }
+      },
+      sparks(v, color) {
+        if (v <= 0 || v >= 1) return; const R = Math.hypot(W, H) * .55;
+        for (let i = 0; i < 46; i++) { const a = i * 2.39996, d = R * (.25 + .75 * ((i * 53) % 46) / 46) * ease(v); c.globalAlpha = (1 - v) ** 1.5; p.star(W / 2 + Math.cos(a) * d, H / 2 + Math.sin(a) * d + 120 * v * v, 10 + (i % 5) * 5, i % 3 ? color : '#ffffff'); }
+        c.globalAlpha = 1;
+      },
       fade(v, dy, draw) { if (v <= 0) return; c.save(); c.globalAlpha = v; c.translate(0, dy * (1 - v)); draw(); c.restore(); },
     };
     return p;
@@ -67,9 +106,9 @@
       p.text(roleName(g.role), 380, 140, 62, col.t, { w: 800, max: 560 });
       p.text(`${g.weapon || ''}　${chainText(ev.chain)}`, 382, 192, 28, col.t2, { max: 560 });
       const who = whoText(g); if (who) p.text(who, 382, 236, 24, col.t3, { max: 560 });
-      p.score(pct, 1520, 168, 132); p.badge(gr, 1330, 192, 190, 46, 26, `${gr.letter}　${gr.name}`); p.bands(382, 1520, 306, 34, pct, 19);
+      p.score(pct, 1520, 168, 132); p.badge(gr, 1330, 192, 190, 46, 26, `${gr.letter}　${gr.name}`); p.bands(382, 1520, 306, 34, pct, 19); p.shine(t, 40, 40, 1520, 330, 24);
       const n = item.echoes.length || 1, gap = 16, cw = Math.min(400, (1520 - gap * (n - 1)) / n), weak = GZ.weakest(ev);
-      item.echoes.forEach((e, i) => p.fade(part(t, .2 + i * .1, .5 + i * .1), 40, () => {
+      item.echoes.forEach((e, i) => p.enter(part(t, .2 + i * .1, .5 + i * .1), 40 + i * (cw + gap), 394, cw, 436, () => {
         const x = 40 + i * (cw + gap), top = 394, r = ev.echoes[i], k = splitCost(e), im = art.sets[i], show = part(t, .35 + i * .1, .6 + i * .1); p.panel(x, top, cw, 436, 18);
         if (im) c.drawImage(im, x + 18, top + 18, 34, 34); p.text(sonataName(k.set), x + (im ? 60 : 20), top + 42, 20, col.t2, { max: cw - 130 }); p.text(k.cost + 'C', x + cw - 18, top + 43, 24, col.t, { a: 'right', w: 800 });
         p.text(stat(GZ.mainKey(e)), x + 20, top + 92, 27, col.t, { w: 700, max: cw - 40 });
@@ -87,9 +126,9 @@
       p.panel(40, 40, 1000, 440, 28); p.face(art.face, 72, 72, 230, 26, g.role);
       p.text(roleName(g.role), 334, 134, 58, col.t, { w: 800, max: 670 }); p.text(`${g.weapon || ''}　${chainText(ev.chain)}`, 336, 184, 28, col.t2, { max: 670 });
       const who = whoText(g); if (who) p.text(who, 336, 226, 24, col.t3, { max: 670 });
-      p.score(pct, 1006, 356, 116); p.badge(gr, 336, 300, 210, 52, 28, `${gr.letter}　${gr.name}`); p.bands(72, 1006, 412, 38, pct, 21);
+      p.score(pct, 1006, 356, 116); p.badge(gr, 336, 300, 210, 52, 28, `${gr.letter}　${gr.name}`); p.bands(72, 1006, 412, 38, pct, 21); p.shine(t, 40, 40, 1000, 440, 28);
       const weak = GZ.weakest(ev), n = item.echoes.length;
-      item.echoes.slice(0, 5).forEach((e, i) => p.fade(part(t, .2 + i * .1, .5 + i * .1), 40, () => {
+      item.echoes.slice(0, 5).forEach((e, i) => p.enter(part(t, .2 + i * .1, .5 + i * .1), 40, 500 + i * 270, 1000, 254, () => {
         const y = 500 + i * 270, r = ev.echoes[i], k = splitCost(e), im = art.sets[i], show = part(t, .35 + i * .1, .6 + i * .1); p.panel(40, y, 1000, 254, 22);
         p.text(k.cost + 'C', 72, y + 62, 40, col.t, { w: 800 }); if (im) c.drawImage(im, 150, y + 26, 44, 44);
         p.text(stat(GZ.mainKey(e)), 72, y + 116, 30, col.t, { w: 700, max: 290 }); p.text(sonataName(k.set), 72, y + 154, 22, col.t2, { max: 290 });
@@ -112,7 +151,7 @@
       p.text([set.uid && g.uid && 'UID ' + g.uid, T(`${list.length} 個角色`, `${list.length} characters`), new Date().toLocaleDateString()].filter(Boolean).join('　'), 42, 146, 26, col.t2);
       p.text(T('平均', 'Average'), 1560, 60, 24, col.t2, { a: 'right' }); p.score(avg * part(t, 0, .7), 1560, 146, 80);
       const cw = (1520 - 16 * (COL - 1)) / COL;
-      list.forEach(({ h, ev }, i) => { const row = Math.floor(i / COL), at = (i / list.length) * .5; p.fade(part(t, at, at + .25), 24, () => {
+      list.forEach(({ h, ev }, i) => { const row = Math.floor(i / COL), at = (i / list.length) * .5; p.enter(part(t, at, at + .25), 40 + (i % COL) * (cw + 16), 190 + row * CELL, cw, CELL - 16, () => {
         const x = 40 + (i % COL) * (cw + 16), y = 190 + row * CELL, gr = grade(ev.pct), show = part(t, at + .1, at + .5); p.panel(x, y, cw, CELL - 16, 18); p.face(art.faces[i], x + 14, y + 14, 92, 14, h.global.role);
         p.text(roleName(h.global.role), x + 122, y + 44, 27, col.t, { w: 700, max: cw - 190 }); p.badge(gr, x + cw - 58, y + 16, 44, 34, 20);
         p.text(totalText(ev.pct * show), x + 122, y + 80, 27, col.t, { w: 700 }); p.text(chainText(ev.chain), x + cw - 16, y + 79, 21, col.t3, { a: 'right' });
@@ -150,28 +189,41 @@
     const id = ++run, kind = kindFor(item), art = KINDS[kind][0], [W, H] = art.size(item);
     setTimeout(() => preview(item, art, id), 0);
     const seg = (act, list, cur) => `<div class="seg2 wrap" role="group">${list.map(([v, label, why]) => `<button type="button" data-act="${act}" data-v="${v}" aria-pressed="${v === cur}"${why ? ` disabled title="${esc(why)}"` : ''}>${label}</button>`).join('')}</div>`;
+    const more = `<div class="fld"><span>${T('配色', 'Colours')}</span>${seg('mk-look', [['dark', T('深色', 'Dark')], ['light', T('淺色', 'Light')]], set.look === 'light' ? 'light' : 'dark')}</div>
+      <div class="fld"><span>${T('背景', 'Background')}</span><div class="b-row"><button type="button" class="btn" data-act="mk-bg">${icon('image')}${backdrop ? T('換一張', 'Change') : T('放自己的圖', 'Use my image')}</button>${backdrop ? `<button type="button" class="btn" data-act="mk-nobg">${T('拿掉', 'Remove')}</button>` : ''}</div></div>
+      <div><label class="ck"><input type="checkbox" id="share-name"${set.name ? ' checked' : ''}>${T('顯示玩家名稱', 'Show player name')}</label><br><label class="ck"><input type="checkbox" id="share-uid"${set.uid ? ' checked' : ''}>${T('顯示 UID', 'Show UID')}</label></div>`;
     return `<div class="mk"><section class="mkset"><div class="fld"><span>${T('內容', 'Content')}</span>${seg('mk-kind', Object.entries(KINDS).map(([k, [a, zh, en]]) => [k, T(zh, en), a.ok && !a.ok(item) ? a.why() : '']), kind)}${Object.values(KINDS).filter(([a]) => a.ok && !a.ok(item)).map(([a, zh, en]) => `<small class="b-mut">${T(zh, en)}：${a.why()}</small>`).join('')}</div>
       <div class="fld"><span>${T('格式', 'Format')}</span>${seg('mk-gif', [['0', T('圖片', 'Image')], ['1', T('GIF 動畫', 'Animated GIF')]], set.gif ? '1' : '0')}</div>
-      <div class="fld"><span>${T('配色', 'Colours')}</span>${seg('mk-look', [['dark', T('深色', 'Dark')], ['light', T('淺色', 'Light')]], set.look === 'light' ? 'light' : 'dark')}</div>
-      <div class="fld"><span>${T('背景', 'Background')}</span><div class="b-row"><button type="button" class="btn" data-act="mk-bg">${icon('image')}${backdrop ? T('換一張', 'Change') : T('放自己的圖', 'Use my image')}</button>${backdrop ? `<button type="button" class="btn" data-act="mk-nobg">${T('拿掉', 'Remove')}</button>` : ''}</div></div>
-      <div><label class="ck"><input type="checkbox" id="share-name"${set.name ? ' checked' : ''}>${T('顯示玩家名稱', 'Show player name')}</label><br><label class="ck"><input type="checkbox" id="share-uid"${set.uid ? ' checked' : ''}>${T('顯示 UID', 'Show UID')}</label></div>
-      <div class="b-row"><button type="button" class="btn pri" data-act="mk-save">${set.gif ? T('下載 GIF', 'Download GIF') : T('下載圖片', 'Download image')}</button>${set.gif ? '' : `<button type="button" class="btn" data-act="mk-copy">${T('複製圖片', 'Copy image')}</button>`}${canSend() ? `<button type="button" class="btn" data-act="mk-send">${T('傳給朋友', 'Share')}</button>` : ''}</div>
-      <p class="b-mut" id="mk-st" role="status">${T('正在載入圖片…', 'Loading artwork…')}</p></section>
+      ${set.gif ? `<div class="fld"><span>${T('動畫', 'Animation')}</span>${seg('mk-fx', FX.filter(([v]) => v !== 'flip' || kind !== 'growth').map(([v, zh, en]) => [v, T(zh, en)]), kind === 'growth' && set.fx === 'flip' ? 'fade' : set.fx)}</div>` : ''}
+      <div class="mkgo"><div class="b-row"><button type="button" class="btn pri" data-act="mk-save">${set.gif ? T('下載 GIF', 'Download GIF') : T('下載圖片', 'Download image')}</button>${set.gif ? '' : `<button type="button" class="btn" data-act="mk-copy">${T('複製圖片', 'Copy image')}</button>`}${canSend() ? `<button type="button" class="btn" data-act="mk-send">${T('傳給朋友', 'Share')}</button>` : ''}</div><p class="b-mut" id="mk-st" role="status">${T('正在載入圖片…', 'Loading artwork…')}</p></div>
+      ${innerWidth > 960 ? more : `<details class="mkmore"${moreOpen ? ' open' : ''}><summary>${T('配色、背景、名稱', 'Colours, background, name')}</summary><div>${more}</div></details>`}</section>
       <div class="mkview"><canvas id="share-cv" width="${W}" height="${H}" class="${H > W ? 'up' : ''}" role="img" aria-label="${T('預覽', 'Preview')}"></canvas></div></div>`;
   }
+  let moreOpen = false;
+  addEventListener('toggle', (e) => { if (e.target.className === 'mkmore') moreOpen = e.target.open; }, true);
+  const lasts = (art) => art.secs + (set.fx === 'burst' ? INTRO : 0);
   const say = (text) => { const el = $('#mk-st'); if (el) el.textContent = text; };
-  const paint = (canvas, art, item, mats, t, scale) => { const [W, H] = art.size(item); art.draw(pen(canvas, W, H, scale, set.look === 'light' ? 'light' : 'dark'), item, mats, t); };
+  function paint(canvas, art, item, mats, t, scale, fx = set.fx, look = set.look) {
+    const [W, H] = art.size(item), p = pen(canvas, W, H, scale, look === 'light' ? 'light' : 'dark', fx);
+    if (fx !== 'burst' || t >= 1) return art.draw(p, item, mats, t);
+    const cut = INTRO / (art.secs + INTRO), list = art === roster ? team() : null, pct = list ? list.reduce((n, x) => n + x.ev.pct, 0) / list.length : evaluate(item).pct, cls = grade(pct).cls, color = cls === 'g4' ? '#8fb0f5' : p.col[cls]; // 最低等級的灰色當光效太悶，改用藍光
+    if (t < cut) return p.intro(t / cut, color);
+    const rest = (t - cut) / (1 - cut), flash = 1 - rest / .16;
+    art.draw(p, item, mats, rest);
+    if (flash > 0) { p.c.globalAlpha = flash; p.c.fillStyle = color; p.c.fillRect(0, 0, W, H); p.c.globalAlpha = flash * .55; p.c.fillStyle = '#ffffff'; p.c.fillRect(0, 0, W, H); p.c.globalAlpha = 1; }
+    p.sparks(rest / .5, color);
+  }
   async function preview(item, art, id) {
     try {
       const mats = await art.load(item), cv = $('#share-cv');
       if (id !== run || !cv) return;
       say(set.gif ? T('預覽會重複播放，下載的 GIF 也一樣', 'Loops like the preview') : '');
       if (!set.gif || matchMedia('(prefers-reduced-motion: reduce)').matches) return paint(cv, art, item, mats, 1, set.gif ? .5 : 1);
-      const t0 = performance.now(); let last = -1;
+      const t0 = performance.now(), secs = lasts(art); let last = -1, told = 0;
       const tick = (now) => {
         if (id !== run || !cv.isConnected) return;
-        const t = Math.min(1, Math.max(0, ((now - t0) / 1000) % (art.secs + HOLD)) / art.secs);
-        if (t !== last && !busy) { last = t; paint(cv, art, item, mats, t, .5); }
+        const t = Math.min(1, Math.max(0, ((now - t0) / 1000) % (secs + HOLD)) / secs);
+        if (t !== last && !busy && (now - told > 30 || t === 1)) { last = t; told = now; paint(cv, art, item, mats, t, .5); }
         requestAnimationFrame(tick);
       };
       tick(t0);
@@ -245,11 +297,11 @@
   }
   const FPS = 20;
   async function gifBlob(item, onStep, alive) {
-    const art = KINDS[kindFor(item)][0], mats = await art.load(item), cv = document.createElement('canvas'), n = Math.round(art.secs * FPS), url = URL.createObjectURL(new Blob([`(${gifWorker})()`], { type: 'text/javascript' })), worker = new Worker(url);
+    const art = KINDS[kindFor(item)][0], mats = await art.load(item), cv = document.createElement('canvas'), n = Math.round(lasts(art) * FPS), url = URL.createObjectURL(new Blob([`(${gifWorker})()`], { type: 'text/javascript' })), worker = new Worker(url);
     const shot = (t) => { paint(cv, art, item, mats, t, .5); return cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; };
     const reply = () => new Promise((resolve, reject) => { worker.onmessage = ({ data }) => (data.error ? reject(new Error(data.error)) : resolve(data)); worker.onerror = (e) => reject(new Error(e.message || 'Worker error')); });
     try {
-      const samples = [shot(.3), shot(.65), shot(1)]; worker.postMessage({ start: { W: cv.width, H: cv.height, samples } });
+      const samples = [shot(.12), shot(.3), shot(.65), shot(1), shot(1)]; worker.postMessage({ start: { W: cv.width, H: cv.height, samples } });
       /* 從完成的畫面開始播：聊天軟體的縮圖只取第一格，才不會是一張空白卡 */
       for (let i = 0; i <= n; i++) {
         if (!alive()) return null;
@@ -276,7 +328,7 @@
   function save(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); }
   const fail = (e) => { say(''); toast(T('產生失敗：', 'Failed: ') + e.message, 'bad'); };
   const acts = {
-    'mk-kind': (b) => { set.kind = b.dataset.v; keep(); }, 'mk-gif': (b) => { set.gif = b.dataset.v === '1'; keep(); }, 'mk-look': (b) => { set.look = b.dataset.v; keep(); },
+    'mk-kind': (b) => { set.kind = b.dataset.v; keep(); }, 'mk-gif': (b) => { set.gif = b.dataset.v === '1'; keep(); }, 'mk-look': (b) => { set.look = b.dataset.v; keep(); }, 'mk-fx': (b) => { set.fx = b.dataset.v; keep(); },
     'mk-nobg': () => { backdrop = null; },
     'mk-bg': () => { const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.onchange = async () => { if (!f.files[0]) return; try { backdrop = await createImageBitmap(f.files[0]); GZ.hooks.refresh(); } catch (e) { toast(T('這張圖讀不出來，請換一張 JPG 或 PNG', 'Could not read that image. Try a JPG or PNG.'), 'bad'); } }; f.click(); return false; },
     async 'mk-save'(b, item) { try { const name = nameOf(item), blob = await build(item); if (blob) save(blob, name); } catch (e) { fail(e); } },
@@ -290,5 +342,19 @@
     'mk-growth': (b) => { set.kind = 'growth'; keep(); location.hash = `#/c/${b.dataset.id}/share`; return false; },
   };
   function change(e) { const { id, checked } = e.target; if (id !== 'share-name' && id !== 'share-uid') return false; set[id.slice(6)] = checked; keep(); return true; }
-  GZ.media = { page, change, acts };
+  /* 首頁展示：用範例角色循環播放，看不到的時候不畫 */
+  async function demo(cv, item) {
+    const mats = await cardArt(item); if (!cv.isConnected) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return paint(cv, card, item, mats, 1, .5, 'burst', document.documentElement.dataset.theme);
+    let seen = true, last = -1, told = 0; const t0 = performance.now(), secs = card.secs + INTRO;
+    const watch = new IntersectionObserver(([x]) => { seen = x.isIntersecting; }); watch.observe(cv);
+    const tick = (now) => {
+      if (!cv.isConnected) return watch.disconnect();
+      const t = Math.min(1, Math.max(0, ((now - t0) / 1000) % (secs + HOLD)) / secs);
+      if (seen && t !== last && (now - told > 30 || t === 1)) { last = t; told = now; paint(cv, card, item, mats, t, .5, 'burst', document.documentElement.dataset.theme); }
+      requestAnimationFrame(tick);
+    };
+    tick(t0);
+  }
+  GZ.media = { page, change, acts, demo };
 })();

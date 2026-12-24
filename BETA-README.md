@@ -16,7 +16,7 @@
 | `assets/beta/report.js` | 單一角色：診斷、比較、傷害 |
 | `assets/beta/damage.js` | 傷害表介面。和 `assets/damage/damage.js` 只差主詞條數值的來源（改查滿級表）；引擎與資料共用 `assets/damage/` |
 | `assets/beta/wwuid.js`、`wwuid.json` | WWUID 評分標準（主＋副詞條，單顆 50、總分 250，SSS～C），也提供缺少的頭像、套裝圖示和簡繁名稱。資料由 `python tools/build_beta_wwuid.py` 產生，**WWUID 出新角色或改權重後要重跑** |
-| `assets/beta/plan.js` | 養成目標、聲骸互換建議、成長曲線、自訂權重 |
+| `assets/beta/plan.js` | 養成目標、聲骸互換建議、成就、成長曲線、自訂權重 |
 | `assets/beta/media.js` | 產生圖片與 GIF（橫式、直式、全角色、成長紀錄），內含 GIF 編碼器 |
 | `assets/beta/tools.js` | 錯誤回報、詞條模擬、DPS 循環、編隊 |
 | `assets/beta/pages.js` | 我的角色、排行、聲骸庫、更多 |
@@ -42,7 +42,7 @@ node tools/build_beta_core.mjs <acorn 資料夾>
 - 每天第一次開啟會自動備份，在「更多」可以還原、匯出、匯入。舊測試版做的備份也還在。
 - 有 `noindex`，canonical 指向正式版，不會搶搜尋排名。
 - 編隊和正式版的矩陣編隊共用同一份專案資料（`ww_matrix_projects_v2_<UID>`）。
-- 還沒搬進來的：問卷領獎、積分與挑戰抽獎、兌換碼、角色成就（「備份設定」頁有連結）。
+- 還沒搬進來的：問卷領獎、積分與挑戰抽獎、兌換碼（「備份設定」頁有連結）。
 - 養成目標存在 `gamezh_goals`，自訂權重存在 `gamezh_custom_weights`；沒用 `gzbeta_` 開頭是為了讓它們進備份。自訂權重是該角色多出來的最後一個流派，只影響本機顯示，不影響上傳與全服名次。
 - 互換建議只配對同 Cost、同套裝、同主詞條的聲骸。
 - 圖片的每一種版型都是「畫第 t 刻」的函式：t = 1 是靜態圖，0～1 逐格畫就是 GIF。要加新版型，在 `media.js` 的 `KINDS` 加一項。

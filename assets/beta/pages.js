@@ -17,6 +17,13 @@
     ].map(([cost, main1, main2, s]) => ({ cost, main1, main2, subs: sub(s), note: '' })),
   };
 
+  /* 還沒有資料的人：先看得到能做什麼 */
+  function features() {
+    setTimeout(() => { const cv = document.getElementById('demo-cv'); if (cv && !cv.dataset.on) { cv.dataset.on = 1; GZ.media.demo(cv, DEMO).catch(() => {}); } }, 0);
+    const item = (href, ic, title, text, need) => `<a href="${href}"><b>${icon(ic)}${title}</b><span>${text}</span>${need ? `<small>${T('載入 UID 後可用', 'Needs a UID')}</small>` : ''}</a>`;
+    return `<section class="feat"><a class="show" href="#/c/demo/share"><canvas id="demo-cv" width="800" height="450" role="img" aria-label="${T('會動的角色卡範例', 'Animated character card sample')}"></canvas><b>${icon('image')}${T('把角色做成圖片或 GIF', 'Turn a character into an image or GIF')}</b><span>${T('橫式、直式、全角色總表、成長紀錄，還能放自己的背景', 'Cards, stories, full roster and progress, with your own background')}</span></a>
+      <div class="tools">${item('#/c/demo/report', 'check', T('診斷建議', 'Report'), T('哪一顆最該換、換了會加多少', 'What to replace and what you gain'))}${item('#/plan', 'target', T('養成規劃', 'Planner'), T('訂目標，看每個角色還差幾顆', 'Set goals for every character'), 1)}${item('#/plan', 'swap', T('聲骸互換', 'Swaps'), T('不用重刷，找出對調就變強的組合', 'Improve by swapping what you own'), 1)}${item('#/rank', 'trophy', T('全服排行', 'Ranking'), T('看前幾名用什麼武器和詞條', 'See what top players use'))}${item('#/sim', 'dice', T('詞條模擬', 'Simulator'), T('開詞條前先算達標機率', 'Know your odds before you roll'))}${item('#/awards', 'medal', T('成就', 'Achievements'), T('收集獎章，看自己最強的五顆', 'Badges and your best echoes'), 1)}</div></section>`;
+  }
   const find = { text: '' };
   function home() {
     const uid = GZ.uid(), list = GZ.roster(uid), drafts = GZ.history().filter(GZ.isLocal);
@@ -26,7 +33,7 @@
         <form class="big-in" data-form="go"><label class="sr" for="go2">UID ${T('或圖片網址', 'or image link')}</label><input class="in" id="go2" name="q" autocomplete="off" placeholder="${T('UID 或圖片網址', 'UID or image link')}"><button class="btn pri">${T('開始', 'Go')}</button></form>
         <p class="b-mut">${T('分析完成且資料無誤時，會和正式版一樣上傳到全服排行。', 'Clean results are uploaded to the server ranking, same as the stable version.')}</p>
         <p style="margin-top:18px"><a href="#/c/demo/report">${T('先看一份範例報告', 'View a sample report')}</a></p></div>
-        <div>${demo.missing ? '' : `<p class="b-mut" style="margin-bottom:8px">${T('範例資料', 'Sample data')}</p><div class="b-echoes">${[0, w].map((i) => GZ.echoCard(DEMO.echoes[i], demo.echoes[i], i, i === w, demo.weights)).join('')}</div>`}</div></section>`;
+        <div>${demo.missing ? '' : `<p class="b-mut" style="margin-bottom:8px">${T('範例資料', 'Sample data')}</p><div class="b-echoes">${[0, w].map((i) => GZ.echoCard(DEMO.echoes[i], demo.echoes[i], i, i === w, demo.weights)).join('')}</div>`}</div></section>${demo.missing ? '' : features()}`;
     }
     const sort = GZ.read('gzbeta_sort', 'score'), q = find.text.trim().toLowerCase(), hit = (h) => !q || [h.global.role, roleName(h.global.role), h.global.weapon].some((x) => String(x || '').toLowerCase().includes(q)), rows = list.filter(hit).map((h) => ({ h, ev: evaluate(h) }));
     rows.sort(sort === 'new' ? (a, b) => GZ.timeOf(b.h) - GZ.timeOf(a.h) : sort === 'low' ? (a, b) => a.ev.pct - b.ev.pct : (a, b) => b.ev.pct - a.ev.pct);
@@ -87,7 +94,7 @@
 
   /* ---- 更多：備份、工具、診斷資訊 ---- */
   /* 還沒搬進新版的項目，全部搬完就拿掉這一段 */
-  const TOOLS = [['活動與獎勵', 'Events and rewards', '問卷領獎、積分、挑戰抽獎、兌換碼'], ['角色成就', 'Achievements', '個人統計與獎章']];
+  const TOOLS = [['活動與獎勵', 'Events and rewards', '問卷領獎、積分、挑戰抽獎、兌換碼']];
   const REASON = { auto: ['每日自動', 'Daily'], 'before-restore': ['還原前自動', 'Before restore'], manual: ['手動', 'Manual'] };
   function more() {
     const list = GZ.resource('backups', () => GZ.backups());

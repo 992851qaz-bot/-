@@ -35,21 +35,23 @@
 
   /* ================= 聲骸互換 =================
      只配對同 Cost、同套裝、同主詞條的，換過去套裝效果和主詞條都不變，差別只有副詞條 */
-  function swapPool() {
+  function swapPool(loose) {
     const list = [];
     for (const h of GZ.roster(GZ.uid())) {
       const ev = evaluate(h);
       if (ev.missing) continue;
       const scorer = ui.scorer(h.global.role, ev.chain, ui.majorSet(h.echoes), isWw() ? null : ev.index);
       if (!scorer) continue;
-      h.echoes.forEach((e, i) => { const c = splitCost(e), main = GZ.mainKey(e), r = ev.echoes[i]; if (r && c.set && main) list.push({ h, ev, e, i, scorer, n: slots(ev), p: r.totalPercentage, key: [c.cost, c.set, main].join('|') }); });
+      h.echoes.forEach((e, i) => { const c = splitCost(e), main = GZ.mainKey(e), r = ev.echoes[i]; if (r && c.set && main) list.push({ h, ev, e, i, scorer, n: slots(ev), p: r.totalPercentage, set: c.set, sets: h.echoes.map((x) => splitCost(x).set), key: [c.cost, loose ? '' : c.set, main].join('|') }); });
     }
     return list;
   }
   const gainOf = (a, b) => { const r = a.scorer.run(b.e); return r ? (r.totalPercentage - a.p) / a.n : -100; }; // a 換上 b 之後，a 的角色總分差多少
-  function pairs(onlyId) {
+  /* 換掉一顆之後，原本那套剩幾件；件數沒變就回傳空字串 */
+  const setLoss = (a, b) => { if (a.set === b.set) return ''; const n = a.sets.filter((s) => s === a.set).length; return `${sonataName(a.set)} ${n}→${n - 1}`; };
+  function pairs(onlyId, loose = false) {
     const groups = new Map();
-    for (const x of swapPool()) { if (!groups.has(x.key)) groups.set(x.key, []); groups.get(x.key).push(x); }
+    for (const x of swapPool(loose)) { if (!groups.has(x.key)) groups.set(x.key, []); groups.get(x.key).push(x); }
     const out = [];
     for (const g of groups.values()) for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) {
       let a = g[i], b = g[j];
@@ -66,8 +68,8 @@
   }
   const delta = (d) => `<b class="${d > .05 ? 'b-good' : d < -.05 ? 'b-bad' : 'b-mut'}">${Math.abs(d) < .05 ? T('不變', 'same') : deltaText(d)}</b>`;
   const echoName = (x) => { const c = splitCost(x.e); return `${c.cost}C ${stat(GZ.mainKey(x.e))}`; };
-  const side = (x, d) => `<a href="#/c/${idOf(x.h)}/report">${avatar(x.h.global.role, 'b-av b-s')}<span>${esc(roleName(x.h.global.role))}<small>${T(`第 ${x.i + 1} 顆`, `Echo ${x.i + 1}`)}　${delta(d)}</small></span></a>`;
-  const swapRow = ({ a, b, da, db }) => `<li><p>${ui.setIcon(splitCost(a.e).set)}<span>${esc(echoName(a))}</span><span class="b-mut">${esc(sonataName(splitCost(a.e).set))}</span></p>${side(a, da)}${icon('swap')}${side(b, db)}</li>`;
+  const side = (x, d, lost = '') => `<a href="#/c/${idOf(x.h)}/report">${avatar(x.h.global.role, 'b-av b-s')}<span>${esc(roleName(x.h.global.role))}<small>${T(`第 ${x.i + 1} 顆`, `Echo ${x.i + 1}`)}　${delta(d)}</small>${lost ? `<small class="lost">${esc(lost)}</small>` : ''}</span></a>`;
+  const swapRow = ({ a, b, da, db }) => `<li><p>${ui.setIcon(splitCost(a.e).set)}<span>${esc(echoName(a))}</span><span class="b-mut">${a.set === b.set ? esc(sonataName(a.set)) : T('不同套裝', 'Different sets')}</span></p>${side(a, da, setLoss(a, b))}${icon('swap')}${side(b, db, setLoss(b, a))}</li>`;
   const SWAP_NOTE = () => T('只列同 Cost、同套裝、同主詞條的組合。換之前確認身上沒有同一隻聲骸，否則套裝件數會少算。', 'Same cost, set and main stat only. Check you do not end up with the same echo twice, or the set bonus counts one less.');
   /* 診斷頁用：這個角色可以跟誰換 */
   function swapsFor(item) {
@@ -77,7 +79,7 @@
   }
 
   /* ================= 養成頁 ================= */
-  const view = { sort: 'near', swaps: 6 };
+  const view = { sort: 'near', swaps: 6, loose: false };
   function page() {
     const head = `<div class="head"><div><h1>${T('養成規劃', 'Build planner')}</h1><p class="b-mut">${T('訂一個目標，看每個角色還差幾顆', 'Set a goal and see how many echoes each character still needs')}</p></div>`;
     const list = GZ.roster(GZ.uid()).map((h) => ({ h, ev: evaluate(h) })).filter((x) => !x.ev.missing);
@@ -85,14 +87,14 @@
     const rows = list.map((x) => { const goal = goalOf(x.h.global.role); return { ...x, goal, gap: goal - x.ev.pct, swap: need(x.ev, goal) }; });
     const todo = rows.filter((x) => x.gap > 1e-9), done = rows.filter((x) => x.gap <= 1e-9).sort((a, b) => b.ev.pct - a.ev.pct);
     todo.sort(view.sort === 'far' ? (a, b) => b.gap - a.gap : (a, b) => a.swap.length - b.swap.length || a.gap - b.gap);
-    const avg = rows.reduce((n, x) => n + x.ev.pct, 0) / rows.length, all = pairs(), lows = todo.reduce((n, x) => n + x.swap.length, 0);
+    const avg = rows.reduce((n, x) => n + x.ev.pct, 0) / rows.length, all = pairs('', view.loose), lows = todo.reduce((n, x) => n + x.swap.length, 0);
     const spread = grades().map(([, letter, zh, en], i) => ({ letter, name: T(zh, en), cls: ui.gradeCls(i), n: rows.filter((x) => grade(x.ev.pct).letter === letter).length }));
     return head + `<label class="b-row"><span class="b-mut">${T('全部角色的目標', 'Goal for everyone')}</span><select id="plan-def">${goalOptions(goalOf(''))}</select></label></div>
       <dl class="facts four"><div><dt>${T('已達標', 'On goal')}</dt><dd>${done.length}<small> / ${rows.length}</small></dd></div><div><dt>${T('平均總分', 'Average score')}</dt><dd>${totalText(avg)}</dd></div><div><dt>${T('還要換的聲骸', 'Echoes to replace')}</dt><dd>${int(lows)}<small> ${T('顆', '')}</small></dd></div><div><dt>${T('可以互換的組合', 'Useful swaps')}</dt><dd>${all.length}<small> ${T('組', '')}</small></dd></div></dl>
       <ul class="spread" aria-label="${T('等級分布', 'Grades')}">${spread.map((s) => `<li class="${s.cls}${s.n ? '' : ' zero'}"><span class="badge">${s.letter}</span><span>${s.name}</span><b class="num">${s.n}</b></li>`).join('')}</ul>
       <section class="gap"><div class="head"><div><h2>${T('還沒達標', 'Below goal')}</h2><p class="b-mut">${T('「要換幾顆」是把最弱的換成目標水準後，總分剛好達標需要的數量', 'Count = weakest echoes to bring up to goal level before the total gets there')}</p></div>${todo.length > 1 ? `<label class="b-row"><span class="b-mut">${T('排序', 'Sort')}</span><select id="plan-sort"><option value="near">${T('最快達標', 'Closest to goal')}</option><option value="far"${view.sort === 'far' ? ' selected' : ''}>${T('差最多', 'Furthest from goal')}</option></select></label>` : ''}</div>
       ${todo.length ? `<ul class="plan">${todo.map(planRow).join('')}</ul>` : `<p class="sub">${T('全部都達標了，可以把目標再往上調。', 'Everyone is on goal. Try raising it.')}</p>`}</section>
-      <section class="gap"><div class="head"><div><h2>${T('互換就能變強', 'Swap to improve')}</h2><p class="b-mut">${SWAP_NOTE()}</p></div></div>${all.length ? `<ul class="swaps">${all.slice(0, view.swaps).map(swapRow).join('')}</ul>${all.length > view.swaps ? `<div class="empty"><button type="button" class="btn" data-act="plan-more">${T('再多顯示', 'Show more')}</button></div>` : ''}` : `<p class="sub">${T('目前沒有換了會更好的組合。', 'No swap would help right now.')}</p>`}</section>
+      <section class="gap"><div class="head"><div><h2>${T('互換就能變強', 'Swap to improve')}</h2><p class="b-mut">${view.loose ? T('同 Cost、同主詞條，套裝可能不同。分數不含套裝效果，件數變少的會標出來，請自己衡量。', 'Same cost and main stat, any set. Scores ignore set bonuses; lost pieces are marked.') : SWAP_NOTE()}</p></div><label class="ck"><input type="checkbox" id="plan-loose"${view.loose ? ' checked' : ''}>${T('也列出不同套裝的', 'Include different sets')}</label></div>${all.length ? `<ul class="swaps">${all.slice(0, view.swaps).map(swapRow).join('')}</ul>${all.length > view.swaps ? `<div class="empty"><button type="button" class="btn" data-act="plan-more">${T('再多顯示', 'Show more')}</button></div>` : ''}` : `<p class="sub">${view.loose ? T('目前沒有換了會更好的組合。', 'No swap would help right now.') : T('同套裝裡沒有換了會更好的組合，可以勾選「也列出不同套裝的」再找一次。', 'Nothing within the same set. Try including different sets.')}</p>`}</section>
       ${done.length ? `<section class="gap"><div class="head"><h2>${T('已經達標', 'On goal')}</h2></div><ul class="plan">${done.map(planRow).join('')}</ul></section>` : ''}`;
   }
   function planRow({ h, ev, goal, gap, swap }) {
@@ -101,6 +103,29 @@
       <span class="meter" role="img" aria-label="${T(`目前 ${totalText(ev.pct)}，目標 ${goalLabel(goal)}`, `Now ${totalText(ev.pct)}, goal ${goalLabel(goal)}`)}"><span class="b-bar"><i style="width:${Math.min(100, ev.pct)}%"></i></span><i class="goal" style="left:${goal}%"></i></span>
       <span class="now num"><b>${totalText(ev.pct)}</b><small>${gap > 1e-9 ? T(`差 ${deltaText(gap).slice(1)}`, `${deltaText(gap).slice(1)} to go`) : g.name}</small></span>
       <select data-goal="${esc(role)}" id="goal-${esc(role)}" aria-label="${T(`${role}的目標`, `Goal for ${esc(roleName(role))}`)}">${goalOptions(goal)}</select></li>`;
+  }
+
+  /* ================= 成就：全部由這台裝置上的紀錄算出來 ================= */
+  function awards() {
+    const head = `<div class="head"><div><h1>${T('成就', 'Achievements')}</h1><p class="b-mut">${T('依這台裝置上的紀錄計算，會跟著目前的評分標準變', 'Based on the records on this device and the current scoring standard')}</p></div></div>`;
+    const uid = GZ.uid(), all = GZ.history().filter((h) => !GZ.isLocal(h) && (!uid || !h.global.uid || String(h.global.uid) === uid));
+    if (!all.length) return head + `<div class="empty"><p>${T('先載入 UID 或分析一張角色圖，才有紀錄可以統計。', 'Load a UID or analyse a character first.')}</p><a class="btn pri" href="#/">${T('去載入', 'Load')}</a></div>`;
+    /* 同一顆聲骸會在多筆紀錄重複出現，只算一次，留分數最高的那次 */
+    const seen = new Map(), top = grades()[isWw() ? 2 : 1][0]; let peak = null;
+    for (const h of all) {
+      const ev = evaluate(h); if (ev.missing) continue;
+      if (!peak || ev.pct > peak.pct) peak = { h, pct: ev.pct };
+      h.echoes.forEach((e, i) => { const r = ev.echoes[i]; if (!r || !(e.subs || []).length) return; const c = splitCost(e), key = [c.cost, c.set, fixMainStatName(e.main1), ...e.subs.map((s) => ui.statKey(s) + parseFloat(s.val)).sort()].join('|'), old = seen.get(key); if (!old || r.totalPercentage > old.p) seen.set(key, { h, e, r, i, p: r.totalPercentage, w: ev.weights }); });
+    }
+    const echoes = [...seen.values()].sort((a, b) => b.p - a.p), good = echoes.filter((x) => x.p >= top).length, cv = (x) => { const c = getCVInfo(x.e); return +c.cr * 2 + +c.cd; }, crit = Math.max(0, ...echoes.map(cv));
+    const lines = echoes.reduce((n, x) => n + x.e.subs.filter((s) => s.valid && /^暴擊/.test(s.name)).length, 0), roles = new Set(all.map((h) => h.global.role)).size, grads = GZ.roster(uid).filter((h) => evaluate(h).pct >= top).length, best = peak ? peak.pct : 0, letter = grades()[isWw() ? 2 : 1][1];
+    const list = [['初試探尋', 'First steps', T('累積 10 筆分析', '10 analyses'), all.length, 10], ['聲骸大師', 'Echo master', T('累積 50 筆分析', '50 analyses'), all.length, 50], ['百變幻影', 'Many faces', T('分析過 5 個角色', '5 characters'), roles, 5], ['群星閃耀', 'Full cast', T('分析過 20 個角色', '20 characters'), roles, 20],
+      ['大畢業達人', 'Graduate', T(`拿到 1 顆 ${letter} 級以上的聲骸`, `1 echo at ${letter} or above`), good, 1], ['精品收藏家', 'Collector', T(`拿到 25 顆 ${letter} 級以上的聲骸`, `25 echoes at ${letter} or above`), good, 25], ['雷霆之力', 'Thunder', T('累積 150 條雙暴詞條', '150 crit substats'), lines, 150], ['雙暴入魂', 'Crit soul', T('單顆副詞條雙暴達 36（暴擊×2＋暴傷）', 'One echo with 36 crit value'), crit, 36],
+      ['五星陣容', 'Dream team', T(`5 個角色總分到 ${letter}`, `5 characters at ${letter}`), grads, 5], ['巔峰造極', 'Summit', T(`角色總分到 ${grades()[0][1]}（${goalLabel(grades()[0][0])}）`, `Reach ${grades()[0][1]} with one character`), isWw() ? best * 2.5 : best, isWw() ? grades()[0][0] * 2.5 : grades()[0][0]]];
+    const got = list.filter((x) => x[3] >= x[4]).length, num = (n) => (Number.isInteger(n) ? int(n) : fmt(n));
+    return head + `<dl class="facts four"><div><dt>${T('已解鎖', 'Unlocked')}</dt><dd>${got}<small> / ${list.length}</small></dd></div><div><dt>${T('分析紀錄', 'Analyses')}</dt><dd>${int(all.length)}</dd></div><div><dt>${T('不同的聲骸', 'Unique echoes')}</dt><dd>${int(echoes.length)}</dd></div><div><dt>${T('最高總分', 'Best score')}</dt><dd>${peak ? totalText(best) : '–'}${peak ? `<small> ${esc(roleName(peak.h.global.role))}</small>` : ''}</dd></div></dl>
+      <ul class="awards">${list.map(([zh, en, text, now, max]) => `<li class="${now >= max ? 'got' : ''}">${icon(now >= max ? 'medal' : 'lock')}<div><b>${T(zh, en)}</b><p>${text}</p><span class="b-bar"><i style="width:${Math.min(100, (now / max) * 100)}%"></i></span></div><span class="num">${now >= max ? T('完成', 'Done') : `${num(now)} / ${num(max)}`}</span></li>`).join('')}</ul>
+      <section class="gap"><div class="head"><h2>${T('最強的五顆聲骸', 'Your five best echoes')}</h2></div><div class="b-echoes">${echoes.slice(0, 5).map((x) => `<div class="own"><a class="b-row" href="#/c/${idOf(x.h)}/report">${avatar(x.h.global.role, 'b-av b-s')}${esc(roleName(x.h.global.role))}</a>${GZ.echoCard(x.e, x.r, x.i, false, x.w)}</div>`).join('')}</div></section>`;
   }
 
   /* ================= 成長曲線：同一個角色歷次上傳的總分 ================= */
@@ -161,8 +186,8 @@
 
   function change(e) {
     const { id, value, dataset } = e.target;
-    if (id === 'plan-def') setGoal('', +value); else if (id === 'plan-sort') view.sort = value; else if (dataset.goal) setGoal(dataset.goal, +value); else return false;
+    if (id === 'plan-def') setGoal('', +value); else if (id === 'plan-sort') view.sort = value; else if (id === 'plan-loose') Object.assign(view, { loose: e.target.checked, swaps: 6 }); else if (dataset.goal) setGoal(dataset.goal, +value); else return false;
     return true;
   }
-  GZ.plan = { page, swapsFor, trend, change, pairs, acts: { 'plan-more': () => { view.swaps += 12; }, weights: (b, item) => { if (item) editWeights(item); return false; } } };
+  GZ.plan = { page, awards, swapsFor, trend, change, pairs, acts: { 'plan-more': () => { view.swaps += 12; }, weights: (b, item) => { if (item) editWeights(item); return false; } } };
 })();
