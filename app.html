@@ -11,8 +11,8 @@
 <meta property="og:locale" content="zh_TW">
 <meta property="og:url" content="https://992851qaz-bot.github.io/-/app.html">
 <meta property="og:title" content="這顆聲骸，還要繼續開嗎？">
-<meta property="og:description" content="先猜猜看，再看 GAMEZH 手機版 App 怎麼回答。">
-<meta property="og:image" content="https://992851qaz-bot.github.io/-/img/app/og-app.jpg">
+<meta property="og:description" content="3 題測你會不會留錯聲骸。最後一題，很多人會被雙暴騙到。">
+<meta property="og:image" content="https://992851qaz-bot.github.io/-/img/app/og-app.jpg?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -21,8 +21,11 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&family=WDXL+Lubrifont+TC&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
+<link rel="preload" href="assets/fonts/wdxl-app.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+/* WDXL Lubrifont TC（SIL OFL 1.1），只含本頁用到的字；改文案後要重新產生 */
+@font-face{font-family:"WDXL Lubrifont TC";src:url(assets/fonts/wdxl-app.woff2) format("woff2");font-display:swap}
 :root{color-scheme:light;--ink:#1c0a0e;--red:#ff4d2e;--ice:#a5dcff;--lilac:#cdb8ff;--sun:#ffd53d;--pale:#fff4ee;--big:"WDXL Lubrifont TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;--pad:max(5vw,18px)}
 *{box-sizing:border-box;min-width:0;margin:0}
 html{scroll-behavior:smooth;overflow-x:clip}[hidden]{display:none!important}main{overflow-x:clip}
@@ -31,46 +34,51 @@ a{color:inherit;text-underline-offset:4px}img{max-width:100%;height:auto;display
 :focus-visible{outline:3px solid currentColor;outline-offset:3px}
 h1,h2,h3{font-family:var(--big);font-weight:400;line-height:1.06;text-wrap:balance}
 h2{font-size:clamp(44px,5.6vw,82px)}
-#wave{position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+#wave{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
 .go{display:inline-flex;align-items:center;min-height:54px;padding:0 28px;border:0;border-radius:99px;background:var(--ink);color:#fff;font-weight:700;text-decoration:none;cursor:pointer;transition:transform .2s}
 .go:hover{transform:translateY(-2px)}.go:disabled{opacity:.45;cursor:default;transform:none}
 
-nav{position:absolute;z-index:9;inset:0 0 auto;display:flex;align-items:center;gap:26px;padding:12px var(--pad);font-size:15px;font-weight:700}
+nav{position:absolute;z-index:8;inset:0 0 auto;display:flex;align-items:center;gap:26px;padding:12px var(--pad);font-size:15px;font-weight:700}
 nav a{text-decoration:none;display:flex;align-items:center;min-height:44px}nav a:hover{text-decoration:underline}
 nav .me{gap:10px;margin-right:auto}nav .me img{width:36px;border-radius:9px}
-nav .sign{padding:0 20px;border-radius:99px;background:var(--ink);color:#fff}
+nav{padding-right:calc(var(--pad) + 128px)}nav .sign{position:fixed;z-index:9;right:var(--pad);top:max(12px,env(safe-area-inset-top));padding:0 20px;border-radius:99px;background:var(--ink);color:#fff;box-shadow:0 0 0 2px #fff;transition:transform .3s,visibility .3s}nav .sign.away{transform:translateY(-80px);visibility:hidden}
 
 .hero{position:relative;height:100vh;height:100svh;min-height:620px;max-height:1100px}
-.hero .who{position:absolute;z-index:0;right:0;bottom:19%;width:min(44vw,68vh,600px);transform:scaleX(-1);-webkit-mask:linear-gradient(transparent,#000 14%);mask:linear-gradient(transparent,#000 14%)}
+
 .hero .say{position:absolute;z-index:3;left:var(--pad);top:max(92px,13vh);width:min(56vw,780px)}
 h1{font-size:min(8.6vw,14.6vh,132px);line-height:.98}
 .say p{max-width:25em;margin:22px 0 24px;font-size:clamp(17px,1.4vw,20px)}.say strong{display:block;font:400 clamp(30px,3vw,44px)/1.15 var(--big);margin-bottom:8px}
-#told{outline:0}.acts{display:flex;flex-wrap:wrap;gap:12px}.go.w{background:#fff;color:var(--ink)}
-.pk{position:absolute;z-index:3;left:0;top:0;text-align:center;line-height:1.25;font-size:15px;font-weight:700;white-space:nowrap}
-.pk b{display:block;font:400 clamp(24px,3vw,44px)/1 var(--big)}
+#quiz{outline:0}.say p b{display:block;font-size:15px}.pick{flex:1 1 210px;max-width:290px;border:0;border-radius:22px;background:#fff;color:var(--ink);padding:14px 20px;text-align:left;line-height:1.5;font-size:15px;cursor:pointer;transition:transform .2s}.pick:hover{transform:translateY(-3px)}.pick b{display:block;font:400 28px/1.15 var(--big)}.acts{display:flex;flex-wrap:wrap;gap:12px}.go.w{background:#fff;color:var(--ink)}
+#peaks{position:fixed;inset:0;z-index:2;pointer-events:none}
+.pk{position:absolute;z-index:3;left:0;top:0;text-align:center;line-height:1.25;font-size:14px;font-weight:700;white-space:nowrap;background:#fff;border-radius:14px;padding:7px 12px 6px}
+.pk b{display:block;font:400 clamp(22px,2.3vw,34px)/1 var(--big)}
 
-.story{position:relative;z-index:3;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8vw;padding:0 max(9vw,18px) 0 var(--pad)}
+.story{position:relative;z-index:3;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 6vw;max-width:1360px;margin:0 auto;padding:0 max(7vw,18px) 0 var(--pad)}
 .ch{min-height:112vh;display:flex;flex-direction:column;justify-content:center;padding-bottom:30vh}
 .ch p{max-width:23em;margin-top:22px;font-size:clamp(17px,1.5vw,20px)}
-.ch .num{font:400 clamp(70px,10vw,150px)/.9 var(--big);margin-top:26px;max-width:none}
+.ch .num{font:400 clamp(80px,10vw,146px)/.9 var(--big);margin-top:26px;max-width:none}
 .ch .num small{display:block;font:400 15px/1.5 "Noto Sans TC",sans-serif;margin-top:10px}
+.shotb{display:none}
 .pin{position:sticky;top:0;height:100vh;height:100svh;display:grid;align-content:center;justify-items:center;grid-column:2;grid-row:1/span 4}
-.phone{--s:.86;position:relative;box-sizing:content-box;width:calc(375px*var(--s));height:calc(780px*var(--s));border:9px solid var(--ink);border-radius:50px;overflow:hidden;background:#0b0e17;box-shadow:26px 30px 0 rgb(28 10 14/.16)}
+.phone{--s:.88;position:relative;box-sizing:content-box;width:calc(375px*var(--s));height:calc(780px*var(--s));border:9px solid var(--ink);border-radius:50px;overflow:hidden;background:#0b0e17;box-shadow:26px 30px 0 rgb(28 10 14/.16)}
 .phone img{width:100%;height:100%;object-fit:cover}
 .phone iframe{position:absolute;left:0;top:0;width:375px;height:780px;border:0;transform:scale(var(--s));transform-origin:0 0;opacity:0;transition:opacity .4s}
 .phone.on iframe{opacity:1}
 .phone button{position:absolute;inset:0;width:100%;border:0;background:none;cursor:pointer}.phone.play button{display:none}
 .pin small{margin-top:16px;font-size:14px}
 @media(min-width:801px) and (max-height:780px){.hero .say{top:76px}.say p{margin:12px 0 14px;font-size:16px;line-height:1.55}.say strong{font-size:28px;margin-bottom:2px}h1{font-size:min(8.6vw,13vh)}.ch{padding-bottom:30vh}.ch h2{font-size:min(5vw,9vh)}.ch .num{font-size:14vh;margin-top:14px}}
-@media(min-width:801px) and (max-height:830px){.phone{--s:.74}}
+@media(min-width:801px) and (max-height:890px){.phone{--s:.8}}
+@media(min-width:801px) and (max-height:800px){.phone{--s:.7}}
 @media(min-width:801px) and (max-height:700px){.phone{--s:.62}}
 
 .band{position:relative;z-index:4;padding:clamp(72px,10vw,150px) var(--pad)}
 .game{background:var(--ink);color:#fff}
 .game .top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px 6vw;align-items:end;margin-bottom:clamp(30px,5vw,64px)}
 .game .top p{max-width:28em}
-.game figure{margin:0 calc(var(--pad)*-1)}.game figure img{width:100%;height:auto}
-.game figcaption{padding:14px var(--pad) 0;font-size:14px;color:#d9c6c6}
+.game figure{max-width:min(1180px,125vh);margin:0 auto}.shot{position:relative;border-radius:26px;overflow:hidden}.shot img{width:100%}
+.shot .over{position:absolute;inset:0;clip-path:inset(0 0 100% 0);transition:clip-path 1.6s cubic-bezier(.4,0,.2,1)}.on .over{clip-path:inset(0)}
+.shot::after{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--sun);opacity:0;transition:top 1.6s cubic-bezier(.4,0,.2,1),opacity .3s 1.5s}.on .shot::after{top:100%}.wait .shot::after{opacity:1}
+.game figcaption{display:flex;flex-wrap:wrap;align-items:center;gap:12px 22px;padding-top:20px;font-size:14px;color:#d9c6c6}.game .go{background:var(--sun);color:var(--ink)}
 .tell{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px 5vw;margin-top:clamp(36px,5vw,64px);padding:0;list-style:none}
 .tell b{display:block;font:400 clamp(30px,3.2vw,44px)/1.1 var(--big);color:var(--sun);margin-bottom:8px}
 .real{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px 6vw;align-items:center;margin-top:clamp(60px,8vw,120px)}
@@ -79,7 +87,7 @@ h1{font-size:min(8.6vw,14.6vh,132px);line-height:.98}
 .more{background:var(--pale)}
 .more dl{margin-top:clamp(28px,4vw,56px)}
 .more dl div{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:4px 6vw;align-items:center;padding:20px var(--pad);margin:0 calc(var(--pad)*-1);transition:background-color .25s}
-.more dl div:nth-child(1):hover{background:var(--ice)}.more dl div:nth-child(2):hover{background:var(--sun)}.more dl div:nth-child(3):hover{background:var(--lilac)}.more dl div:nth-child(4):hover{background:var(--red)}.more dl div:nth-child(5):hover{background:var(--ice)}
+@media(hover:hover){.more dl div:hover{background:var(--ice)}}
 .more dt{font:400 clamp(36px,5.4vw,76px)/1.05 var(--big)}
 .safe{background:var(--ice)}
 .qa{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px 7vw;margin:clamp(30px,4vw,60px) 0 40px}
@@ -104,45 +112,39 @@ dialog iframe{width:100%;height:calc(100% - 56px);border:0;display:block}
 dialog button{width:100%;height:56px;border:0;background:var(--sun);color:var(--ink);font-weight:700}
 
 @media(max-width:800px){
- nav{gap:14px}nav a:not(.me,.sign){display:none}
+ nav{gap:14px}nav .sign{top:auto;left:0;right:0;bottom:0;justify-content:center;min-height:calc(54px + env(safe-area-inset-bottom));padding:0 0 env(safe-area-inset-bottom);border-radius:0;box-shadow:0 -1px 0 rgb(255 255 255/.25);font-size:17px}nav .sign.away{transform:translateY(110%)}footer{padding-bottom:84px}nav a:not(.me,.sign){display:none}
  .hero .say{top:76px;width:auto;right:var(--pad)}h1{font-size:min(15.6vw,10.5vh,80px)}
  .say p{margin:12px 0 16px;max-width:none;font-size:16px;line-height:1.6}
- .hero .who{right:-14vw;bottom:20%;width:min(62vw,31vh)}
- .pk{font-size:13px}
- .story{display:block;padding:0}
- .pin{height:100vh;height:100svh;align-content:end;overflow:hidden;pointer-events:none}
- .phone{--s:.8;margin-bottom:calc(-780px*.8 + 50svh);pointer-events:auto;box-shadow:none;border-width:8px}
- .pin small{order:-1;margin:0 0 8px;font-size:13px}
- .ch{position:relative;z-index:2;min-height:100vh;min-height:100svh;justify-content:flex-start;padding:76px var(--pad) 0;pointer-events:none}
- .ch:first-of-type{margin-top:-100vh;margin-top:-100svh}
- .ch h2{font-size:min(10.6vw,54px)}.ch p{margin-top:10px;font-size:16px;line-height:1.55}
- .ch .num{font-size:min(15vw,66px);margin-top:10px}.ch .num small{display:inline;margin-left:10px;font-size:14px}
+ .pk{font-size:12px;padding:5px 7px 4px;border-radius:10px}.pick{flex:1 1 40%;padding:10px 14px;font-size:13px;line-height:1.45}.pick b{font-size:22px}
+ .shot{border-radius:0;margin:0 calc(var(--pad)*-1)}
+ #wave,#peaks{position:absolute}
+ .story{display:block;padding:0}.pin{display:none}
+ .ch{min-height:0;display:block;padding:64px var(--pad) 72px}
+ .ch[data-scene=gear]{background:var(--sun)}.ch[data-scene=stats]{background:var(--ice)}.ch[data-scene=next]{background:var(--lilac)}.ch[data-scene=log]{background:var(--pale)}
+ .ch h2{font-size:min(11.4vw,56px)}.ch p{max-width:none;margin-top:14px;font-size:17px}
+ .ch .num{font-size:min(22vw,96px);margin-top:18px}
+ .shotb{display:block;width:min(78vw,330px);margin:30px auto 0;padding:0;border:0;background:none;cursor:pointer}
+ .shotb img{width:100%;border:8px solid var(--ink);border-radius:40px;background:#0b0e17}
+ .shotb span{display:inline-block;margin-top:14px;font-size:15px;text-decoration:underline;text-underline-offset:4px}
  .game .top,.real,.qa,.road,.join .two,.more dl div{grid-template-columns:minmax(0,1fr)}
  .tell{grid-template-columns:minmax(0,1fr);gap:22px}
 }
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}body,.phone iframe,.go{transition:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}body,.phone iframe,.go,.shot .over,.shot::after{transition:none}}
 </style>
 </head>
 <body>
-<canvas id="wave" aria-hidden="true"></canvas>
 <nav aria-label="主選單">
   <a class="me" href="./"><img src="icons/icon-192.png" alt="">GAMEZH</a>
-  <a href="#story">解決什麼</a><a href="#game">遊戲畫面</a><a href="#safe">常見疑問</a><a href="#next">未來方向</a><a href="20260828.html">網頁版</a>
+  <a href="#story">功能</a><a href="#game">遊戲畫面</a><a href="#safe">常見疑問</a><a href="#next">未來方向</a><a href="20260828.html">網頁版</a>
   <a class="sign" href="#join">報名試用</a>
 </nav>
 <main>
 <header class="hero" id="hero">
-  <img class="who" src="app-demo/heads/1311.webp" width="512" height="512" alt="心">
-  <div class="say">
-    <h1>這顆聲骸，<br>還要繼續開？</h1>
-    <div id="ask">
-      <p>COST 3、導電主詞條，要給心用。已經開了 3 孔，調諧器不多了。換作是你？</p>
-      <div class="acts"><button class="go" type="button" data-pick="go">繼續開</button><button class="go w" type="button" data-pick="stop">停手</button></div>
-    </div>
-    <div id="told" hidden tabindex="-1">
-      <p><strong></strong>前 3 孔的得分率只有 30.2%，開滿能到 A 級的機會約 5%。材料留給下一顆。</p>
-      <div class="acts"><a class="go" href="#join">讓 App 幫我看</a><a class="go w" href="#story">還能幫什麼</a></div>
-    </div>
+  <canvas id="wave" aria-hidden="true"></canvas>
+  <div class="say" id="quiz" tabindex="-1">
+    <h1 id="qTitle">這顆聲骸，<br>還要繼續開？</h1>
+    <p id="qText"><b>第 1 題，共 3 題</b>COST 3、導電主詞條，給心用。開了 3 孔，調諧器不多了，換作是你？</p>
+    <div class="acts" id="qActs"></div>
   </div>
   <div id="peaks" aria-hidden="true"></div>
 </header>
@@ -155,15 +157,18 @@ dialog button{width:100%;height:56px;border:0;background:var(--sun);color:var(--
     </div>
     <small id="hint">點手機可以自己操作，角色與配裝是範例</small>
   </div>
-  <article class="ch" data-scene="gear"><h2>練了一堆，<br>傷害還是不痛？</h2><p>可能是被其中一顆拖住了。App 把五顆排在一起比，最弱的標紅，換掉能多打多少也算給你看。</p><p class="num">+7.9%<small>範例：鎖暝只要換掉 5 號位</small></p></article>
-  <article class="ch" data-scene="stats"><h2>暴擊夠了嗎，<br>還要再堆？</h2><p>這位在戰鬥中已經溢出 3.1%，再堆就浪費了。改刷暴擊傷害，提升才明顯。</p><p class="num">+5.6%<small>範例：再多 15% 暴擊傷害</small></p></article>
-  <article class="ch" data-scene="next"><h2>星聲只夠一次，<br>抽命座還是武器？</h2><p>命座、武器、換聲骸放在同一張表比傷害。以這位來說，換一顆聲骸也有 +7.9%，還不用花星聲。</p><p class="num">+12.4%<small>範例：抽到 1 鏈</small></p></article>
-  <article class="ch" data-scene="log"><h2>背包滿了，<br>哪些可以餵？</h2><p>點開看過的聲骸都會留下答案：給誰換上、繼續開、值得頻整，或是當素材。餵掉之前先看一眼。</p><p class="num">PR 98<small>範例：贏過 98% 的新聲骸，要留</small></p></article>
+  <article class="ch" data-scene="gear"><h2>練了一堆，<br>傷害還是不痛？</h2><p>可能是被其中一顆拖住了。App 把五顆排在一起比，最弱的標紅，換掉能多打多少也算給你看。</p><p class="num">+7.9%<small>範例：鎖暝只要換掉 5 號位</small></p><button class="shotb" type="button"><img src="img/app/scene-gear.webp" width="750" height="1560" loading="lazy" alt="App 畫面：五顆聲骸並排，5 號位最弱"><span>點畫面自己操作</span></button></article>
+  <article class="ch" data-scene="stats"><h2>暴擊夠了嗎，<br>還要再堆？</h2><p>這位在戰鬥中已經溢出 3.1%，再堆就浪費了。改刷暴擊傷害，提升才明顯。</p><p class="num">+5.6%<small>範例：再多 15% 暴擊傷害</small></p><button class="shotb" type="button"><img src="img/app/scene-stats.webp" width="750" height="1560" loading="lazy" alt="App 畫面：現在最該刷暴擊傷害"><span>點畫面自己操作</span></button></article>
+  <article class="ch" data-scene="next"><h2>星聲只夠一次，<br>抽命座還是武器？</h2><p>命座、武器、換聲骸放在同一張表比傷害。以這位來說，換一顆聲骸也有 +7.9%，還不用花星聲。</p><p class="num">+12.4%<small>範例：抽到 1 鏈</small></p><button class="shotb" type="button"><img src="img/app/scene-next.webp" width="750" height="1560" loading="lazy" alt="App 畫面：抽命座、換聲骸、疊武器的傷害比較"><span>點畫面自己操作</span></button></article>
+  <article class="ch" data-scene="log"><h2>背包滿了，<br>哪些可以餵？</h2><p>點開看過的聲骸都會留下答案：給誰換上、繼續開、值得頻整，或是當素材。餵掉之前先看一眼。</p><p class="num">PR 98<small>範例：贏過 98% 的新聲骸，要留</small></p><button class="shotb" type="button"><img src="img/app/scene-log.webp" width="750" height="1560" loading="lazy" alt="App 畫面：聲骸紀錄，這顆給鎖暝換上，傷害 +13.6%"><span>點畫面自己操作</span></button></article>
 </section>
 
 <section class="band game" id="game">
   <div class="top"><h2>不用打字，<br>也不用一張張截圖</h2><p>評分工具最煩的是要自己輸入詞條。這個 App 會直接讀畫面，答案就標在你正在看的那顆旁邊。</p></div>
-  <figure><img src="img/app/app_immersive.webp" width="1376" height="757" loading="lazy" alt="沉浸式分析：解形煞 15.1 分、PR 70，建議不要繼續強化"><figcaption>畫面為示意</figcaption></figure>
+  <figure id="scan">
+    <div class="shot"><img src="img/app/app_immersive_off.webp" width="1376" height="757" loading="lazy" alt="遊戲裡的聲骸畫面，沒有任何評分"><img class="over" src="img/app/app_immersive.webp" width="1376" height="757" loading="lazy" alt="同一個畫面打開 App 後：15.1 分、PR 70，建議不要繼續強化"></div>
+    <figcaption><button class="go" type="button" id="flip" aria-pressed="true">關掉 App 看看</button><span>畫面為示意，關閉的畫面是把標示修掉做成的</span></figcaption>
+  </figure>
   <ol class="tell">
     <li><b>選角色</b>在 App 選好要配裝的角色，按「開始沉浸式」。</li>
     <li><b>回遊戲點開聲骸</b>平常怎麼看就怎麼看，不用切換 App。</li>
@@ -244,14 +249,34 @@ const small = matchMedia('(max-width:800px)');
 
 /* 聲波地形：高度都來自 App 示範裡的數值 */
 const SLOTS = [39.4, 33.2, 31.4, 28.2, 13.2];
-const HOLES = [['+2.5', '攻擊 40', .32], ['無效', '重擊 7.9%', .05], ['+7.8', '暴擊 6.9%', 1], ['?', '第 4 孔'], ['?', '第 5 孔']];
 const bell = (x, m, w) => Math.exp(-(((x - m) / w) ** 2));
-let now = 0, open = 1;   // open：還沒開的兩孔晃動的幅度，答完就停下來
-const tall = (i) => HOLES[i][2] ?? .14 + open * (.3 + .26 * Math.sin(now * 1.1 + i * 2.2));
+/* 三題的答案都是 App 對示範資料的真實判斷。孔位：[詞條, 答題前, 答題後, 高度]，沒有高度就是還沒開 */
+const Q = [
+  { t: ['這顆聲骸，', '還要繼續開？'], who: 1311, x: [.1, .3, .5, .7, .9], ok: 1, pick: ['繼續開', '停手'],
+    p: 'COST 3、導電主詞條，給心用。開了 3 孔，調諧器不多了，換作是你？',
+    holes: [['攻擊', '40', '+2.5', .32], ['重擊傷害', '7.9%', '無效', .1], ['暴擊', '6.9%', '+7.8', 1], ['第 4 孔', '?', '?'], ['第 5 孔', '?', '?']],
+    a: 'App 建議停手', why: '有暴擊很誘人，但前 3 孔的得分率只有 30.2%，開滿能到 A 級的機會約 5%。' },
+  { t: ['那這顆呢？', '只開了 2 孔'], who: 1311, x: [.1, .3, .5, .7, .9], ok: 0, pick: ['繼續開', '停手'],
+    p: '一樣是 COST 3、導電主詞條，給心用。後面 3 孔還不知道會開出什麼。',
+    holes: [['暴擊', '7.5%', '7.5%', .5], ['暴擊傷害', '15%', '15%', .62], ['第 3 孔', '?', '?'], ['第 4 孔', '?', '?'], ['第 5 孔', '?', '?']],
+    a: 'App 說值得開', why: '就算後面 3 孔手氣差，算下來也幾乎一定贏過心現在身上那顆。' },
+  { t: ['都有雙暴，', '換哪一顆？'], who: 1312, x: [.28, .7], wide: [.52, .82], ok: 1, pick: null,
+    p: '給鎖暝用，主詞條和套裝都一樣，兩顆都開滿了。哪顆傷害比較高？',
+    cards: [['雙暴全滿', '暴擊 10.5、暴傷 21，其他是防禦%、生命%、防禦'], ['雙暴普通', '暴擊 7.5、暴傷 16.2，其他是攻擊%、普攻、防禦']],
+    holes: [['雙暴全滿', '?', '+8.3%'], ['雙暴普通', '?', '+13.6%']], end: [.61, 1],
+    a: '雙暴普通的贏了', why: '傷害多 13.6%，雙暴全滿那顆只多 8.3%。攻擊和普攻補上來的，比滿值雙暴還多。' },
+];
+let now = 0, open = 1, at = 0, done = false, right = 0;
+const spot = (i) => ((!small.matches && Q[at].wide) || Q[at].x)[i] || 0;
+const tall = (i) => {
+  const q = Q[at], h = q.holes[i]; if (!h) return 0;
+  const wob = open * (.3 + .26 * Math.sin(now * 1.1 + i * 2.2));
+  return h[3] ?? (q.end ? q.end[i] * (1 - open) + wob : .14 + wob);
+};
 const row = (f) => (x) => { let s = 0; for (let i = 0; i < 5; i++) s += f(i) * bell(x, .1 + i * .2, .052); return s; };
 const CHAIN = [.07, .1, .16, .23, .29, .31, 1];   // 0 到 6 鏈的走勢
 const SHAPES = {
-  hero: row(tall), gear: row((i) => SLOTS[i] / 42),
+  hero: (x) => { let v = 0; for (let i = 0; i < Q[at].x.length; i++) v += tall(i) * bell(x, spot(i), Q[at].end ? (small.matches ? .1 : .075) : .052); return v; }, gear: row((i) => SLOTS[i] / 42),
   stats: (x) => [5.6, 3.3, 2.2, 1.6].reduce((s, v, i) => s + v / 5.6 * .85 * Math.exp(-(((x - .125 - i * .25) / .1) ** 6)), 0),
   next: (x) => { const p = x * 6, i = Math.min(5, p | 0), t = p - i, e = t * t * (3 - 2 * t); return CHAIN[i] + (CHAIN[i + 1] - CHAIN[i]) * e; },
   log: (x) => bell(x, .36, x < .36 ? .17 : .24),
@@ -261,36 +286,86 @@ const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), css = 
 const PTS = 180, ROWS = 20, cv = $('wave'), g = cv.getContext('2d');
 let W = 0, H = 0, openTo = 1, scene = 'hero', cur = null, bg = rgb('#ff4d2e'), ln = rgb('#ffffff'), raf = 0;
 
-const peaks = HOLES.map(([v, t]) => {
-  const d = document.createElement('div'), b = document.createElement('b');
-  d.className = 'pk'; b.textContent = v; d.append(b, t); $('peaks').append(d); return d;
+const peaks = Q[0].holes.map(() => {
+  const d = document.createElement('div'); d.className = 'pk'; d.append(document.createElement('b'), ''); $('peaks').append(d); return d;
 });
-document.querySelectorAll('[data-pick]').forEach((b) => b.onclick = () => {
-  $('told').querySelector('strong').textContent = b.dataset.pick === 'stop' ? '眼光不錯，App 也建議停手' : '先等等，App 建議停手';
-  $('ask').hidden = true; $('told').hidden = false; $('told').focus({ preventScroll: true }); openTo = 0; wake();
+const tag = () => peaks.forEach((d, i) => {
+  const h = Q[at].holes[i]; d.hidden = !h; if (h) { d.firstChild.textContent = h[done ? 2 : 1]; d.lastChild.textContent = h[0]; }
 });
+const el = (n, c, t, f) => { const e = document.createElement(n); e.className = c; e.textContent = t; if (f) e.onclick = f; return e; };
+const text = (head, body, strong) => { const b = document.createElement(strong ? 'strong' : 'b'); b.textContent = head; $('qText').replaceChildren(b, body); };
+function ask(i) {
+  const q = Q[at = i]; done = false; openTo = 1;
+  $('qTitle').replaceChildren(q.t[0], document.createElement('br'), q.t[1]);
+  text(`第 ${i + 1} 題，共 3 題`, q.p);
+  setFace(q.who);
+  $('qActs').replaceChildren(...(q.pick ? q.pick.map((t, k) => el('button', k ? 'go w' : 'go', t, () => tell(k)))
+    : q.cards.map(([t, d], k) => { const b = el('button', 'pick', '', () => tell(k)); b.append(el('b', '', t), d); return b; })));
+  tag(); wake();
+}
+function tell(k) {
+  const q = Q[at], hit = k === q.ok; done = true; openTo = 0; if (hit) right++;
+  text((hit ? '答對了，' : '可惜，') + q.a, q.why, true);
+  $('qActs').replaceChildren(at < 2 ? el('button', 'go', '下一題', () => { ask(at + 1); $('quiz').focus({ preventScroll: true }); }) : el('button', 'go', '看我的成績', score));
+  tag(); $('quiz').focus({ preventScroll: true }); wake();
+}
+function score() {
+  $('qTitle').replaceChildren(`3 題對 ${right} 題`);
+  text(['這些坑，大家都踩過', '有些聲骸真的很會騙', '眼光很準，就差一點', '你就是人體評分器'][right], '背包裡還有幾百顆要判斷。讓 App 直接把答案標在遊戲畫面上，不用每顆都自己猜。', true);
+  const join = el('a', 'go', '報名搶先試用'); join.href = '#join';
+  $('qActs').replaceChildren(join, el('button', 'go w', '考考朋友', share)); $('quiz').focus({ preventScroll: true });
+}
+async function share(e) {
+  const b = e.currentTarget, url = 'https://992851qaz-bot.github.io/-/app.html', t = `鳴潮聲骸測驗，我 3 題對 ${right} 題。你會不會被雙暴騙到？`;
+  try { if (navigator.share) await navigator.share({ text: t, url }); else { await navigator.clipboard.writeText(t + '\n' + url); b.textContent = '已複製，去貼給朋友'; } }
+  catch (x) { if (x.name !== 'AbortError') b.textContent = '複製失敗，請直接複製網址'; }
+}
 
+/* 角色先做成上緣淡出的圖，再畫到波浪後面；換角色時從波浪下升起 */
+const faces = {}; let face = null, rise = 0;
+function setFace(n) {
+  if (face && face.n === n) return;
+  const use = (c) => { face = { n, c }; rise = still ? 1 : 0; wake(); };
+  if (faces[n]) return use(faces[n]);
+  const im = new Image();
+  im.onload = () => {
+    const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 512;
+    x.translate(512, 0); x.scale(-1, 1); x.drawImage(im, 0, 0, 512, 512); x.setTransform(1, 0, 0, 1, 0, 0);
+    x.globalCompositeOperation = 'destination-in';
+    const f = x.createLinearGradient(0, 0, 0, 70); f.addColorStop(0, 'transparent'); f.addColorStop(1, '#000'); x.fillStyle = f; x.fillRect(0, 0, 512, 512);
+    faces[n] = c; if (Q[at].who === n) use(c);
+  };
+  im.src = `app-demo/heads/${n}.webp`;
+}
 function size() {
-  const d = Math.min(devicePixelRatio || 1, 2); W = document.documentElement.clientWidth; H = cv.clientHeight;
+  const d = Math.min(devicePixelRatio || 1, 2), w = document.documentElement.clientWidth, h = cv.clientHeight;
+  if (w === W && h === H) return;   // 網址列收合時不重設，才不會閃
+  W = w; H = h;
   cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0); g.lineJoin = 'round'; wake();
 }
 function frame(t) {
   raf = 0;
-  const gone = $('game').getBoundingClientRect().top <= 0;
+  const gone = (small.matches ? $('story') : $('game')).getBoundingClientRect().top <= 0;
   const k = still ? 1 : .07, want = SHAPES[scene];
   now = still ? 0 : t / 1000; open += (openTo - open) * k;
   cur = cur || Array.from({ length: PTS + 1 }, (_, i) => want(i / PTS));
   for (let i = 0; i <= PTS; i++) cur[i] += (want(i / PTS) - cur[i]) * k;
   const [b, l] = LOOK[scene].map(rgb);
   for (let i = 0; i < 3; i++) { bg[i] += (b[i] - bg[i]) * k; ln[i] += (l[i] - ln[i]) * k; }
+  rise += (1 - rise) * (still ? 1 : .09);
   draw(still ? 0 : t / 1000);
   if (!gone && !still && !document.hidden) wake();
 }
 function draw(t) {
   g.clearRect(0, 0, W, H);
-  const hero = scene === 'hero', base = H * (hero ? .81 : .8), gap = H * .19 / ROWS, amp = H * (small.matches ? .15 : hero ? .19 : .15);
+  const hero = scene === 'hero', base = H * (hero ? .81 : .88), gap = H * (hero ? .19 : .12) / ROWS, amp = H * (small.matches ? .15 : hero ? .19 : .13);
   const fill = css(bg), dark = css(bg.map((c, i) => c * (hero || scene === 'gear' ? [.86, .66, .66][i] : .93)));
   const grd = g.createLinearGradient(0, base, 0, H); grd.addColorStop(0, fill); grd.addColorStop(1, dark);
+  const down = small.matches ? 0 : Math.min(1, scrollY / (H * .55));   // 電腦版往下捲時角色沉到波浪後面
+  if (face && down < 1) {
+    const z = small.matches ? Math.min(W * .62, H * .33) : Math.min(W * .42, H * .7, 580);
+    g.drawImage(face.c, W - z * (small.matches ? .86 : 1), base + gap * 2 - z + (1 - rise + down) * z * 1.05, z, z);
+  }
   for (let r = 0; r < ROWS; r++) {
     const y = base + r * gap, a = amp * (1 - r / ROWS) ** 1.5, sh = Math.sin(r * .5 + t * .5) * .004 * r;
     const line = new Path2D();
@@ -303,9 +378,11 @@ function draw(t) {
     g.fillStyle = grd; g.fill(area);
     g.strokeStyle = css(ln); g.globalAlpha = (r ? .75 - r * .028 : 1); g.lineWidth = r ? 1.3 : 3; g.stroke(line); g.globalAlpha = 1;
   }
+  $('peaks').style.opacity = 1 - Math.min(1, down * 3);
   if (hero) peaks.forEach((b, i) => {
-    const x = (.1 + i * .2) * W, y = base - cur[Math.round((.1 + i * .2) * PTS)] * amp;
-    b.style.transform = `translate(${x}px,${y - 12}px) translate(-50%,-100%)`;
+    const x = spot(i) * W, y = base - cur[Math.round(spot(i) * PTS)] * amp;
+    const under = spot(i) > .6;   // 右側是角色，標籤放波峰下面才不會擋臉
+    b.style.transform = `translate(${x}px,${y + (under ? 12 : -12)}px) translate(-50%,${under ? 0 : -100}%)`;
   });
 }
 const wake = () => { if (!raf) raf = requestAnimationFrame(frame); };
@@ -321,7 +398,7 @@ function load() {
   phone.insertBefore(fr, $('cover'));
 }
 function go(s) {
-  if (s === scene) return;
+  if (s === scene || small.matches) return;
   scene = s; document.body.style.backgroundColor = LOOK[s][0];
   document.querySelector('meta[name=theme-color]').content = LOOK[s][0];
   $('peaks').hidden = s !== 'hero'; wake();
@@ -332,11 +409,12 @@ addEventListener('message', (e) => {
   if (e.data.gzDemo === 'immersive') { $('full').close(); setTimeout(() => $('game').scrollIntoView(), 900); }
   if (fr && e.source === fr.contentWindow && e.data.gzDemo === 'ready') { ready = true; phone.classList.add('on'); send({ scene: scene === 'hero' ? 'gear' : scene }); }
 });
-$('cover').onclick = () => {
-  if (small.matches) {
+const full = () => {
     const f = document.createElement('iframe'); f.src = 'app-demo/index.html'; f.title = '手機版 App 示範';
-    $('full').querySelector('iframe')?.remove(); $('full').prepend(f); $('full').showModal(); return;
-  }
+    $('full').querySelector('iframe')?.remove(); $('full').prepend(f); $('full').showModal();
+};
+document.querySelectorAll('.shotb').forEach((b) => b.onclick = full);
+$('cover').onclick = () => {
   load(); send({ stop: 1 }); fr.inert = false; phone.classList.add('play'); $('hint').textContent = '現在可以隨意點，繼續往下捲會換下一個重點';
 };
 $('shut').onclick = () => $('full').close();
@@ -344,8 +422,14 @@ $('full').addEventListener('close', () => $('full').querySelector('iframe')?.rem
 const mid = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) go(e.target.dataset.scene || 'hero'); }), { rootMargin: '-50% 0px -50% 0px' });
 [$('hero'), ...arts].forEach((e) => mid.observe(e));
 new IntersectionObserver((e) => send({ pause: !e[0].isIntersecting })).observe(phone);
-addEventListener('load', () => setTimeout(load, 1200));
-size();
+addEventListener('load', () => setTimeout(() => small.matches || load(), 1200));
+ask(0); size();
+const scan = $('scan'), flip = (on) => { scan.className = on ? 'on wait' : ''; setTimeout(() => scan.classList.remove('wait'), 1700); $('flip').textContent = on ? '關掉 App 看看' : '打開 App'; $('flip').setAttribute('aria-pressed', on); };
+$('flip').onclick = () => flip(!scan.classList.contains('on'));
+new IntersectionObserver((e, me) => { if (e[0].isIntersecting) { me.disconnect(); flip(true); } }, { threshold: .4 }).observe(scan);
+const near = new Set(), sign = document.querySelector('.sign');
+const hide = new IntersectionObserver((es) => { es.forEach((e) => near[e.isIntersecting ? 'add' : 'delete'](e.target.id)); sign.classList.toggle('away', near.has('join') || (small.matches && near.has('hero'))); });
+hide.observe($('join')); hide.observe($('hero'));
 
 /* 測試者報名：和首頁用同一個後端 */
 const API = 'https://www.992851qaz.workers.dev/api/tester', form = $('testerForm'), btn = $('ttSend');
