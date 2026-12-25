@@ -22,10 +22,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
-<link rel="preload" href="assets/fonts/wdxl-app.woff2?v=3" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/wdxl-app.woff2?v=4" as="font" type="font/woff2" crossorigin>
 <style>
 /* WDXL Lubrifont TC（SIL OFL 1.1），只含本頁用到的字；改文案後要重新產生 */
-@font-face{font-family:"WDXL Lubrifont TC";src:url(assets/fonts/wdxl-app.woff2?v=3) format("woff2");font-display:swap}
+@font-face{font-family:"WDXL Lubrifont TC";src:url(assets/fonts/wdxl-app.woff2?v=4) format("woff2");font-display:swap}
 :root{color-scheme:light;--ink:#1c0a0e;--red:#ff4d2e;--ice:#a5dcff;--lilac:#cdb8ff;--sun:#ffd53d;--pale:#fff4ee;--big:"WDXL Lubrifont TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;--pad:max(5vw,18px)}
 *{box-sizing:border-box;min-width:0;margin:0}
 html{scroll-behavior:smooth;overflow-x:clip}[hidden]{display:none!important}main{overflow-x:clip}
@@ -85,7 +85,7 @@ h1{font-size:min(8.6vw,14.6vh,132px);line-height:.98}
 .real img{border-radius:20px;height:auto}.real h3{font-size:clamp(34px,4vw,56px);margin-bottom:14px}
 
 .who{background:var(--pale)}.who .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:56px 7vw;margin-top:clamp(36px,5vw,70px)}.who article{display:flex;flex-direction:column;align-items:flex-start;border-top:5px solid var(--ink);padding-top:22px}.who h3{font-size:clamp(32px,3.2vw,46px);margin-bottom:14px}.who p{max-width:30em}.who .big{font:400 clamp(44px,5vw,76px)/1.1 var(--big);color:#c4161f;margin:26px 0}.who article+article .big{color:#6b4300}.who .big small{display:block;font:400 15px/1.6 "Noto Sans TC",sans-serif;color:var(--ink);margin-top:10px}.who .go{margin-top:auto}.who .own{margin-top:14px;font-size:15px}
-.more{background:var(--pale)}
+.more{background:var(--pale)}p.live{margin-top:22px;max-width:40em}.pin .live{margin-top:8px;padding:5px 14px;border-radius:99px;background:var(--ink);color:#fff}
 .tries{list-style:none;margin:clamp(28px,4vw,56px) calc(var(--pad)*-1) 0;padding:0}
 .tries button{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) auto;gap:4px 4vw;align-items:center;width:100%;min-height:64px;padding:18px var(--pad);border:0;background:none;text-align:left;cursor:pointer;transition:background-color .25s}
 @media(hover:hover){.tries button:hover{background:var(--ice)}}
@@ -167,6 +167,7 @@ dialog button{width:100%;height:56px;border:0;background:var(--sun);color:var(--
       <button type="button" id="cover" aria-label="自己操作 App 示範"></button>
     </div>
     <small id="hint">點手機可以自己操作，角色與配裝是範例</small>
+    <small class="live">App 持續優化中，介面和功能一切以手機實機為準</small>
   </div>
   <article class="ch" data-scene="gear"><h2>練了一堆，<br>傷害還是不痛？</h2><p>可能是被其中一顆拖住了。App 把五顆排在一起比，最弱的標紅，換掉能多打多少也算給你看。</p><p class="num">+7.9%<small>範例：鎖暝只要換掉 5 號位</small></p><button class="shotb" type="button"><img src="img/app/scene-gear.webp" width="750" height="1560" loading="lazy" alt="App 畫面：五顆聲骸並排，5 號位最弱"><span>點畫面自己操作</span></button></article>
   <article class="ch" data-scene="stats"><h2>暴擊夠了嗎，<br>還要再堆？</h2><p>這位在戰鬥中已經溢出 3.1%，再堆就浪費了。改刷暴擊傷害，提升才明顯。</p><p class="num">+5.6%<small>範例：再多 15% 暴擊傷害</small></p><button class="shotb" type="button"><img src="img/app/scene-stats.webp" width="750" height="1560" loading="lazy" alt="App 畫面：現在最該刷暴擊傷害"><span>點畫面自己操作</span></button></article>
@@ -190,6 +191,7 @@ dialog button{width:100%;height:56px;border:0;background:var(--sun);color:var(--
 
 <section class="band more" id="more">
   <h2>每個功能，<br>都能先玩一遍</h2>
+  <p class="live"><b>App 持續優化中，介面和功能一切以手機實機為準。</b>配隊、抽卡分析和新版出圖從 2.6.0 版開始提供。</p>
   <ul class="tries">
     <li><button type="button" data-try="tour"><b>沉浸式怎麼用</b><span>從開始到關閉，三段動畫看完就會。</span><i>看示範</i></button></li>
     <li><button type="button" data-try="photo"><b>PS5 拍照評分</b><span>在電視或電腦上玩也行，用手機拍下螢幕就能評分。</span><i>看示範</i></button></li>
@@ -197,10 +199,12 @@ dialog button{width:100%;height:56px;border:0;background:var(--sun);color:var(--
     <li><button type="button" data-try="log"><b>聲骸紀錄</b><span>看過的都留著：給誰換上、值得繼續開，還是當素材。</span><i>看示範</i></button></li>
     <li><button type="button" data-try="fix"><b>頻整建議</b><span>哪顆值得洗、鎖哪兩條、平均要花幾個。</span><i>看示範</i></button></li>
     <li><button type="button" data-try="luck"><b>開調統計</b><span>每一孔都記下來，看你的手氣比平均好還是差。</span><i>看示範</i></button></li>
+    <li><button type="button" data-try="teams"><b>配隊</b><span>點空格選人，缺誰、先練誰直接寫出來，還能記分數。</span><i>看示範</i></button></li>
+    <li><button type="button" data-try="gacha"><b>抽卡分析</b><span>墊了幾抽、會不會歪、手氣贏過多少人。紀錄只存在手機。</span><i>看示範</i></button></li>
     <li><button type="button" data-try="star"><b>星聲計算</b><span>下池前先算手上的星聲夠抽幾次，還能模擬抽卡。</span><i>看示範</i></button></li>
     <li><button type="button" data-try="rank"><b>查排行</b><span>看別人同一隻角色怎麼配，也知道自己在哪裡。</span><i>看示範</i></button></li>
     <li><button type="button" data-try="guide"><b>角色攻略</b><span>套裝、主詞條、面板目標和隊友，一位一頁。</span><i>看示範</i></button></li>
-    <li><button type="button" data-try="share"><b>出圖分享</b><span>全角色展示牆、排行榜，圖上不會有 UID。</span><i>看示範</i></button></li>
+    <li><button type="button" data-try="share"><b>出圖分享</b><span>聲紋卡、斜切牆、大合照，抽卡和開調也能出圖，圖上不會有 UID。</span><i>看示範</i></button></li>
   </ul>
   <p class="also">評分可以切換 WWUID 的 50 分制或 GAMEZH 的 125 分制。紀錄能備份，換手機不用重看一遍；雲端備份預設關閉，要不要傳由你決定。</p>
 </section>
