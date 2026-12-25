@@ -10,9 +10,9 @@
 <meta property="og:site_name" content="GAMEZH 鳴潮工具箱">
 <meta property="og:locale" content="zh_TW">
 <meta property="og:url" content="https://992851qaz-bot.github.io/-/app.html">
-<meta property="og:title" content="這顆聲骸，還要繼續開嗎？">
-<meta property="og:description" content="3 題測你會不會留錯聲骸。最後一題，很多人會被雙暴騙到。">
-<meta property="og:image" content="https://992851qaz-bot.github.io/-/img/app/og-app.jpg?v=2">
+<meta property="og:title" content="鳴潮聲骸評分 App｜Android 手機版">
+<meta property="og:description" content="在遊戲裡點開聲骸，分數和該不該繼續開直接標在旁邊。免費、無廣告，先玩示範再報名。">
+<meta property="og:image" content="https://992851qaz-bot.github.io/-/img/app/og-app.jpg?v=3">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -22,10 +22,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
-<link rel="preload" href="assets/fonts/wdxl-app.woff2?v=2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/wdxl-app.woff2?v=3" as="font" type="font/woff2" crossorigin>
 <style>
 /* WDXL Lubrifont TC（SIL OFL 1.1），只含本頁用到的字；改文案後要重新產生 */
-@font-face{font-family:"WDXL Lubrifont TC";src:url(assets/fonts/wdxl-app.woff2?v=2) format("woff2");font-display:swap}
+@font-face{font-family:"WDXL Lubrifont TC";src:url(assets/fonts/wdxl-app.woff2?v=3) format("woff2");font-display:swap}
 :root{color-scheme:light;--ink:#1c0a0e;--red:#ff4d2e;--ice:#a5dcff;--lilac:#cdb8ff;--sun:#ffd53d;--pale:#fff4ee;--big:"WDXL Lubrifont TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;--pad:max(5vw,18px)}
 *{box-sizing:border-box;min-width:0;margin:0}
 html{scroll-behavior:smooth;overflow-x:clip}[hidden]{display:none!important}main{overflow-x:clip}
@@ -84,6 +84,7 @@ h1{font-size:min(8.6vw,14.6vh,132px);line-height:.98}
 .real{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px 6vw;align-items:center;margin-top:clamp(60px,8vw,120px)}
 .real img{border-radius:20px;height:auto}.real h3{font-size:clamp(34px,4vw,56px);margin-bottom:14px}
 
+.who{background:var(--pale)}.who .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:56px 7vw;margin-top:clamp(36px,5vw,70px)}.who article{display:flex;flex-direction:column;align-items:flex-start;border-top:5px solid var(--ink);padding-top:22px}.who h3{font-size:clamp(32px,3.2vw,46px);margin-bottom:14px}.who p{max-width:30em}.who .big{font:400 clamp(44px,5vw,76px)/1.1 var(--big);color:#c4161f;margin:26px 0}.who article+article .big{color:#6b4300}.who .big small{display:block;font:400 15px/1.6 "Noto Sans TC",sans-serif;color:var(--ink);margin-top:10px}.who .go{margin-top:auto}.who .own{margin-top:14px;font-size:15px}
 .more{background:var(--pale)}
 .tries{list-style:none;margin:clamp(28px,4vw,56px) calc(var(--pad)*-1) 0;padding:0}
 .tries button{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) auto;gap:4px 4vw;align-items:center;width:100%;min-height:64px;padding:18px var(--pad);border:0;background:none;text-align:left;cursor:pointer;transition:background-color .25s}
@@ -127,7 +128,7 @@ dialog button{width:100%;height:56px;border:0;background:var(--sun);color:var(--
  .shotb{display:block;width:min(78vw,330px);margin:30px auto 0;padding:0;border:0;background:none;cursor:pointer}
  .shotb img{width:100%;border:8px solid var(--ink);border-radius:40px;background:#0b0e17}
  .shotb span{display:inline-block;margin-top:14px;font-size:15px;text-decoration:underline;text-underline-offset:4px}
- .game .top,.real,.qa,.road,.join .two{grid-template-columns:minmax(0,1fr)}
+ .game .top,.real,.qa,.road,.who .two,.join .two{grid-template-columns:minmax(0,1fr)}
  .tries button{grid-template-columns:minmax(0,1fr) auto}.tries span{grid-row:2;grid-column:1/3}
  .tell{grid-template-columns:minmax(0,1fr);gap:22px}
 }
@@ -150,6 +151,14 @@ dialog button{width:100%;height:56px;border:0;background:var(--sun);color:var(--
   </div>
   <div id="peaks" aria-hidden="true"></div>
 </header>
+
+<section class="band who" id="who">
+  <h2>新手少走冤枉路，<br>老手少花頻整器</h2>
+  <div class="two">
+    <article><h3>看不懂詞條？</h3><p>不用背公式。點開聲骸，有用的標綠色，沒用的寫「無效」，最後給你一句話：繼續開，還是停手。</p><p class="big">停手，別再開<small>範例：給心用的 COST 3，開滿到 A 級的機會只有 5.1%</small></p><button class="go" type="button" data-try="tour">看新手怎麼用</button></article>
+    <article><h3>心裡有公式，<br>頻整器還是難算？</h3><p>分數你自己會看。難的是鎖哪兩條、要洗幾次、會不會虧。App 用機率算給你，預估要花超過 3 個，就叫你先收著。</p><p class="big">值得頻整<small>範例：雙暴全滿、其他歪掉的 COST 1。鎖雙暴洗一次，94% 會變好，到 S 級平均花 1.8 個</small></p><button class="go" type="button" data-try="fix">看頻整怎麼算</button><p class="own">和你的公式不一樣？權重可以自己改。</p></article>
+  </div>
+</section>
 
 <section class="story" id="story" aria-label="App 功能">
   <div class="pin">
@@ -186,6 +195,7 @@ dialog button{width:100%;height:56px;border:0;background:var(--sun);color:var(--
     <li><button type="button" data-try="photo"><b>PS5 拍照評分</b><span>在電視或電腦上玩也行，用手機拍下螢幕就能評分。</span><i>看示範</i></button></li>
     <li><button type="button" data-try="manual"><b>手動評分</b><span>不想開擷取畫面，自己選詞條也能馬上算。</span><i>看示範</i></button></li>
     <li><button type="button" data-try="log"><b>聲骸紀錄</b><span>看過的都留著：給誰換上、值得繼續開，還是當素材。</span><i>看示範</i></button></li>
+    <li><button type="button" data-try="fix"><b>頻整建議</b><span>哪顆值得洗、鎖哪兩條、平均要花幾個。</span><i>看示範</i></button></li>
     <li><button type="button" data-try="luck"><b>開調統計</b><span>每一孔都記下來，看你的手氣比平均好還是差。</span><i>看示範</i></button></li>
     <li><button type="button" data-try="star"><b>星聲計算</b><span>下池前先算手上的星聲夠抽幾次，還能模擬抽卡。</span><i>看示範</i></button></li>
     <li><button type="button" data-try="rank"><b>查排行</b><span>看別人同一隻角色怎麼配，也知道自己在哪裡。</span><i>看示範</i></button></li>
@@ -245,7 +255,7 @@ dialog button{width:100%;height:56px;border:0;background:var(--sun);color:var(--
 </main>
 <footer>
   <div><a href="./">GAMEZH 首頁</a><a href="20260828.html">網頁版分析儀</a><a href="exe.html">電腦版軟體</a><a href="privacy.html">隱私權政策</a><a href="https://discord.gg/WWewHKwMwa">Discord</a></div>
-  <p>GAMEZH 是玩家自製的非官方工具。《鳴潮》與角色圖像的權利屬於庫洛遊戲。</p>
+  <p>GAMEZH 是玩家自製的非官方工具。《鳴潮》與角色圖像的權利屬於庫洛遊戲。分享圖的 Android 機器人依據 Google 創作並分享的作品重製，按創用 CC 姓名標示 3.0 授權使用。</p>
 </footer>
 <dialog id="full" aria-label="App 示範"><div></div><button type="button" id="shut">關閉示範，回到介紹</button></dialog>
 
