@@ -643,6 +643,15 @@
       @media (max-width: 640px) { .app-games { gap: 14px; } }
       @media (min-width: 641px) and (max-width: 860px) { .app-games { grid-template-columns: 1fr; } }
       .app-game { margin: 0; }
+      .app-cards { margin-bottom: 64px; }
+      .app-cards h3 { font-size: clamp(24px, 2.6vw, 34px); }
+      .app-cards p { margin: 10px 0 24px; max-width: 40em; color: var(--muted); }
+      .app-cards ul { display: flex; gap: 18px; margin: 0 0 26px; padding: 0 0 10px; list-style: none; overflow-x: auto; scrollbar-width: none; }
+      .app-cards li { flex: none; }
+      .app-cards a:not(.btn) { display: block; width: min-content; color: var(--text); text-decoration: none; }
+      .app-cards img { display: block; height: 400px; width: auto; max-width: none; border-radius: 12px; }
+      .app-cards li b { display: block; margin-top: 12px; font-size: 15px; }
+      @media (max-width: 640px) { .app-cards ul { gap: 14px; margin-right: calc(-1 * var(--gr)); padding-right: var(--gr); } .app-cards img { height: 360px; } }
       .app-game img { display: block; width: 100%; height: auto; border: 6px solid #232a3d; border-radius: 26px; box-shadow: 0 24px 60px rgba(0,0,0,.55); }
       .app-game figcaption { margin-top: 14px; text-align: center; font-size: 14px; color: var(--muted); }
       .app-game b { color: var(--text); }
@@ -687,6 +696,21 @@
         </div>
       </div>
       <div class="wrap app-more">
+        <div class="app-cards">
+          <h3 data-en="It also makes images to share">還能做成圖，直接分享</h3>
+          <p data-en="17 styles for one character, your whole account, pulls and tuning luck. Save as image, video or GIF, with no UID on it.">17 種款式：單隻角色、整個帳號、抽卡、開調手氣都能做。可以存成圖片、影片或 GIF，圖上不會有 UID。</p>
+          <ul>
+<!--cards-->
+          <li><a href="app.html#cards"><img src="img/app/cards/wall.webp" width="720" height="1678" loading="lazy" alt="斜切牆範例：App 做出來的圖"><b data-en="All characters, ranked">斜切牆</b></a></li>
+          <li><a href="app.html#cards"><picture><source srcset="img/app/cards/motion-still.webp" media="(prefers-reduced-motion:reduce)"><img src="img/app/cards/motion.webp" width="480" height="853" loading="lazy" alt="會動的海報範例：App 做出來的圖"></picture><b data-en="Animated poster">會動的海報</b></a></li>
+          <li><a href="app.html#cards"><img src="img/app/cards/voice.webp" width="720" height="1850" loading="lazy" alt="聲紋卡範例：App 做出來的圖"><b data-en="One character in full">聲紋卡</b></a></li>
+          <li><a href="app.html#cards"><img src="img/app/cards/pull.webp" width="720" height="2010" loading="lazy" alt="抽卡紀錄範例：App 做出來的圖"><b data-en="Pull history">抽卡紀錄</b></a></li>
+          <li><a href="app.html#cards"><img src="img/app/cards/group.webp" width="720" height="1084" loading="lazy" alt="大合照範例：App 做出來的圖"><b data-en="Group photo">大合照</b></a></li>
+          <li><a href="app.html#cards"><img src="img/app/cards/tune.webp" width="720" height="1300" loading="lazy" alt="開調手氣範例：App 做出來的圖"><b data-en="Tuning luck">開調手氣</b></a></li>
+<!--/cards-->
+          </ul>
+          <a class="btn" href="app.html#cards" data-en="See all 17 styles →">看全部 17 種款式 →</a>
+        </div>
         <div class="app-games">
         <figure class="app-game">
           <img src="img/app/app_realtest.webp?v=3" width="1600" height="900" loading="lazy" data-en-alt="Tested on a real phone: an Echo scored 28.5, grade B, 1.5 short of A, with scores shown beside the stats" alt="手機真機實測：驚蟄獵手 28.5 分、B 級，離 A 還差 1.5，分數標在詞條旁">

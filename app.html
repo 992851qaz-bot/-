@@ -22,10 +22,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
-<link rel="preload" href="assets/fonts/wdxl-app.woff2?v=4" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/wdxl-app.woff2?v=8" as="font" type="font/woff2" crossorigin>
 <style>
 /* WDXL Lubrifont TC（SIL OFL 1.1），只含本頁用到的字；改文案後要重新產生 */
-@font-face{font-family:"WDXL Lubrifont TC";src:url(assets/fonts/wdxl-app.woff2?v=4) format("woff2");font-display:swap}
+@font-face{font-family:"WDXL Lubrifont TC";src:url(assets/fonts/wdxl-app.woff2?v=8) format("woff2");font-display:swap}
 :root{color-scheme:light;--ink:#1c0a0e;--red:#ff4d2e;--ice:#a5dcff;--lilac:#cdb8ff;--sun:#ffd53d;--pale:#fff4ee;--big:"WDXL Lubrifont TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;--pad:max(5vw,18px)}
 *{box-sizing:border-box;min-width:0;margin:0}
 html{scroll-behavior:smooth;overflow-x:clip}[hidden]{display:none!important}main{overflow-x:clip}
@@ -85,6 +85,31 @@ h1{font-size:min(8.6vw,14.6vh,132px);line-height:.98}
 .real img{border-radius:20px;height:auto}.real h3{font-size:clamp(34px,4vw,56px);margin-bottom:14px}
 
 .who{background:var(--pale)}.who .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:56px 7vw;margin-top:clamp(36px,5vw,70px)}.who article{display:flex;flex-direction:column;align-items:flex-start;border-top:5px solid var(--ink);padding-top:22px}.who h3{font-size:clamp(32px,3.2vw,46px);margin-bottom:14px}.who p{max-width:30em}.who .big{font:400 clamp(44px,5vw,76px)/1.1 var(--big);color:#c4161f;margin:26px 0}.who article+article .big{color:#6b4300}.who .big small{display:block;font:400 15px/1.6 "Noto Sans TC",sans-serif;color:var(--ink);margin-top:10px}.who .go{margin-top:auto}.who .own{margin-top:14px;font-size:15px}
+.cards{background:var(--lilac);overflow:hidden}.cards .top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px 6vw;align-items:end}.cards .intro{max-width:28em}
+.ring{--w:236px;--r:760px;position:relative;height:calc(var(--w)*2.15);margin:clamp(34px,4vw,60px) calc(var(--pad)*-1) 0;perspective:1500px;perspective-origin:50% 12%;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}.ring:active{cursor:grabbing}
+.ring ul{position:absolute;left:50%;top:0;width:var(--w);height:calc(var(--w)*1.78);margin:12px 0 0 calc(var(--w)/-2);padding:0;list-style:none;transform-style:preserve-3d;transform:translateZ(calc(var(--r)*-1)) rotateY(var(--a,0deg))}
+.ring li{position:absolute;inset:0;transform:rotateY(calc(var(--i)*20deg)) translateZ(var(--r))}.ring button{display:block;width:100%;height:100%;border:0;padding:0;background:var(--ink);border-radius:16px;overflow:hidden;cursor:inherit;box-shadow:0 18px 36px rgb(28 10 14/.3)}.ring li::after{content:"";position:absolute;inset:0;border-radius:16px;background:var(--lilac);opacity:var(--d,0);pointer-events:none}
+.ring img{display:block;width:100%;height:100%;object-fit:cover;object-position:top;pointer-events:none}.ring [data-card=banner] img{object-fit:contain;object-position:center}
+.now{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 28px;text-align:center}.now b{display:block;font:400 clamp(30px,3vw,44px)/1.1 var(--big)}.now p{flex:0 1 24em;min-height:4.2em}
+#pic div{overflow:auto;overscroll-behavior:contain;padding:18px;display:grid;place-items:start center}#pic img{width:auto;max-width:min(100%,720px);height:auto;border-radius:12px}#pic.wide img{max-width:min(100%,1100px);align-self:center}
+#pic .ctl{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:0;padding:0;height:56px}#pic .ctl button+button{border-left:2px solid var(--ink)}
+.live3{background:#1a1428;color:#fff;padding-bottom:clamp(56px,7vw,100px)}.live3 .top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px 6vw;align-items:end}.live3 .top p{max-width:28em}
+#room{position:relative;aspect-ratio:16/9;max-height:min(90vh,900px);width:calc(100% + var(--pad)*2);margin:clamp(24px,3vw,44px) calc(var(--pad)*-1) 0;overflow:hidden;background:#0a0807}#room>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.stage{position:absolute;z-index:1;left:0;top:50%;width:100%;aspect-ratio:16/9;transform:translateY(-52%);opacity:0;transition:opacity .5s;touch-action:pan-y;cursor:ew-resize;user-select:none;-webkit-user-select:none}#room.on .stage{opacity:1}.stage>canvas{position:absolute;inset:0;width:100%;height:100%}
+.tv,.ph{position:absolute;left:0;top:0;transform-origin:0 0}.tv{overflow:hidden;background:#000;width:960px;height:540px;filter:brightness(.93)}.tv img{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .28s}.tv::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 90px rgb(0 0 0/.35)}#room[data-k="0"] .tv img:first-child,#room[data-k="1"] .tv img:last-child{opacity:1}
+.r-mark{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#ffb454;stroke-width:3;stroke-linecap:round;pointer-events:none;opacity:0;transition:opacity .3s,stroke .3s}#room.r-own .r-mark{opacity:1}#room[data-state=ok] .r-mark{stroke:#6fe0b0}#room[data-state=read] .r-mark{stroke:#ffe08a}
+.ph{width:270px;height:600px;cursor:grab;touch-action:none}.ph:active{cursor:grabbing}.ph>img{position:absolute;left:-10.9px;top:-18.6px;width:291.8px;height:637.2px;max-width:none;opacity:0}#room.r-own .ph>img{opacity:1;filter:drop-shadow(0 14px 18px rgb(0 0 0/.45))}
+.r-scr{position:absolute;inset:0;border-radius:33px;overflow:hidden;background:#0a0d17}.r-scr img{display:block;max-width:none}.r-scr button{position:absolute;border:0;padding:0;background:none;cursor:pointer;border-radius:12px}.r-scr button:active{background:rgb(255 255 255/.12)}
+.r-body{position:absolute;left:0;top:0;width:270px}.r-body>img:first-child{width:270px;height:auto}.r-blank{position:absolute;left:0;top:374px;width:270px;height:1000px;background:#0a0d17}.r-has .r-blank{display:none}.r-bar{position:absolute;left:0;top:0;width:270px;height:48px;overflow:hidden}.r-bar img{width:270px;height:auto}.r-back{left:4px;top:4px;width:40px;height:40px}
+.r-eye{position:absolute;left:12px;top:54px;width:246px;height:216px;border-radius:12px;overflow:hidden;background:#000}.r-eye canvas{position:absolute;left:42px;top:0;width:162px;height:216px}
+.r-stat{position:absolute;left:12px;top:314.6px;width:246px;height:14.3px}.r-stat img{position:absolute;inset:0;width:246px;height:14.3px;display:none}#room[data-state=seek] .seek,#room[data-state=read] .read,#room[data-state=ok] .ok,#room[data-state=lost] .lost,#room[data-state=stop] .stop{display:block}
+.r-body>img:nth-of-type(2){position:absolute;left:12px;top:334.9px;width:246px;height:36px;display:none}.r-held .r-body>img:nth-of-type(2){display:block}.r-who{left:8px;top:273px;width:254px;height:39px}.r-hold{left:12px;top:334px;width:246px;height:38px}.r-scr .r-hold{border-radius:19px}
+.r-list{position:absolute;inset:0;display:none;place-items:center;background:rgb(0 0 0/.6)}.r-list.open{display:grid}.r-pick{position:relative;width:225px;padding-top:44px;border-radius:14px;overflow:hidden;background:#151b2b}.r-ttl{position:absolute;left:14px;top:11px;font-weight:700;font-size:16px}.r-pick img{width:225px;height:auto}.r-pick button{left:0;width:225px;height:42px}
+.ctl3{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:26px}.ctl3 p{flex:1 1 320px;font:400 clamp(28px,3vw,44px)/1.15 var(--big)}.live3 .go{background:var(--sun);color:var(--ink)}.live3 .go.w{background:#fff}.fine{margin-top:20px;font-size:14px;color:#cfc4e6}
+.shotband{background:var(--ice)}.snap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:40px 6vw;align-items:start;margin-top:clamp(32px,4vw,60px)}
+.game1{position:relative;display:block;width:100%;border:0;padding:0;background:none;cursor:pointer}.game1 img{width:100%;border-radius:22px;transition:transform .35s}.game1 i{position:absolute;inset:0;border-radius:22px;background:#fff;opacity:0;pointer-events:none}.snap.hit .game1 i{animation:flash .45s}.snap.hit .game1 img{transform:scale(.965)}@keyframes flash{0%{opacity:.95}to{opacity:0}}
+.shotband .fine{color:var(--ink)}.shotband .ctl3 .fine{flex:1 1 260px;margin:0;font:inherit;font-size:15px}.shotband .tell b{color:var(--ink)}.shotband .also{margin-bottom:24px}
+.snapph{--s:.88;justify-self:center}.snapph>div{height:100%;overflow-y:auto;scrollbar-width:none;opacity:0;transform:translateY(24px);transition:opacity .5s .35s,transform .5s .35s}.snap.done .snapph>div{opacity:1;transform:none}.snapph img{width:100%;height:auto;object-fit:initial}.snapph p{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:#a3abc0;transition:opacity .3s}.snap.done .snapph p{opacity:0;pointer-events:none}
 .more{background:var(--pale)}p.live{margin-top:22px;max-width:40em}.pin .live{margin-top:8px;padding:5px 14px;border-radius:99px;background:var(--ink);color:#fff}
 .tries{list-style:none;margin:clamp(28px,4vw,56px) calc(var(--pad)*-1) 0;padding:0}
 .tries button{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) auto;gap:4px 4vw;align-items:center;width:100%;min-height:64px;padding:18px var(--pad);border:0;background:none;text-align:left;cursor:pointer;transition:background-color .25s}
@@ -129,16 +154,18 @@ dialog button{width:100%;height:56px;border:0;background:var(--sun);color:var(--
  .shotb img{width:100%;border:8px solid var(--ink);border-radius:40px;background:#0b0e17}
  .shotb span{display:inline-block;margin-top:14px;font-size:15px;text-decoration:underline;text-underline-offset:4px}
  .game .top,.real,.qa,.road,.who .two,.join .two{grid-template-columns:minmax(0,1fr)}
+ .live3 .top{grid-template-columns:minmax(0,1fr)}#room{aspect-ratio:640/1232;max-height:none}.stage{aspect-ratio:640/1232;top:0;transform:none}.snap{grid-template-columns:minmax(0,1fr)}.snap .game1{margin:0 calc(var(--pad)*-1)}.snap .game1 img{border-radius:0}.ctl3 p{flex-basis:100%}.ctl3 .go{flex:1;justify-content:center;padding:0 14px}
+ .cards .top{grid-template-columns:minmax(0,1fr)}.ring{--w:186px;--r:600px;perspective:1100px}
  .tries button{grid-template-columns:minmax(0,1fr) auto}.tries span{grid-row:2;grid-column:1/3}
  .tell{grid-template-columns:minmax(0,1fr);gap:22px}
 }
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}body,.phone iframe,.go,.shot .over,.shot::after{transition:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}body,.phone iframe,.game1 img,.snapph>div,.go,.shot .over,.shot::after{transition:none}}
 </style>
 </head>
 <body>
 <nav aria-label="主選單">
   <a class="me" href="./"><img src="icons/icon-192.png" alt="">GAMEZH</a>
-  <a href="#story">功能</a><a href="#game">遊戲畫面</a><a href="#safe">常見疑問</a><a href="#next">未來方向</a><a href="20260828.html">網頁版</a>
+  <a href="#story">功能</a><a href="#game">遊戲畫面</a><a href="#cards">生圖</a><a href="#live">錄影</a><a href="#snap">截圖</a><a href="#safe">常見疑問</a><a href="#next">未來方向</a><a href="20260828.html">網頁版</a>
   <a class="sign" href="#join">報名試用</a>
 </nav>
 <main>
@@ -187,6 +214,58 @@ dialog button{width:100%;height:56px;border:0;background:var(--sun);color:var(--
     <li><b>照著答案做</b>分數、有效詞條、要不要繼續開，連理由都寫出來。</li>
   </ol>
   <div class="real"><img src="img/app/app_realtest.webp?v=3" width="1600" height="900" loading="lazy" alt="手機真機實測：驚蟄獵手 28.5 分、B 級，離 A 還差 1.5"><div><h3>真機實測</h3><p>在手機上實際跑出來的結果：28.5 分，離 A 級還差 1.5。圖片經過高清修復，並加上標題和放大的分數。</p></div></div>
+</section>
+
+<section class="band cards" id="cards">
+  <div class="top"><h2>不只打分數，<br>還幫你做成圖</h2><p class="intro">曬角色、曬帳號、曬抽卡、曬手氣，共 17 種款式。存成圖片、影片或 GIF，圖上不會有 UID。</p></div>
+<!--cards-->
+  <div class="ring" id="ring"><ul>
+    <li style="--i:0"><button type="button" data-card="voice" data-say="分數、面板、傷害、再刷什麼最痛，一張看完" aria-label="聲紋卡：分數、面板、傷害、再刷什麼最痛，一張看完，點開放大"><img src="img/app/cards/voice.webp" width="720" height="1850" loading="lazy" alt="聲紋卡範例：分數、面板、傷害、再刷什麼最痛，一張看完"></button></li>
+    <li style="--i:1"><button type="button" data-card="motion" data-say="分數從 0 跳上去，存成影片或 GIF" aria-label="會動的海報：分數從 0 跳上去，存成影片或 GIF，點開放大"><picture><source srcset="img/app/cards/motion-still.webp" media="(prefers-reduced-motion:reduce)"><img src="img/app/cards/motion.webp" width="480" height="853" loading="lazy" alt="會動的海報範例：分數從 0 跳上去，存成影片或 GIF"></picture></button></li>
+    <li style="--i:2"><button type="button" data-card="poster" data-say="大張立繪，適合手機桌布" aria-label="動態海報：大張立繪，適合手機桌布，點開放大"><img src="img/app/cards/poster.webp" width="720" height="1280" loading="lazy" alt="動態海報範例：大張立繪，適合手機桌布"></button></li>
+    <li style="--i:3"><button type="button" data-card="banner" data-say="橫的，貼 Discord 剛好" aria-label="橫幅：橫的，貼 Discord 剛好，點開放大"><img src="img/app/cards/banner.webp" width="1100" height="584" loading="lazy" alt="橫幅範例：橫的，貼 Discord 剛好"></button></li>
+    <li style="--i:4"><button type="button" data-card="lucky" data-say="這套平均要開滿幾顆胚子" aria-label="歐氣：這套平均要開滿幾顆胚子，點開放大"><img src="img/app/cards/lucky.webp" width="720" height="1420" loading="lazy" alt="歐氣範例：這套平均要開滿幾顆胚子"></button></li>
+    <li style="--i:5"><button type="button" data-card="single" data-say="開到好的那顆，馬上炫耀" aria-label="單顆聲骸：開到好的那顆，馬上炫耀，點開放大"><img src="img/app/cards/single.webp" width="720" height="900" loading="lazy" alt="單顆聲骸範例：開到好的那顆，馬上炫耀"></button></li>
+    <li style="--i:6"><button type="button" data-card="wall" data-say="照分數排，前三名放最大" aria-label="斜切牆：照分數排，前三名放最大，點開放大"><img src="img/app/cards/wall.webp" width="720" height="1678" loading="lazy" alt="斜切牆範例：照分數排，前三名放最大"></button></li>
+    <li style="--i:7"><button type="button" data-card="group" data-say="所有人站在一起" aria-label="大合照：所有人站在一起，點開放大"><img src="img/app/cards/group.webp" width="720" height="1084" loading="lazy" alt="大合照範例：所有人站在一起"></button></li>
+    <li style="--i:8"><button type="button" data-card="overview" data-say="每隻角色五顆聲骸的高低" aria-label="總覽：每隻角色五顆聲骸的高低，點開放大"><img src="img/app/cards/overview.webp" width="720" height="1736" loading="lazy" alt="總覽範例：每隻角色五顆聲骸的高低"></button></li>
+    <li style="--i:9"><button type="button" data-card="todo" data-say="每隻角色下一步刷哪顆" aria-label="先換清單：每隻角色下一步刷哪顆，點開放大"><img src="img/app/cards/todo.webp" width="720" height="2092" loading="lazy" alt="先換清單範例：每隻角色下一步刷哪顆"></button></li>
+    <li style="--i:10"><button type="button" data-card="pull" data-say="每個五星花了幾抽" aria-label="斜切：每個五星花了幾抽，點開放大"><img src="img/app/cards/pull.webp" width="720" height="2010" loading="lazy" alt="斜切範例：每個五星花了幾抽"></button></li>
+    <li style="--i:11"><button type="button" data-card="history" data-say="山越高，花越多抽" aria-label="歷程：山越高，花越多抽，點開放大"><img src="img/app/cards/history.webp" width="720" height="1144" loading="lazy" alt="歷程範例：山越高，花越多抽"></button></li>
+    <li style="--i:12"><button type="button" data-card="luck" data-say="贏過多少人，用公開機率推算" aria-label="運氣：贏過多少人，用公開機率推算，點開放大"><img src="img/app/cards/luck.webp" width="720" height="1328" loading="lazy" alt="運氣範例：贏過多少人，用公開機率推算"></button></li>
+    <li style="--i:13"><button type="button" data-card="tune" data-say="和官方機率比，你算歐還是非" aria-label="手氣：和官方機率比，你算歐還是非，點開放大"><img src="img/app/cards/tune.webp" width="720" height="1300" loading="lazy" alt="手氣範例：和官方機率比，你算歐還是非"></button></li>
+    <li style="--i:14"><button type="button" data-card="mirror" data-say="哪種詞條特別愛找你" aria-label="詞條倒影：哪種詞條特別愛找你，點開放大"><img src="img/app/cards/mirror.webp" width="720" height="1130" loading="lazy" alt="詞條倒影範例：哪種詞條特別愛找你"></button></li>
+    <li style="--i:15"><button type="button" data-card="ridge" data-say="每種詞條開到高檔還是低檔" aria-label="數值山稜：每種詞條開到高檔還是低檔，點開放大"><img src="img/app/cards/ridge.webp" width="720" height="1510" loading="lazy" alt="數值山稜範例：每種詞條開到高檔還是低檔"></button></li>
+    <li style="--i:16"><button type="button" data-card="medal" data-say="12 個成就，看你解到第幾個" aria-label="成就：12 個成就，看你解到第幾個，點開放大"><img src="img/app/cards/medal.webp" width="720" height="1338" loading="lazy" alt="成就範例：12 個成就，看你解到第幾個"></button></li>
+    <li style="--i:17"><button type="button" data-card="who" data-say="哪隻角色最歐" aria-label="誰的手氣最好：哪隻角色最歐，點開放大"><img src="img/app/cards/who.webp" width="720" height="1096" loading="lazy" alt="誰的手氣最好範例：哪隻角色最歐"></button></li>
+  </ul></div>
+  <div class="now"><p><b id="ringName">聲紋卡</b><span id="ringSay">分數、面板、傷害、再刷什麼最痛，一張看完</span></p><button class="go" type="button" data-try="shareone">在示範裡做一張</button></div>
+<!--/cards-->
+</section>
+
+<section class="band live3" id="live">
+  <div class="top"><h2>用電腦或 PS5 玩？<br>手機對準螢幕就好</h2><p>打開錄影模式，把手機對準電視或電腦上的聲骸，讀到就評分。在遊戲裡換一顆，手機上的分數會自己跟著換，不用按。</p></div>
+  <div id="room"><img src="img/app/live-poster.webp" width="1600" height="860" loading="lazy" alt="3D 示意：手機對準電視上的聲骸，手機畫面同時顯示分數和建議"></div>
+  <div class="ctl3"><p id="roomSay">在電視或電腦上玩也能用</p><button class="go" type="button" id="roomAim">手機對準螢幕</button><button class="go w" type="button" id="roomNext">換一顆聲骸</button></div>
+  <p class="fine">手機可以拖著走，畫面上的角色、暫停都能點，結果可以往下滑。客廳是 3D 示意；電視是遊戲實機截圖，手機是 App 的錄影模式畫面。相機畫面只在手機上辨識，不會錄成檔案，也不會上傳。</p>
+</section>
+
+<section class="band shotband" id="snap">
+  <h2>不想一直開著？<br>截一張圖也能算</h2>
+  <div class="snap" id="snapBox">
+    <div>
+      <button class="game1" type="button" id="snapGo" aria-label="按下截圖"><img src="img/app/app_immersive_off.webp" width="1376" height="757" loading="lazy" alt="遊戲裡的聲骸畫面截圖"><i></i></button>
+      <div class="ctl3"><button class="go" type="button" id="snapBtn">按一下截圖</button><p class="fine" id="snapSay">在遊戲裡打開聲骸，按手機的電源鍵和音量下。</p></div>
+      <ol class="tell">
+        <li><b>截圖</b>聲骸背包或強化畫面都行，主詞條和副詞條要看得到。</li>
+        <li><b>傳給 App</b>在相簿按「分享」選這個 App，或在 App 裡按「選擇圖片」。</li>
+        <li><b>看結果</b>分數、每條詞條加幾分、該不該繼續開，全部列出來。</li>
+      </ol>
+      <p class="also">角色的「屬性詳情」截圖也能丟進來，會告訴你面板還缺什麼。PS5 和電腦玩家可以直接拍螢幕。圖片只在手機上辨識，不會上傳。</p>
+      <button class="go w" type="button" data-try="photo">在示範裡試</button>
+    </div>
+    <div class="phone snapph"><div><img src="img/app/snap-result.webp" width="720" height="1411" loading="lazy" alt="App 截圖分析結果：解形煞 15.1 分，建議不要繼續"></div><p>還沒有圖片<br>先截一張試試</p></div>
+  </div>
 </section>
 
 <section class="band more" id="more">
@@ -262,7 +341,8 @@ dialog button{width:100%;height:56px;border:0;background:var(--sun);color:var(--
   <p>GAMEZH 是玩家自製的非官方工具。《鳴潮》與角色圖像的權利屬於庫洛遊戲。分享圖的 Android 機器人依據 Google 創作並分享的作品重製，按創用 CC 姓名標示 3.0 授權使用。</p>
 </footer>
 <dialog id="full" aria-label="App 示範"><div></div><button type="button" id="shut">關閉示範，回到介紹</button></dialog>
+<dialog id="pic" aria-label="放大看圖"><div></div><p class="ctl"><button type="button" id="picPrev">上一張</button><button type="button" id="picShut">關閉</button><button type="button" id="picNext">下一張</button></p></dialog>
 
-<script src="assets/ap.js?v=27e37e5d"></script>
+<script src="assets/ap.js?v=b0b215f9"></script>
 </body>
 </html>
