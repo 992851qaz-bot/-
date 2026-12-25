@@ -22,10 +22,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
-<link rel="preload" href="assets/fonts/wdxl-app.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/wdxl-app.woff2?v=2" as="font" type="font/woff2" crossorigin>
 <style>
 /* WDXL Lubrifont TC（SIL OFL 1.1），只含本頁用到的字；改文案後要重新產生 */
-@font-face{font-family:"WDXL Lubrifont TC";src:url(assets/fonts/wdxl-app.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"WDXL Lubrifont TC";src:url(assets/fonts/wdxl-app.woff2?v=2) format("woff2");font-display:swap}
 :root{color-scheme:light;--ink:#1c0a0e;--red:#ff4d2e;--ice:#a5dcff;--lilac:#cdb8ff;--sun:#ffd53d;--pale:#fff4ee;--big:"WDXL Lubrifont TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;--pad:max(5vw,18px)}
 *{box-sizing:border-box;min-width:0;margin:0}
 html{scroll-behavior:smooth;overflow-x:clip}[hidden]{display:none!important}main{overflow-x:clip}
@@ -85,10 +85,11 @@ h1{font-size:min(8.6vw,14.6vh,132px);line-height:.98}
 .real img{border-radius:20px;height:auto}.real h3{font-size:clamp(34px,4vw,56px);margin-bottom:14px}
 
 .more{background:var(--pale)}
-.more dl{margin-top:clamp(28px,4vw,56px)}
-.more dl div{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:4px 6vw;align-items:center;padding:20px var(--pad);margin:0 calc(var(--pad)*-1);transition:background-color .25s}
-@media(hover:hover){.more dl div:hover{background:var(--ice)}}
-.more dt{font:400 clamp(36px,5.4vw,76px)/1.05 var(--big)}
+.tries{list-style:none;margin:clamp(28px,4vw,56px) calc(var(--pad)*-1) 0;padding:0}
+.tries button{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) auto;gap:4px 4vw;align-items:center;width:100%;min-height:64px;padding:18px var(--pad);border:0;background:none;text-align:left;cursor:pointer;transition:background-color .25s}
+@media(hover:hover){.tries button:hover{background:var(--ice)}}
+.tries b{font:400 clamp(34px,4.6vw,66px)/1.05 var(--big)}.tries i{font-style:normal;font-weight:700;text-decoration:underline;text-underline-offset:4px;white-space:nowrap}
+.also{max-width:44em;margin-top:32px}
 .safe{background:var(--ice)}
 .qa{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px 7vw;margin:clamp(30px,4vw,60px) 0 40px}
 .qa dt{font:400 clamp(28px,2.8vw,40px)/1.15 var(--big);margin-bottom:8px}.qa dd{max-width:32em}
@@ -108,7 +109,7 @@ h1{font-size:min(8.6vw,14.6vh,132px);line-height:.98}
 footer{position:relative;z-index:4;background:var(--ink);color:#fff;padding:44px var(--pad) max(44px,env(safe-area-inset-bottom));font-size:15px}
 footer div{display:flex;flex-wrap:wrap;gap:4px 28px;margin-bottom:18px}footer a{display:inline-flex;align-items:center;min-height:44px}footer p{color:#d9c6c6}
 dialog{width:100%;height:100%;max-width:none;max-height:none;border:0;padding:0;background:#0b0e17}
-dialog iframe{width:100%;height:calc(100% - 56px);border:0;display:block}
+dialog div{height:calc(100% - 56px)}dialog iframe{width:100%;height:100%;border:0;display:block;opacity:0;transition:opacity .3s}dialog iframe.on{opacity:1}
 dialog button{width:100%;height:56px;border:0;background:var(--sun);color:var(--ink);font-weight:700}
 
 @media(max-width:800px){
@@ -126,7 +127,8 @@ dialog button{width:100%;height:56px;border:0;background:var(--sun);color:var(--
  .shotb{display:block;width:min(78vw,330px);margin:30px auto 0;padding:0;border:0;background:none;cursor:pointer}
  .shotb img{width:100%;border:8px solid var(--ink);border-radius:40px;background:#0b0e17}
  .shotb span{display:inline-block;margin-top:14px;font-size:15px;text-decoration:underline;text-underline-offset:4px}
- .game .top,.real,.qa,.road,.join .two,.more dl div{grid-template-columns:minmax(0,1fr)}
+ .game .top,.real,.qa,.road,.join .two{grid-template-columns:minmax(0,1fr)}
+ .tries button{grid-template-columns:minmax(0,1fr) auto}.tries span{grid-row:2;grid-column:1/3}
  .tell{grid-template-columns:minmax(0,1fr);gap:22px}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}body,.phone iframe,.go,.shot .over,.shot::after{transition:none}}
@@ -178,14 +180,19 @@ dialog button{width:100%;height:56px;border:0;background:var(--sun);color:var(--
 </section>
 
 <section class="band more" id="more">
-  <h2>用別的方式玩，也有辦法</h2>
-  <dl>
-    <div><dt>PS5 拍照評分</dt><dd>在電視或電腦上玩也行，用手機拍下螢幕就能評分。</dd></div>
-    <div><dt>兩種評分標準</dt><dd>看習慣 WWUID 的 50 分制就用它，想看 GAMEZH 的 125 分制也能切。</dd></div>
-    <div><dt>查排行</dt><dd>看別人同一隻角色怎麼配，也知道自己在哪裡。</dd></div>
-    <div><dt>星聲計算</dt><dd>下池前先算手上的星聲夠抽幾次。</dd></div>
-    <div><dt>紀錄備份</dt><dd>換手機不用從頭再看一遍。雲端備份預設關閉，要不要傳由你決定。</dd></div>
-  </dl>
+  <h2>每個功能，<br>都能先玩一遍</h2>
+  <ul class="tries">
+    <li><button type="button" data-try="tour"><b>沉浸式怎麼用</b><span>從開始到關閉，三段動畫看完就會。</span><i>看示範</i></button></li>
+    <li><button type="button" data-try="photo"><b>PS5 拍照評分</b><span>在電視或電腦上玩也行，用手機拍下螢幕就能評分。</span><i>看示範</i></button></li>
+    <li><button type="button" data-try="manual"><b>手動評分</b><span>不想開擷取畫面，自己選詞條也能馬上算。</span><i>看示範</i></button></li>
+    <li><button type="button" data-try="log"><b>聲骸紀錄</b><span>看過的都留著：給誰換上、值得繼續開，還是當素材。</span><i>看示範</i></button></li>
+    <li><button type="button" data-try="luck"><b>開調統計</b><span>每一孔都記下來，看你的手氣比平均好還是差。</span><i>看示範</i></button></li>
+    <li><button type="button" data-try="star"><b>星聲計算</b><span>下池前先算手上的星聲夠抽幾次，還能模擬抽卡。</span><i>看示範</i></button></li>
+    <li><button type="button" data-try="rank"><b>查排行</b><span>看別人同一隻角色怎麼配，也知道自己在哪裡。</span><i>看示範</i></button></li>
+    <li><button type="button" data-try="guide"><b>角色攻略</b><span>套裝、主詞條、面板目標和隊友，一位一頁。</span><i>看示範</i></button></li>
+    <li><button type="button" data-try="share"><b>出圖分享</b><span>全角色展示牆、排行榜，圖上不會有 UID。</span><i>看示範</i></button></li>
+  </ul>
+  <p class="also">評分可以切換 WWUID 的 50 分制或 GAMEZH 的 125 分制。紀錄能備份，換手機不用重看一遍；雲端備份預設關閉，要不要傳由你決定。</p>
 </section>
 
 <section class="band safe" id="safe">
@@ -240,235 +247,8 @@ dialog button{width:100%;height:56px;border:0;background:var(--sun);color:var(--
   <div><a href="./">GAMEZH 首頁</a><a href="20260828.html">網頁版分析儀</a><a href="exe.html">電腦版軟體</a><a href="privacy.html">隱私權政策</a><a href="https://discord.gg/WWewHKwMwa">Discord</a></div>
   <p>GAMEZH 是玩家自製的非官方工具。《鳴潮》與角色圖像的權利屬於庫洛遊戲。</p>
 </footer>
-<dialog id="full" aria-label="App 示範"><button type="button" id="shut">關閉示範，回到介紹</button></dialog>
+<dialog id="full" aria-label="App 示範"><div></div><button type="button" id="shut">關閉示範，回到介紹</button></dialog>
 
-<script>
-{
-const $ = (id) => document.getElementById(id), still = matchMedia('(prefers-reduced-motion:reduce)').matches;
-const small = matchMedia('(max-width:800px)');
-
-/* 聲波地形：高度都來自 App 示範裡的數值 */
-const SLOTS = [39.4, 33.2, 31.4, 28.2, 13.2];
-const bell = (x, m, w) => Math.exp(-(((x - m) / w) ** 2));
-/* 三題的答案都是 App 對示範資料的真實判斷。孔位：[詞條, 答題前, 答題後, 高度]，沒有高度就是還沒開 */
-const Q = [
-  { t: ['這顆聲骸，', '還要繼續開？'], who: 1311, x: [.1, .3, .5, .7, .9], ok: 1, pick: ['繼續開', '停手'],
-    p: 'COST 3、導電主詞條，給心用。開了 3 孔，調諧器不多了，換作是你？',
-    holes: [['攻擊', '40', '+2.5', .32], ['重擊傷害', '7.9%', '無效', .1], ['暴擊', '6.9%', '+7.8', 1], ['第 4 孔', '?', '?'], ['第 5 孔', '?', '?']],
-    a: 'App 建議停手', why: '有暴擊很誘人，但前 3 孔的得分率只有 30.2%，開滿能到 A 級的機會約 5%。' },
-  { t: ['那這顆呢？', '只開了 2 孔'], who: 1311, x: [.1, .3, .5, .7, .9], ok: 0, pick: ['繼續開', '停手'],
-    p: '一樣是 COST 3、導電主詞條，給心用。後面 3 孔還不知道會開出什麼。',
-    holes: [['暴擊', '7.5%', '7.5%', .5], ['暴擊傷害', '15%', '15%', .62], ['第 3 孔', '?', '?'], ['第 4 孔', '?', '?'], ['第 5 孔', '?', '?']],
-    a: 'App 說值得開', why: '就算後面 3 孔手氣差，算下來也幾乎一定贏過心現在身上那顆。' },
-  { t: ['都有雙暴，', '換哪一顆？'], who: 1312, x: [.28, .7], wide: [.52, .82], ok: 1, pick: null,
-    p: '給鎖暝用，主詞條和套裝都一樣，兩顆都開滿了。哪顆傷害比較高？',
-    cards: [['雙暴全滿', '暴擊 10.5、暴傷 21，其他是防禦%、生命%、防禦'], ['雙暴普通', '暴擊 7.5、暴傷 16.2，其他是攻擊%、普攻、防禦']],
-    holes: [['雙暴全滿', '?', '+8.3%'], ['雙暴普通', '?', '+13.6%']], end: [.61, 1],
-    a: '雙暴普通的贏了', why: '傷害多 13.6%，雙暴全滿那顆只多 8.3%。攻擊和普攻補上來的，比滿值雙暴還多。' },
-];
-let now = 0, open = 1, at = 0, done = false, right = 0;
-const spot = (i) => ((!small.matches && Q[at].wide) || Q[at].x)[i] || 0;
-const tall = (i) => {
-  const q = Q[at], h = q.holes[i]; if (!h) return 0;
-  const wob = open * (.3 + .26 * Math.sin(now * 1.1 + i * 2.2));
-  return h[3] ?? (q.end ? q.end[i] * (1 - open) + wob : .14 + wob);
-};
-const row = (f) => (x) => { let s = 0; for (let i = 0; i < 5; i++) s += f(i) * bell(x, .1 + i * .2, .052); return s; };
-const CHAIN = [.07, .1, .16, .23, .29, .31, 1];   // 0 到 6 鏈的走勢
-const SHAPES = {
-  hero: (x) => { let v = 0; for (let i = 0; i < Q[at].x.length; i++) v += tall(i) * bell(x, spot(i), Q[at].end ? (small.matches ? .1 : .075) : .052); return v; }, gear: row((i) => SLOTS[i] / 42),
-  stats: (x) => [5.6, 3.3, 2.2, 1.6].reduce((s, v, i) => s + v / 5.6 * .85 * Math.exp(-(((x - .125 - i * .25) / .1) ** 6)), 0),
-  next: (x) => { const p = x * 6, i = Math.min(5, p | 0), t = p - i, e = t * t * (3 - 2 * t); return CHAIN[i] + (CHAIN[i + 1] - CHAIN[i]) * e; },
-  log: (x) => bell(x, .36, x < .36 ? .17 : .24),
-};
-const LOOK = { hero: ['#ff4d2e', '#ffffff'], gear: ['#ff4d2e', '#ffffff'], stats: ['#a5dcff', '#0d3a66'], next: ['#cdb8ff', '#3b1a86'], log: ['#ffd53d', '#5a2c00'] };
-const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), css = (c) => `rgb(${c.map(Math.round)})`;
-const PTS = 180, ROWS = 20, cv = $('wave'), g = cv.getContext('2d');
-let W = 0, H = 0, openTo = 1, scene = 'hero', cur = null, bg = rgb('#ff4d2e'), ln = rgb('#ffffff'), raf = 0;
-
-const peaks = Q[0].holes.map(() => {
-  const d = document.createElement('div'); d.className = 'pk'; d.append(document.createElement('b'), ''); $('peaks').append(d); return d;
-});
-const tag = () => peaks.forEach((d, i) => {
-  const h = Q[at].holes[i]; d.hidden = !h; if (h) { d.firstChild.textContent = h[done ? 2 : 1]; d.lastChild.textContent = h[0]; }
-});
-const el = (n, c, t, f) => { const e = document.createElement(n); e.className = c; e.textContent = t; if (f) e.onclick = f; return e; };
-const text = (head, body, strong) => { const b = document.createElement(strong ? 'strong' : 'b'); b.textContent = head; $('qText').replaceChildren(b, body); };
-function ask(i) {
-  const q = Q[at = i]; done = false; openTo = 1;
-  $('qTitle').replaceChildren(q.t[0], document.createElement('br'), q.t[1]);
-  text(`第 ${i + 1} 題，共 3 題`, q.p);
-  setFace(q.who);
-  $('qActs').replaceChildren(...(q.pick ? q.pick.map((t, k) => el('button', k ? 'go w' : 'go', t, () => tell(k)))
-    : q.cards.map(([t, d], k) => { const b = el('button', 'pick', '', () => tell(k)); b.append(el('b', '', t), d); return b; })));
-  tag(); wake();
-}
-function tell(k) {
-  const q = Q[at], hit = k === q.ok; done = true; openTo = 0; if (hit) right++;
-  text((hit ? '答對了，' : '可惜，') + q.a, q.why, true);
-  $('qActs').replaceChildren(at < 2 ? el('button', 'go', '下一題', () => { ask(at + 1); $('quiz').focus({ preventScroll: true }); }) : el('button', 'go', '看我的成績', score));
-  tag(); $('quiz').focus({ preventScroll: true }); wake();
-}
-function score() {
-  $('qTitle').replaceChildren(`3 題對 ${right} 題`);
-  text(['這些坑，大家都踩過', '有些聲骸真的很會騙', '眼光很準，就差一點', '你就是人體評分器'][right], '背包裡還有幾百顆要判斷。讓 App 直接把答案標在遊戲畫面上，不用每顆都自己猜。', true);
-  const join = el('a', 'go', '報名搶先試用'); join.href = '#join';
-  $('qActs').replaceChildren(join, el('button', 'go w', '考考朋友', share)); $('quiz').focus({ preventScroll: true });
-}
-async function share(e) {
-  const b = e.currentTarget, url = 'https://992851qaz-bot.github.io/-/app.html', t = `鳴潮聲骸測驗，我 3 題對 ${right} 題。你會不會被雙暴騙到？`;
-  try { if (navigator.share) await navigator.share({ text: t, url }); else { await navigator.clipboard.writeText(t + '\n' + url); b.textContent = '已複製，去貼給朋友'; } }
-  catch (x) { if (x.name !== 'AbortError') b.textContent = '複製失敗，請直接複製網址'; }
-}
-
-/* 角色先做成上緣淡出的圖，再畫到波浪後面；換角色時從波浪下升起 */
-const faces = {}; let face = null, rise = 0;
-function setFace(n) {
-  if (face && face.n === n) return;
-  const use = (c) => { face = { n, c }; rise = still ? 1 : 0; wake(); };
-  if (faces[n]) return use(faces[n]);
-  const im = new Image();
-  im.onload = () => {
-    const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 512;
-    x.translate(512, 0); x.scale(-1, 1); x.drawImage(im, 0, 0, 512, 512); x.setTransform(1, 0, 0, 1, 0, 0);
-    x.globalCompositeOperation = 'destination-in';
-    const f = x.createLinearGradient(0, 0, 0, 70); f.addColorStop(0, 'transparent'); f.addColorStop(1, '#000'); x.fillStyle = f; x.fillRect(0, 0, 512, 512);
-    faces[n] = c; if (Q[at].who === n) use(c);
-  };
-  im.src = `app-demo/heads/${n}.webp`;
-}
-function size() {
-  const d = Math.min(devicePixelRatio || 1, 2), w = document.documentElement.clientWidth, h = cv.clientHeight;
-  if (w === W && h === H) return;   // 網址列收合時不重設，才不會閃
-  W = w; H = h;
-  cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0); g.lineJoin = 'round'; wake();
-}
-function frame(t) {
-  raf = 0;
-  const gone = (small.matches ? $('story') : $('game')).getBoundingClientRect().top <= 0;
-  const k = still ? 1 : .07, want = SHAPES[scene];
-  now = still ? 0 : t / 1000; open += (openTo - open) * k;
-  cur = cur || Array.from({ length: PTS + 1 }, (_, i) => want(i / PTS));
-  for (let i = 0; i <= PTS; i++) cur[i] += (want(i / PTS) - cur[i]) * k;
-  const [b, l] = LOOK[scene].map(rgb);
-  for (let i = 0; i < 3; i++) { bg[i] += (b[i] - bg[i]) * k; ln[i] += (l[i] - ln[i]) * k; }
-  rise += (1 - rise) * (still ? 1 : .09);
-  draw(still ? 0 : t / 1000);
-  if (!gone && !still && !document.hidden) wake();
-}
-function draw(t) {
-  g.clearRect(0, 0, W, H);
-  const hero = scene === 'hero', base = H * (hero ? .81 : .88), gap = H * (hero ? .19 : .12) / ROWS, amp = H * (small.matches ? .15 : hero ? .19 : .13);
-  const fill = css(bg), dark = css(bg.map((c, i) => c * (hero || scene === 'gear' ? [.86, .66, .66][i] : .93)));
-  const grd = g.createLinearGradient(0, base, 0, H); grd.addColorStop(0, fill); grd.addColorStop(1, dark);
-  const down = small.matches ? 0 : Math.min(1, scrollY / (H * .55));   // 電腦版往下捲時角色沉到波浪後面
-  if (face && down < 1) {
-    const z = small.matches ? Math.min(W * .62, H * .33) : Math.min(W * .42, H * .7, 580);
-    g.drawImage(face.c, W - z * (small.matches ? .86 : 1), base + gap * 2 - z + (1 - rise + down) * z * 1.05, z, z);
-  }
-  for (let r = 0; r < ROWS; r++) {
-    const y = base + r * gap, a = amp * (1 - r / ROWS) ** 1.5, sh = Math.sin(r * .5 + t * .5) * .004 * r;
-    const line = new Path2D();
-    for (let i = 0; i <= PTS; i++) {
-      const x = i / PTS, j = Math.max(0, Math.min(PTS, i + sh * PTS)), f = j | 0, v = cur[f] + ((cur[f + 1] ?? cur[f]) - cur[f]) * (j - f);
-      const n = (Math.sin(x * 31 + r * 1.7 + t * .9) + Math.sin(x * 57 - r * 2.3 - t * 1.3)) * H * .0016 * (1 + r * .08);
-      line.lineTo(x * W, y - v * a + n);
-    }
-    const area = new Path2D(line); area.lineTo(W, H + 4); area.lineTo(0, H + 4); area.closePath();
-    g.fillStyle = grd; g.fill(area);
-    g.strokeStyle = css(ln); g.globalAlpha = (r ? .75 - r * .028 : 1); g.lineWidth = r ? 1.3 : 3; g.stroke(line); g.globalAlpha = 1;
-  }
-  $('peaks').style.opacity = 1 - Math.min(1, down * 3);
-  if (hero) peaks.forEach((b, i) => {
-    const x = spot(i) * W, y = base - cur[Math.round(spot(i) * PTS)] * amp;
-    const under = spot(i) > .6;   // 右側是角色，標籤放波峰下面才不會擋臉
-    b.style.transform = `translate(${x}px,${y + (under ? 12 : -12)}px) translate(-50%,${under ? 0 : -100}%)`;
-  });
-}
-const wake = () => { if (!raf) raf = requestAnimationFrame(frame); };
-addEventListener('resize', size); addEventListener('scroll', wake, { passive: true }); document.addEventListener('visibilitychange', wake);
-
-/* 手機示範：跟著段落切換，點下去換你操作 */
-const phone = $('phone'), arts = [...document.querySelectorAll('.ch')];
-let fr = null, ready = false;
-const send = (m) => { if (ready) fr.contentWindow.postMessage(m, location.origin); };
-function load() {
-  if (fr) return;
-  fr = document.createElement('iframe'); fr.src = 'app-demo/index.html'; fr.title = '手機版 App 示範'; fr.inert = true;
-  phone.insertBefore(fr, $('cover'));
-}
-function go(s) {
-  if (s === scene || small.matches) return;
-  scene = s; document.body.style.backgroundColor = LOOK[s][0];
-  document.querySelector('meta[name=theme-color]').content = LOOK[s][0];
-  $('peaks').hidden = s !== 'hero'; wake();
-  if (s !== 'hero') { load(); send({ scene: s }); }
-}
-addEventListener('message', (e) => {
-  if (e.origin !== location.origin || !e.data) return;
-  if (e.data.gzDemo === 'immersive') { $('full').close(); setTimeout(() => $('game').scrollIntoView(), 900); }
-  if (fr && e.source === fr.contentWindow && e.data.gzDemo === 'ready') { ready = true; phone.classList.add('on'); send({ scene: scene === 'hero' ? 'gear' : scene }); }
-});
-const full = () => {
-    const f = document.createElement('iframe'); f.src = 'app-demo/index.html'; f.title = '手機版 App 示範';
-    $('full').querySelector('iframe')?.remove(); $('full').prepend(f); $('full').showModal();
-};
-document.querySelectorAll('.shotb').forEach((b) => b.onclick = full);
-$('cover').onclick = () => {
-  load(); send({ stop: 1 }); fr.inert = false; phone.classList.add('play'); $('hint').textContent = '現在可以隨意點，繼續往下捲會換下一個重點';
-};
-$('shut').onclick = () => $('full').close();
-$('full').addEventListener('close', () => $('full').querySelector('iframe')?.remove());
-const mid = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) go(e.target.dataset.scene || 'hero'); }), { rootMargin: '-50% 0px -50% 0px' });
-[$('hero'), ...arts].forEach((e) => mid.observe(e));
-new IntersectionObserver((e) => send({ pause: !e[0].isIntersecting })).observe(phone);
-addEventListener('load', () => setTimeout(() => small.matches || load(), 1200));
-ask(0); size();
-const scan = $('scan'), flip = (on) => { scan.className = on ? 'on wait' : ''; setTimeout(() => scan.classList.remove('wait'), 1700); $('flip').textContent = on ? '關掉 App 看看' : '打開 App'; $('flip').setAttribute('aria-pressed', on); };
-$('flip').onclick = () => flip(!scan.classList.contains('on'));
-new IntersectionObserver((e, me) => { if (e[0].isIntersecting) { me.disconnect(); flip(true); } }, { threshold: .4 }).observe(scan);
-const near = new Set(), sign = document.querySelector('.sign');
-const hide = new IntersectionObserver((es) => { es.forEach((e) => near[e.isIntersecting ? 'add' : 'delete'](e.target.id)); sign.classList.toggle('away', near.has('join') || (small.matches && near.has('hero'))); });
-hide.observe($('join')); hide.observe($('hero'));
-
-/* 測試者報名：和首頁用同一個後端 */
-const API = 'https://www.992851qaz.workers.dev/api/tester', form = $('testerForm'), btn = $('ttSend');
-let opened = 0, widget = null, token = '', busy = false, started = false, sitekey = '';
-const say = (t, k = '') => { $('ttMsg').textContent = t; $('ttMsg').className = k; };
-const fresh = () => { btn.disabled = busy || !token; };
-const state = (h, p) => { $('ttState').querySelector('h3').textContent = h; $('ttState').querySelector('p').firstChild.textContent = p; };
-new IntersectionObserver((e, me) => {
-  if (!e[0].isIntersecting) return; me.disconnect();
-  fetch(API).then((r) => r.json()).then((c) => {
-    if (c.open && c.sitekey) { sitekey = c.sitekey; form.hidden = false; opened = Date.now(); $('ttState').hidden = true; }
-    else state('目前沒有開放報名', '下次開放會在這裡公告：');
-  }).catch(() => state('連不上報名服務', '請稍後重新整理，或到 '));
-}, { rootMargin: '900px' }).observe($('join'));
-form.addEventListener('focusin', () => {
-  if (started) return; started = true;
-  const s = document.createElement('script');
-  s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; s.async = true;
-  s.onerror = () => say('人機驗證載入失敗，請關閉擋廣告工具後重新整理。', 'err');
-  s.onload = () => { widget = turnstile.render('#ttCaptcha', { sitekey, action: 'tester', theme: 'light', size: 'flexible',
-    callback: (t) => { token = t; fresh(); }, 'expired-callback': () => { token = ''; fresh(); }, 'error-callback': () => { token = ''; fresh(); } }); };
-  document.head.append(s);
-});
-form.addEventListener('submit', async (ev) => {
-  ev.preventDefault();
-  if (busy || !token) return;
-  const mail = $('ttEmail').value.trim();
-  if (!mail || !$('ttEmail').checkValidity()) return say('請填正確的 Google 帳號。', 'err');
-  if (!$('ttAgree').checked) return say('請先勾選同意。', 'err');
-  busy = true; fresh(); say('送出中…');
-  try {
-    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: mail, device: $('ttDevice').value.trim(), agree: true, website: $('ttWeb').value, elapsed: Date.now() - opened, token }) });
-    const b = await r.json();
-    if (r.ok) { form.reset(); say('收到報名！邀請會寄到你的帳號。', 'ok'); }
-    else say({ email: '帳號格式不對，請再檢查。', rate: '送出太頻繁，請稍後再試。', captcha: '人機驗證沒通過，請等一分鐘再試。', closed: '目前尚未開放報名。' }[b.error] || '送出失敗，請稍後再試。', 'err');
-  } catch { say('連線失敗，請稍後再試。', 'err'); }
-  busy = false; token = ''; if (window.turnstile && widget !== null) turnstile.reset(widget); fresh();
-});
-}
-</script>
+<script src="assets/ap.js?v=27e37e5d"></script>
 </body>
 </html>

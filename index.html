@@ -593,7 +593,7 @@
 
     <!-- 手機版 App：放在首頁 #hud 區塊後面。圖片放 img/app/ -->
     <style>
-      /* 可以操作的 App 示範：手機框裡是真的 App 介面（app-demo/），--s 是縮放比例 */
+      /* 可以操作的 App 示範：--s 是縮放比例 */
       .app-live { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "head phone" "steps phone" "acts phone"; grid-template-rows: auto auto 1fr; column-gap: 72px; align-items: start; }
       .app-live .sec-head { grid-area: head; margin-bottom: 20px; }
       .app-phone { grid-area: phone; --s: .88; width: calc(375px * var(--s) + 14px); }
@@ -633,6 +633,9 @@
         .app-steps [aria-pressed="true"] span { display: block; }
       }
       @media (prefers-reduced-motion: reduce) { .app-steps.auto [aria-pressed="true"]::after { animation: none; } .app-screen iframe { transition: none; } }
+      .app-try { display: flex; flex-wrap: wrap; gap: 0 20px; margin-top: 22px; }
+      .app-try b { flex: 0 0 100%; font-size: 15px; color: var(--text); }
+      .app-try button { min-height: 44px; padding: 0; border: 0; background: none; color: var(--gold); font: inherit; font-size: 15px; text-decoration: underline; text-underline-offset: 5px; cursor: pointer; }
       .app-note { margin-top: 14px; font-size: 13px; color: var(--dim); }
       .app-more { margin-top: 56px; }
       @media (min-width: 641px) { .app-games { display: grid; } }
@@ -677,7 +680,7 @@
             <a class="btn" href="app.html" data-en="Full app tour (Chinese) →">看手機版完整介紹 →</a>
           </div>
           <p class="app-note" id="ttState" role="status" data-en="Not on Google Play yet. Testers can install it first; you need a Google account.">Google Play 還沒正式上架，報名測試者就能先裝。需要 Google 帳號。</p>
-          <p class="app-note" data-en="Also inside: scoring from a photo for PS5 players, GAMEZH or WWUID scores, rankings, pull planning.">還有 PS5 拍照評分、GAMEZH 與 WWUID 兩種評分、查排行、星聲計算。</p>
+          <p class="app-try" id="appMore"><b data-en="Try these on the phone too">這些也能在手機裡試</b><button type="button" data-scene="tour" data-en="Immersive tutorial">沉浸式教學</button><button type="button" data-scene="photo" data-en="Score a photo">拍照評分</button><button type="button" data-scene="manual" data-en="Manual scoring">手動評分</button><button type="button" data-scene="rank" data-en="Rankings">查排行</button><button type="button" data-scene="luck" data-en="Tuning stats">開調統計</button><button type="button" data-scene="star" data-en="Pull planner">星聲計算</button><button type="button" data-scene="guide" data-en="Character guides">角色攻略</button><button type="button" data-scene="share" data-en="Share cards">出圖分享</button></p>
           <p class="app-note" data-en="Free, no ads. Android 8.0 or later. The interface is in Traditional Chinese. The demo uses sample characters and Echoes.">免費、無廣告。支援 Android 8.0 以上。示範裡的角色與配裝都是範例。</p>
           <p class="app-note"><a href="privacy.html" data-en="Android app privacy policy (Chinese)">手機版 App 隱私權政策</a></p>
         </div>
@@ -708,53 +711,7 @@
         </form>
       </div>
     </section>
-    <script>
-    /* 手機版示範：捲到附近才載入，看得到才輪播；點一下手機或重點就停下來讓人自己操作 */
-    (function () {
-      var el = function (id) { return document.getElementById(id); };
-      var box = el('appScreen'), list = el('appSteps'), hint = el('appHint'), cover = el('appCover');
-      var tabs = [].slice.call(list.querySelectorAll('button')), frame = null, ready = false, seen = false, auto = true, at = 0;
-      var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (still) auto = false;
-      function send(m) { if (ready) frame.contentWindow.postMessage(m, location.origin); }
-      function show(i) {
-        at = i;
-        tabs.forEach(function (b, k) { b.setAttribute('aria-pressed', k === i); });
-        send({ scene: tabs[i].getAttribute('data-scene') });
-      }
-      function mode() { list.classList.toggle('auto', auto && ready); list.classList.toggle('hold', !seen); }
-      function load() {
-        if (frame) return;
-        frame = document.createElement('iframe');
-        frame.src = 'app-demo/index.html'; frame.title = '手機版 App 示範'; frame.inert = true;
-        box.insertBefore(frame, cover);
-      }
-      function words() {
-        var zh = '示範資料，隨意點；重點標題也能切換', en = 'Sample data. Tap anything.';
-        hint.setAttribute('data-en', en); if (hint.hasAttribute('data-zh')) hint.setAttribute('data-zh', zh);
-        hint.textContent = document.documentElement.getAttribute('data-lang') === 'en' ? en : zh;
-      }
-      function play() { load(); auto = false; mode(); send({ stop: 1 }); frame.inert = false; box.classList.add('play'); document.body.classList.add('app-playing'); words(); }
-      addEventListener('message', function (e) {
-        if (!frame || e.source !== frame.contentWindow || !e.data) return;
-        if (e.data.gzDemo === 'ready') { ready = true; box.classList.add('on'); send({ pause: !seen }); show(at); mode(); }
-        if (e.data.gzDemo === 'immersive') setTimeout(function () { document.querySelector('.app-games').scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' }); }, 1100);
-      });
-      // 進度線走完就換下一個，不另外計時
-      list.addEventListener('animationend', function () { if (auto) show((at + 1) % tabs.length); });
-      tabs.forEach(function (b, i) { b.addEventListener('click', function () { load(); auto = false; mode(); show(i); }); });
-      cover.addEventListener('click', play);
-      if ('IntersectionObserver' in window) {
-        var near = new IntersectionObserver(function (e) { if (e[0].isIntersecting) { near.disconnect(); load(); } }, { rootMargin: '500px' });
-        near.observe(box);
-        new IntersectionObserver(function (e) {
-          seen = e[0].isIntersecting; mode(); send({ pause: !seen });
-          // 滑走再回來時先還給頁面，手指滑過才不會卡在手機畫面裡
-          if (!seen && box.classList.contains('play')) { box.classList.remove('play'); document.body.classList.remove('app-playing'); frame.inert = true; }
-        }, { threshold: .35 }).observe(box);
-      } else { seen = true; load(); }
-    })();
-    </script>
+    <script src="assets/hp.js?v=4e2f9c37" defer></script>
     <script>
     (function () {
       var API = 'https://www.992851qaz.workers.dev/api/tester';
