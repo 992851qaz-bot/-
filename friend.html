@@ -5,59 +5,109 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'; frame-src 'self' https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'">
-  <title>加好友｜GAMEZH 鳴潮工具箱</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'; font-src 'self'; frame-src 'self' https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'">
+  <title>有位漂泊者想加你好友｜GAMEZH 鳴潮工具箱</title>
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="GAMEZH 鳴潮工具箱">
+  <meta property="og:locale" content="zh_TW">
+  <meta property="og:title" content="有位漂泊者，想加你好友">
+  <meta property="og:description" content="打開邀請，看看你們各自把角色練成了什麼樣子。">
+  <meta property="og:image" content="https://992851qaz-bot.github.io/-/img/app/og-friend.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#2b1a4d">
   <link rel="icon" href="icons/favicon-48.png">
   <style>
-    :root { color-scheme: dark; }
-    body { margin: 0; background: #0e121b; color: #dfe3ec; font: 16px/1.7 system-ui, -apple-system, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; }
-    main { max-width: 440px; margin: 0 auto; padding: 56px 22px; }
-    h1 { font-size: 1.7rem; line-height: 1.35; margin: 0 0 8px; color: #fff; }
-    #code { font-size: 1.15rem; font-weight: 700; color: #e5c07b; margin: 22px 0; overflow-wrap: anywhere; }
-    a.go, button { display: block; box-sizing: border-box; width: 100%; padding: 13px; margin: 10px 0; border-radius: 26px; border: 1px solid #3a4458; background: none; color: #dfe3ec; font: inherit; font-weight: 700; text-align: center; text-decoration: none; cursor: pointer; }
-    a.go { background: #e5c07b; border-color: #e5c07b; color: #15120a; }
-    .how { color: #a3abba; display: block; margin-top: 20px; }
-    a { color: #7cc7ff; }
-    #more { border-top: 1px solid #252d3d; background: #131925; }
-    #more section { max-width: 980px; margin: 0 auto; padding: 48px 22px 0; }
+    /* 標題字：Noto Serif TC（SIL OFL 1.1），只含本頁標題用到的字；改標題後要重新產生 */
+    @font-face { font-family: "GZ Serif"; src: url(assets/fonts/serif-friend.woff2?v=1) format("woff2"); font-display: swap; }
+    /* 配色取自 App 的出圖：紫到墨色的漸層、淡金數字 */
+    :root { color-scheme: dark; --ink: #0c0d16; --plum: #2b1a4d; --gold: #f0d999; --line: #3b3357; --text: #e4e0ee; --soft: #b0a9c4; --serif: "GZ Serif", "Noto Serif TC", "Songti TC", serif; }
+    body { margin: 0; background: var(--ink); color: var(--text); font: 16px/1.75 system-ui, -apple-system, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; overflow-x: clip; }
+    h1, h2, h3 { font-family: var(--serif); font-weight: 700; color: #fff; text-wrap: balance; }
+
+    /* 開場：兩位角色從兩邊靠過來，沿著斜切線相會 */
+    #meet { position: relative; height: clamp(230px, 38svh, 430px); overflow: hidden; background: var(--plum); }
+    #meet img { position: absolute; top: 0; height: 100%; width: 58%; object-fit: cover; }
+    #meet .a { left: 0; object-position: 45% 48%; clip-path: polygon(0 0, 100% 0, 72.4% 100%, 0 100%); animation: fromleft .9s cubic-bezier(.2, .8, .2, 1) both; }
+    #meet .b { right: 0; object-position: 34% 52%; clip-path: polygon(27.6% 0, 100% 0, 100% 100%, 0 100%); animation: fromright .9s cubic-bezier(.2, .8, .2, 1) both; }
+    #meet::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, transparent 50%, var(--ink) 99%); }
+    @keyframes fromleft { from { transform: translateX(-14%); opacity: 0; } }
+    @keyframes fromright { from { transform: translateX(14%); opacity: 0; } }
+    #wave { display: block; width: 100%; height: 92px; margin-top: -70px; position: relative; }
+    #wave path { fill: none; stroke: url(#wg); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+
+    main { max-width: 460px; margin: 0 auto; padding: 4px 22px 52px; text-align: center; }
+    h1 { font-size: clamp(1.75rem, 7.4vw, 2.5rem); line-height: 1.3; margin: 0 0 10px; }
+    #p { margin: 0; color: var(--soft); }
+    #code { font: 700 clamp(1.05rem, 5vw, 1.35rem)/1.4 var(--serif); font-variant-numeric: lining-nums; color: var(--gold); margin: 18px 0; overflow-wrap: anywhere; }
+    a.go, button { display: block; box-sizing: border-box; width: 100%; padding: 13px; margin: 10px 0; border-radius: 26px; border: 1px solid #6a5f8c; background: none; color: var(--text); font: inherit; font-weight: 700; text-align: center; text-decoration: none; cursor: pointer; }
+    a.go { background: var(--gold); border-color: var(--gold); color: #1b1408; }
+    a.go:hover { background: #fae8b4; }
+    .how { color: var(--soft); font-size: .92rem; margin: 18px 0 0; }
+    a { color: #c9b2ff; text-underline-offset: 3px; }
+    #more section { max-width: 1010px; margin: 0 auto; padding: 64px 22px 0; }
     #more section:last-child { padding-bottom: 64px; }
-    h2 { font-size: 1.5rem; line-height: 1.35; margin: 0 0 8px; color: #fff; }
-    h3 { font-size: 1.2rem; margin: 0 0 6px; color: #fff; }
+    h2 { font-size: clamp(1.55rem, 5.6vw, 2.1rem); line-height: 1.35; margin: 0 0 10px; }
+    h3 { font-size: 1.3rem; margin: 0 0 6px; }
     #more p { margin: 0 0 16px; }
-    .fine { color: #a3abba; font-size: .9rem; }
+    .fine { color: var(--soft); font-size: .9rem; }
     img, iframe { display: block; max-width: 100%; border: 0; }
-    :focus-visible { outline: 3px solid #7cc7ff; outline-offset: 3px; }
+    /* 出圖展示：同高排開，手機可以左右滑 */
+    #more .cards { background: linear-gradient(to bottom, var(--ink), var(--plum) 45%, var(--ink)); max-width: none; }
+    .cards > div { max-width: 1010px; margin: 0 auto; }
+    .cards ul { display: flex; gap: 16px; list-style: none; margin: 26px -22px 0; padding: 0 22px 14px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 22px; }
+    .cards li { flex: none; scroll-snap-align: start; }
+    .cards a { display: block; color: var(--soft); font-size: .9rem; text-decoration: none; }
+    .cards img { height: min(62svh, 500px); width: auto; max-width: none; border-radius: 12px; box-shadow: 0 14px 34px rgb(0 0 0 / .5); transition: transform .25s; }
+    .cards a:hover img { transform: translateY(-5px); }
+    .cards b { display: block; margin-top: 12px; font: 700 1.1rem/1.5 var(--serif); color: var(--gold); }
+    :focus-visible { outline: 3px solid #c9b2ff; outline-offset: 3px; }
     /* 影片與 App 示範：先放圖，按了才載入 */
-    .play { position: relative; overflow: hidden; background: #000; border: 1px solid #3a4458; }
+    .play { position: relative; overflow: hidden; background: #000; border: 1px solid var(--line); }
     .play img, .play iframe { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     .play button { position: absolute; inset: 0; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; overflow: hidden; }
     .play button:focus-visible { outline-offset: -4px; }
-    .play span { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); white-space: nowrap; padding: 9px 20px; border-radius: 24px; background: #e5c07b; color: #15120a; box-shadow: 0 4px 18px rgb(0 0 0 / .6); }
+    .play span { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); white-space: nowrap; padding: 9px 20px; border-radius: 24px; background: var(--gold); color: #1b1408; box-shadow: 0 4px 18px rgb(0 0 0 / .6); }
     .yt { aspect-ratio: 16 / 9; border-radius: 14px; }
     .two { display: grid; gap: 44px; }
     .two > div { min-width: 0; }
-    .phone { width: min(290px, 100%); aspect-ratio: 375 / 780; margin: 0 auto 18px; border: 7px solid #000; outline: 1px solid #3a4458; border-radius: 38px; }
-    .shot { width: 100%; height: auto; border-radius: 14px; border: 1px solid #3a4458; margin-bottom: 18px; box-sizing: border-box; }
+    .phone { width: min(290px, 100%); aspect-ratio: 375 / 780; margin: 0 auto 18px; border: 7px solid #000; outline: 1px solid var(--line); border-radius: 38px; }
+    .shot { width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--line); margin-bottom: 18px; box-sizing: border-box; }
     ul { margin: 0 0 18px; padding-left: 1.2em; }
     .pc .forpc { order: -1; }
     @media (min-width: 760px) {
       .two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
       .pc .two { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
     }
+    @media (prefers-reduced-motion: reduce) { #meet img { animation: none; } .cards img { transition: none; } }
     [hidden] { display: none !important; }
   </style>
 </head>
 <body>
+<div id="meet"><img class="a" src="img/app/friend-a.webp" width="720" height="476" alt=""><img class="b" src="img/app/friend-b.webp" width="720" height="476" alt=""></div>
+<svg id="wave" viewBox="0 0 1200 92" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1200" y2="0"><stop stop-color="#a274ff"/><stop offset="1" stop-color="#f0c35c"/></linearGradient></defs></svg>
 <main>
-  <h1 id="t">朋友想和你比配裝</h1>
-  <p id="p">用「聲骸評分 HUD」加好友，就能看到對方的配裝，和你的同一位角色比較。</p>
+  <h1 id="t">有位漂泊者，<br>想加你好友</h1>
+  <p id="p">對方同意後，就能翻開彼此的配裝，看看同一位角色，你們各自練成了什麼樣子。</p>
   <div id="code"></div>
   <a class="go" id="open" hidden>用 App 打開</a>
   <button id="copy" hidden>複製好友碼</button>
-  <p class="how" id="how">手機沒有反應，或你用電腦版：先複製好友碼，再到程式裡的「好友」貼上。</p>
+  <p class="how" id="how">手機沒有反應，或你用電腦版：先複製好友碼，再到「聲骸評分 HUD」的「好友」貼上。</p>
   <p class="how">還沒安裝？<a href="#more" id="down">先看看它能做什麼 ↓</a></p>
 </main>
 <div id="more">
+<section class="cards"><div>
+  <h2>你練的每一位，都值得好好收藏</h2>
+  <p>把喜歡的角色做成聲紋卡，或讓全員站在一起拍張大合照。手機版有 17 種款式，存下來就能傳給朋友，圖上不會有 UID。</p>
+  <ul>
+    <li><a href="img/app/cards/group.webp" target="_blank"><img src="img/app/cards/group.webp" width="720" height="1084" loading="lazy" alt="大合照範例：十二位角色站在一起，各自標著分數"><b>大合照</b>所有人站在一起</a></li>
+    <li><a href="img/app/cards/voice.webp" target="_blank"><img src="img/app/cards/voice.webp" width="720" height="1850" loading="lazy" alt="聲紋卡範例：鎖暝的分數、面板和傷害"><b>聲紋卡</b>一位角色的全部</a></li>
+    <li><a href="img/app/cards/wall.webp" target="_blank"><img src="img/app/cards/wall.webp" width="720" height="1678" loading="lazy" alt="斜切牆範例：角色照分數排列，前三名最大"><b>斜切牆</b>前三名放最大</a></li>
+    <li><a href="img/app/cards/overview.webp" target="_blank"><img src="img/app/cards/overview.webp" width="720" height="1736" loading="lazy" alt="總覽範例：每位角色五顆聲骸的高低"><b>總覽</b>五顆聲骸的高低</a></li>
+  </ul>
+  <p class="fine">圖中的玩家與數據都是範例，點圖可以看大圖。</p>
+</div></section>
 <section>
   <h2>實際用一次給你看</h2>
   <p>在遊戲裡點開聲骸，分數和要不要繼續強化就標在旁邊。影片示範手機版怎麼和遊戲來回切換。</p>
@@ -100,13 +150,20 @@
       $('code').textContent = code;
       $('open').hidden = !code || !/Android/i.test(navigator.userAgent);
       $('copy').hidden = !code;
-      if (!code) { $('t').textContent = '這個連結不完整'; $('p').textContent = '請朋友重新傳一次好友連結，或直接傳好友碼。'; return; }
+      if (!code) { $('t').textContent = '這份邀請少了好友碼'; $('p').textContent = '請朋友重新傳一次好友連結，或直接傳好友碼。'; return; }
       $('open').href = 'intent://friend/' + code + '#Intent;scheme=gamezhhud;package=com.gamezh.echohud;end';
       $('copy').onclick = function () {
         navigator.clipboard.writeText(code).then(function () { $('copy').textContent = '已複製'; }, function () { $('copy').textContent = '複製不了，請長按上面的好友碼'; });
       };
     }
     addEventListener('hashchange', show); show();
+    // 聲紋線：和出圖同一種疊線，中間最高
+    for (var i = 0, d; i < 9; i++) {
+      d = '';
+      for (var x = 0; x <= 1200; x += 12) d += (x ? 'L' : 'M') + x + ' ' + (72 - (1 - i / 9) * (14 + 40 * Math.exp(-Math.pow((x - 600) / 260, 2))) * Math.pow(Math.sin(x / 1200 * Math.PI * 5), 2)).toFixed(1);
+      var w = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      w.setAttribute('d', d); w.setAttribute('opacity', 1 - i / 10.5); $('wave').appendChild(w);
+    }
     if (!/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) document.body.className = 'pc';
     // 不能真的跳到 #more：網址的 # 後面是好友碼，換掉就加不了好友
     $('down').onclick = function (e) { e.preventDefault(); $('more').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
