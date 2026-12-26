@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>加好友｜GAMEZH 鳴潮工具箱</title>
+  <link rel="icon" href="icons/favicon-48.png">
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; background: #0e121b; color: #dfe3ec; font: 16px/1.7 system-ui, -apple-system, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; }
+    main { max-width: 440px; margin: 0 auto; padding: 56px 22px; }
+    h1 { font-size: 1.7rem; line-height: 1.35; margin: 0 0 8px; color: #fff; }
+    #code { font-size: 1.15rem; font-weight: 700; color: #e5c07b; margin: 22px 0; overflow-wrap: anywhere; }
+    a.go, button { display: block; box-sizing: border-box; width: 100%; padding: 13px; margin: 10px 0; border-radius: 26px; border: 1px solid #3a4458; background: none; color: #dfe3ec; font: inherit; font-weight: 700; text-align: center; text-decoration: none; cursor: pointer; }
+    a.go { background: #e5c07b; border-color: #e5c07b; color: #15120a; }
+    small { color: #a3abba; display: block; margin-top: 20px; }
+    a { color: #7cc7ff; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+<main>
+  <h1 id="t">朋友想和你比配裝</h1>
+  <p id="p">用「聲骸評分 HUD」加好友，就能看到對方的配裝，和你的同一位角色比較。</p>
+  <div id="code"></div>
+  <a class="go" id="open" hidden>用 App 打開</a>
+  <button id="copy" hidden>複製好友碼</button>
+  <small id="how">手機沒有反應，或你用電腦版：先複製好友碼，再到程式裡的「好友」貼上。<br>還沒安裝：<a href="./">前往 GAMEZH</a></small>
+</main>
+<script>
+  // 好友碼在 # 後面，瀏覽器不會把它傳給伺服器；只接受正確格式，其他內容一律不顯示。
+  (function () {
+    var $ = function (id) { return document.getElementById(id); };
+    function show() {
+      var raw = ''; try { raw = decodeURIComponent(location.hash.slice(1)); } catch (e) { }
+      var m = /^GZ(?:-[A-HJ-NP-Z2-9]{4}){4}$/.exec(raw.toUpperCase()), code = m ? m[0] : '';
+      $('code').textContent = code;
+      $('open').hidden = !code || !/Android/i.test(navigator.userAgent);
+      $('copy').hidden = !code;
+      if (!code) { $('t').textContent = '這個連結不完整'; $('p').textContent = '請朋友重新傳一次好友連結，或直接傳好友碼。'; return; }
+      $('open').href = 'intent://friend/' + code + '#Intent;scheme=gamezhhud;package=com.gamezh.echohud;end';
+      $('copy').onclick = function () {
+        navigator.clipboard.writeText(code).then(function () { $('copy').textContent = '已複製'; }, function () { $('copy').textContent = '複製不了，請長按上面的好友碼'; });
+      };
+    }
+    addEventListener('hashchange', show); show();
+  })();
+</script>
+</body>
+</html>
