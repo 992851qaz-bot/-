@@ -1,4 +1,4 @@
-/* 資料層：權重、圖示、歷史紀錄、上傳、本機備份。localStorage 的鍵名和格式與正式版相同，兩邊可以互用。 */
+/* 資料層：權重、圖示、歷史紀錄、上傳、本機備份。localStorage 的鍵名和格式與舊版相同，兩邊可以互用。 */
 (function () {
   'use strict';
   const read = (key, fallback) => { try { const v = JSON.parse(localStorage.getItem(key)); return v == null ? fallback : v; } catch (e) { return fallback; } };
@@ -161,7 +161,7 @@
     await backup('before-restore');
     apply(data);
   }
-  /* 重置。prefs：只清測試版自己的設定；all：先備份再清空這個網站在瀏覽器裡的資料；wipe：連備份一起刪 */
+  /* 重置。prefs：只清新版自己的設定；all：先備份再清空這個網站在瀏覽器裡的資料；wipe：連備份一起刪 */
   const dropDb = (name) => new Promise((resolve) => { const r = indexedDB.deleteDatabase(name); r.onsuccess = r.onerror = r.onblocked = resolve; });
   async function reset(kind) {
     if (kind === 'prefs') { for (const k of Object.keys(localStorage)) if (/^gzbeta_/.test(k) && k !== 'gzbeta_snap_last') localStorage.removeItem(k); localStorage.removeItem('ww_lang'); return; }

@@ -104,7 +104,7 @@
   };
 
   /* ================= DPS 循環 =================
-     資料與招式沿用正式版的資料庫。修正兩處：3C 屬性主詞條要算進屬性加成；聲骸技能加成只算一次。另外補上「加深」乘區。 */
+     資料與招式沿用舊版的資料庫。修正兩處：3C 屬性主詞條要算進屬性加成；聲骸技能加成只算一次。另外補上「加深」乘區。 */
   let db = null, dbJob = null;
   const loadDb = () => dbJob || (dbJob = fetch(DPS_API_URL).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then((d) => (db = d)).catch((e) => { dbJob = null; throw e; }));
   const DPS_KEY = 'gzbeta_dps', dpsSet = Object.assign({ enemy: 90, resist: 10, time: 25, mates: [{}, {}], active: '' }, GZ.read(DPS_KEY, {}));
@@ -176,7 +176,7 @@
     });
   }
 
-  /* ================= 編隊：和正式版的矩陣編隊共用同一份專案資料 ================= */
+  /* ================= 編隊：和舊版的矩陣編隊共用同一份專案資料 ================= */
   const projKey = () => 'ww_matrix_projects_v2_' + (GZ.uid() || 'local_user');
   const isEmpty = (p) => !p.teams.some((t) => Array.isArray(t) && t.some(Boolean));
   function book() {
@@ -191,7 +191,7 @@
     const roleOf = (slot) => (slot ? p.roles.find((r) => r.id === (slot.id || slot)) || p.roles.find((r) => r.role === (slot.role || slot)) || null : null);
     return { st, p, own, roleOf };
   }
-  /* 存檔一律用 GAME ZH 分數（和正式版共用），畫面照目前的評分標準顯示 */
+  /* 存檔一律用 GAME ZH 分數（和舊版共用），畫面照目前的評分標準顯示 */
   const pctOf = (own, r) => (own.has(r.role) ? evaluate(own.get(r.role)).pct : isWw() ? 0 : r.score || 0);
   const keep = ({ st, p }) => { p.updatedAt = new Date().toISOString(); st.syncStatus = 'pending'; if (!GZ.write(projKey(), st)) toast(T('瀏覽器儲存空間已滿', 'Browser storage is full'), 'bad'); };
   const TYPE = { dps: ['主輸出', 'Main DPS'], sub: ['副輸出／輔助', 'Sub / support'], healer: ['治療', 'Healer'] };
@@ -209,7 +209,7 @@
     const used = {}; p.teams.flat().forEach((s) => { const r = roleOf(s); if (r) used[r.id] = (used[r.id] || 0) + 1; });
     const slot = (s, t, i) => { const r = roleOf(s); return r ? `<button type="button" class="slot" data-act="team-pick" data-t="${t}" data-i="${i}">${avatar(r.role)}<span><b>${esc(roleName(r.role))}</b><small>${pctOf(own, r) ? totalText(pctOf(own, r)) : T('還沒有紀錄', 'No record')}${hot.has(r.role) ? `　<em>${T('賽季加成', 'Season buff')}</em>` : ''}</small></span></button>` : `<button type="button" class="slot none2" data-act="team-pick" data-t="${t}" data-i="${i}">${T('選角色', 'Add')}</button>`; };
     const over = p.roles.filter((r) => used[r.id] > maxUse(r));
-    return `<div class="head"><div><h1>${T('編隊', 'Teams')}</h1><p class="b-mut">${T('和正式版的矩陣編隊共用同一份資料。治療角色可以上兩隊，其他角色一隊。', 'Shares its plans with the stable version. Healers can join two teams, others one.')}</p></div></div>
+    return `<div class="head"><div><h1>${T('編隊', 'Teams')}</h1><p class="b-mut">${T('和舊版的矩陣編隊共用同一份資料。治療角色可以上兩隊，其他角色一隊。', 'Shares its plans with the old version. Healers can join two teams, others one.')}</p></div></div>
       <div class="filters"><select id="tm-plan" aria-label="${T('計畫', 'Plan')}">${Object.values(st.projects).map((x) => opt(x.id, st.activeId, x.name)).join('')}</select><select id="tm-season" aria-label="${T('賽季', 'Season')}">${opt('', p.seasonId || '', T('不指定賽季', 'No season'))}${p.seasonId && !season ? opt(p.seasonId, p.seasonId) : ''}${seasons.map((s) => opt(s.seasonId, p.seasonId, `${s.seasonId} ${s.theme || ''}`)).join('')}</select>
         <button type="button" class="btn" data-act="team-new">${T('新計畫', 'New plan')}</button><button type="button" class="btn" data-act="team-rename">${T('改名', 'Rename')}</button><button type="button" class="btn" data-act="team-drop">${T('刪除計畫', 'Delete plan')}</button></div>
       ${season ? `<p class="sub" style="margin-bottom:14px">${esc(season.seasonDate || '')}${season.resistance ? `　${T('敵方抗性', 'Enemy RES')}：${esc(season.resistance)}` : ''}${hot.size ? `　${T('加成角色', 'Buffed')}：${esc([...hot].join('、'))}` : ''}</p>` : ''}

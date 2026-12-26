@@ -157,7 +157,7 @@
         opt('button', 'type="button" data-beta="APK"', 'apk', 'APK 下載', '直接安裝檔（Android）', '<span class="arrow">›</span>') +
         opt('button', 'type="button" data-beta="雲端下載"', 'drive', '雲端下載', '從雲端硬碟下載', '<span class="arrow">›</span>') +
         '<button type="button" class="gzdl-swap" data-swap="pc">' + svg('pc', 18) + '我不是手機，切換為電腦選項</button>' +
-        '<p class="gzdl-ft">現在就想用？手機可以先用 <a href="20260828.html">網頁版聲骸分析儀</a>，免安裝。</p>';
+        '<p class="gzdl-ft">現在就想用？手機可以先用 <a href="echo.html">網頁版聲骸分析儀</a>，免安裝。</p>';
     }
   }
 

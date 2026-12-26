@@ -17,7 +17,7 @@
   GZ.autoRank = () => GZ.read('gzbeta_autorank', navigator.connection && navigator.connection.saveData ? 0 : 1) !== 0;
   GZ.rankText = (p) => (p ? T(`正在下載全服資料：${ui.int(p.count)} 筆，${fmt(p.bytes / 1048576, 0)} MB`, `Loading server data: ${ui.int(p.count)} records`) : T('正在準備全服資料…', 'Preparing server data…'));
 
-  /* ---- 外觀：beta.html 開頭會先套一次，避免閃一下深色 ---- */
+  /* ---- 外觀：echo.html 開頭會先套一次，避免閃一下深色 ---- */
   GZ.theme = () => { const v = GZ.read('gzbeta_theme', 'dark'); return ['light', 'auto'].includes(v) ? v : 'dark'; };
   const sysLight = matchMedia('(prefers-color-scheme: light)');
   function paintTheme() {
@@ -38,12 +38,12 @@
     const [path, query = ''] = location.hash.replace(/^#\/?/, '').split('?'), [page = '', id = '', tab = 'report'] = path.split('/');
     return { page, id: decodeURIComponent(id), tab, query: Object.fromEntries(new URLSearchParams(query)), key: path };
   }
-  const TITLE = document.title; // 首頁用 beta.html 寫好的標題，搜尋結果才會一致
+  const TITLE = document.title; // 首頁用 echo.html 寫好的標題，搜尋結果才會一致
   let ready = false, failed = '', shown = '', job = null;
   function render() {
     const r = route(), main = $('#main'), active = r.page === 'c' ? '' : r.page;
     document.documentElement.lang = g_lang === 'en' ? 'en' : 'zh-Hant-TW';
-    $('#nav').innerHTML = `<a class="logo" href="#/">GAMEZH<small>${T('測試版', 'Beta')}</small></a>${NAV.map(([p, ic, zh, en], i) => `<a class="item${i > 3 ? ' wide' : ''}" href="#/${p}"${p === active ? ' aria-current="page"' : ''}>${icon(ic)}${T(zh, en)}</a>`).join('')}<button type="button" class="item wide" data-act="feedback">${icon('flag')}${T('回報', 'Report')}</button><button type="button" class="item thin" data-act="all">${icon('more')}${T('全部', 'All')}</button>`;
+    $('#nav').innerHTML = `<a class="logo" href="#/">GAMEZH</a>${NAV.map(([p, ic, zh, en], i) => `<a class="item${i > 3 ? ' wide' : ''}" href="#/${p}"${p === active ? ' aria-current="page"' : ''}>${icon(ic)}${T(zh, en)}</a>`).join('')}<button type="button" class="item wide" data-act="feedback">${icon('flag')}${T('回報', 'Report')}</button><button type="button" class="item thin" data-act="all">${icon('more')}${T('全部', 'All')}</button>`;
     if (!ready) { main.innerHTML = failed ? `<div class="empty"><p>${T('評分資料載入失敗：', 'Could not load scoring data: ')}${esc(failed)}</p><button type="button" class="btn pri" data-act="reload">${T('再試一次', 'Retry')}</button></div>` : `<p class="boot">${T('正在載入評分資料…', 'Loading scoring data…')}</p>`; return; }
     const item = r.page === 'c' ? find(r.id) : null;
     if (item) {
@@ -291,7 +291,7 @@
       ...NAV.map(([p, ic, zh, en]) => ({ t: T(zh, en), k: zh + ' ' + en, n: T('頁面', 'Page'), ic, go: '#/' + p })),
       { t: T('重置這台裝置', 'Reset this device'), k: '重置 清空 清除 登出 刪除 reset logout', n: T('設定', 'Settings'), ic: 'sync', act: 'reset' },
       { t: T('怎麼取得角色圖網址', 'How to get an image link'), k: '教學 新手 連結 網址 說明 help guide', n: T('教學', 'Guide'), ic: 'flag', go: '#/guide' },
-      ...[['挑戰抽獎 月卡 積分', 'Challenge', 'challenge', '挑戰抽獎'], ['兌換碼 序號', 'Redeem code', 'code', '兌換碼'], ['問卷 測試版 領獎', 'Beta survey', 'survey', '測試版問卷']].map(([k, en, id, zh]) => ({ t: T(zh, en), k: k + ' ' + en, n: T('成就獎勵', 'Rewards'), ic: 'medal', go: '#/awards/' + id })),
+      ...[['挑戰抽獎 月卡 積分', 'Challenge', 'challenge', '挑戰抽獎'], ['兌換碼 序號', 'Redeem code', 'code', '兌換碼'], ['問卷 領獎', 'Survey', 'survey', '使用問卷']].map(([k, en, id, zh]) => ({ t: T(zh, en), k: k + ' ' + en, n: T('成就獎勵', 'Rewards'), ic: 'medal', go: '#/awards/' + id })),
       { t: T('回報問題或建議', 'Report a problem'), k: '回報 意見 錯誤 bug feedback', n: T('功能', 'Feature'), ic: 'flag', act: 'feedback' },
       ...TOOL_TABS.map(([t, ic, zh, en]) => ({ t: T(zh, en), k: zh + ' ' + en + (t === 'damage' ? ' 傷害' : ''), n: T('功能', 'Feature'), ic, go: `#/c/${encodeURIComponent(bestId())}/${t}` })),
       ...[['備份與還原', 'Backup and restore'], ['語言', 'Language'], ['清除快取', 'Clear cache']].map(([zh, en]) => ({ t: T(zh, en), k: zh + ' ' + en, n: T('備份設定', 'Settings'), ic: 'more', go: '#/more' })),
@@ -352,14 +352,14 @@
     'cloud-sync': () => { const uid = GZ.uid(); if (/^\d{9}$/.test(uid)) openUid(uid); },
     async reset() {
       const c = GZ.cloud(), opt = (v, t, d, cls = '') => `<button type="button" class="modec ${cls}" data-value="${v}"><b>${t}</b><span>${d}</span></button>`;
-      const v = await dialog(T('重置這台裝置', 'Reset this device'), `<p class="gdwhy">${icon('cloud')}<span>${T('雲端資料不會被刪除。重置後輸入 UID，已上傳的角色就會全部回來。', 'Cloud data is not deleted. Enter your UID afterwards and uploaded characters return.')}</span></p><div class="modes one">${opt('prefs', T('只恢復預設設定', 'Settings only'), T('評分標準、外觀、語言、排序等恢復預設，角色紀錄都留著。', 'Scoring, theme, language and sorting go back to default. Records are kept.'))}${opt('all', T('清空這台裝置的資料', 'Clear this device'), T(`回到第一次使用的樣子。${c.local ? `有 ${c.local} 筆還沒上傳，只存在這台裝置。` : '目前的角色紀錄都在雲端。'}目標、自訂權重、編隊也只存在這台裝置，所以會先自動備份，可以在「備份設定」還原。`, `Back to a fresh start. ${c.local} records are not uploaded. Goals, weights and teams only live here, so a backup is made first.`))}${opt('wipe', T('清空，連本機備份也刪掉', 'Clear, including local backups'), T('適合公用電腦。沒上傳的紀錄、目標、權重和編隊無法復原；雲端資料不受影響。', 'For shared computers. Anything not uploaded cannot be recovered. Cloud data is unaffected.'), 'danger')}</div><p class="b-mut" style="margin-top:14px">${T('正式版和測試版在這台裝置上共用紀錄，後面兩項會一起清掉。', 'The stable version shares the records on this device, so the last two options clear them too.')}</p>`);
+      const v = await dialog(T('重置這台裝置', 'Reset this device'), `<p class="gdwhy">${icon('cloud')}<span>${T('雲端資料不會被刪除。重置後輸入 UID，已上傳的角色就會全部回來。', 'Cloud data is not deleted. Enter your UID afterwards and uploaded characters return.')}</span></p><div class="modes one">${opt('prefs', T('只恢復預設設定', 'Settings only'), T('評分標準、外觀、語言、排序等恢復預設，角色紀錄都留著。', 'Scoring, theme, language and sorting go back to default. Records are kept.'))}${opt('all', T('清空這台裝置的資料', 'Clear this device'), T(`回到第一次使用的樣子。${c.local ? `有 ${c.local} 筆還沒上傳，只存在這台裝置。` : '目前的角色紀錄都在雲端。'}目標、自訂權重、編隊也只存在這台裝置，所以會先自動備份，可以在「備份設定」還原。`, `Back to a fresh start. ${c.local} records are not uploaded. Goals, weights and teams only live here, so a backup is made first.`))}${opt('wipe', T('清空，連本機備份也刪掉', 'Clear, including local backups'), T('適合公用電腦。沒上傳的紀錄、目標、權重和編隊無法復原；雲端資料不受影響。', 'For shared computers. Anything not uploaded cannot be recovered. Cloud data is unaffected.'), 'danger')}</div><p class="b-mut" style="margin-top:14px">${T('新版和舊版在這台裝置上共用紀錄，後面兩項會一起清掉。', 'The old version shares the records on this device, so the last two options clear them too.')}</p>`);
       if (!v) return;
       if (v === 'wipe' && !await confirmBox(T('連本機備份一起刪掉？', 'Delete local backups too?'), T('這台裝置上的資料和備份會清空，沒上傳的內容無法復原。雲端資料不會刪除。', 'Data and backups on this device are removed. Cloud data is kept.'), T('清空這台裝置', 'Clear this device'), true)) return;
       try { await GZ.reset(v); } catch (e) { return toast(T('備份失敗，所以沒有清除任何資料：', 'Backup failed, so nothing was cleared: ') + e.message, 'bad'); }
       history.replaceState(null, '', '#/'); location.reload();
     },
     flush() { ['ww_wc', 'ww_zh_db_cache'].forEach((k) => localStorage.removeItem(k)); indexedDB.deleteDatabase('gamezh-beta-rank'); setTimeout(() => location.reload(), 200); },
-    async diag() { const text = [`GAMEZH beta`, new Date().toLocaleString(), navigator.userAgent, `${innerWidth}×${innerHeight} @${devicePixelRatio}`, `page ${route().page || 'home'}/${route().tab}`, `weights ${g_weightNames.length} / score ${GZ.ww.mode}`, `rank ${rank.info ? rank.info.total : rank.error || '-'}`, `records ${GZ.history().length}`, 'errors:', ...errors.slice(-15)].join('\n'); try { await navigator.clipboard.writeText(text); toast(T('已複製', 'Copied'), 'ok'); } catch (e) { dialog(T('診斷資訊', 'Diagnostics'), `<textarea class="in" readonly>${esc(text)}</textarea>`); } },
+    async diag() { const text = [`GAMEZH echo`, new Date().toLocaleString(), navigator.userAgent, `${innerWidth}×${innerHeight} @${devicePixelRatio}`, `page ${route().page || 'home'}/${route().tab}`, `weights ${g_weightNames.length} / score ${GZ.ww.mode}`, `rank ${rank.info ? rank.info.total : rank.error || '-'}`, `records ${GZ.history().length}`, 'errors:', ...errors.slice(-15)].join('\n'); try { await navigator.clipboard.writeText(text); toast(T('已複製', 'Copied'), 'ok'); } catch (e) { dialog(T('診斷資訊', 'Diagnostics'), `<textarea class="in" readonly>${esc(text)}</textarea>`); } },
   };
   const refreshBackups = () => { GZ.dropResource('backups'); render(); };
   addEventListener('click', (e) => {

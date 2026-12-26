@@ -8,12 +8,12 @@
     // 其他參數（Facebook 的 fbclid、utm_ 等）和不認得的 # 一律留在首頁
     (function () {
       var m = /[?&]uid=([^&]+)/.exec(location.search);
-      if (m) location.replace('20260828.html?uid=' + m[1]);
+      if (m) location.replace('echo.html?uid=' + m[1]);
     })();
   </script>
 
   <title data-en="GAMEZH Wuthering Waves Toolbox | Echo scoring, builds and top-up math">鳴潮工具箱 GAMEZH｜聲骸評分・配裝・累充計算 | Wuthering Waves Tools</title>
-  <meta data-en-content="Free fan-made Wuthering Waves tools: a web Echo Analyzer that checks a whole character from its card, an Echo scoring overlay for PC, and a top-up value calculator." name="description" content="GAMEZH 鳴潮（Wuthering Waves）玩家工具：網頁版聲骸分析儀上傳角色資訊卡就能做角色健檢、聲骸評分與排行；電腦版聲骸評分軟體邊玩邊顯示分數與止損建議。另有累充 CP 值計算。免費。">
+  <meta data-en-content="Free fan-made Wuthering Waves tools: a web Echo Analyzer that checks a whole character from its card, an Echo scoring overlay for PC, and a top-up value calculator." name="description" content="GAMEZH 鳴潮（Wuthering Waves）玩家工具：網頁版聲骸分析儀貼上角色圖網址就能做角色健檢、聲骸評分與排行；電腦版聲骸評分軟體邊玩邊顯示分數與止損建議。另有累充 CP 值計算。免費。">
   <meta name="keywords" content="鳴潮, Wuthering Waves, 聲骸, 聲骸評分, 聲骸分析, 鳴潮配裝, 鳴潮Build, 鳴潮計算器, 鳴潮抽卡, 累充, 鳴潮工具">
   <meta name="robots" content="index, follow, max-image-preview:large">
   <link rel="canonical" href="https://992851qaz-bot.github.io/-/">
@@ -65,7 +65,7 @@
       {
         "@type": "WebApplication",
         "name": "鳴潮聲骸分析儀",
-        "url": "https://992851qaz-bot.github.io/-/20260828.html",
+        "url": "https://992851qaz-bot.github.io/-/echo.html",
         "applicationCategory": "GameApplication",
         "operatingSystem": "Web",
         "inLanguage": "zh-Hant-TW",
@@ -298,14 +298,9 @@
     .route-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: auto; padding-top: 6px; }
     .link { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); font-size: 15px; }
     .link:hover { color: var(--text); }
-    /* 主按鈕旁的次要入口（測試版、3D 演示）：做成外框按鈕，看得出來可以按 */
+    /* 主按鈕旁的次要入口（舊版、3D 演示）：做成外框按鈕，看得出來可以按 */
     .route-actions .link { min-height: 48px; padding: 0 18px; border: 1px solid var(--gold); color: var(--gold); font-weight: 700; text-decoration: none; background: rgba(226,200,140,.08); }
     .route-actions .link:hover, .route-actions .link:focus-visible { background: var(--gold); color: #1a1508; }
-    /* 測試版入口（A 路線分支） */
-    .beta-link { gap: 8px; }
-    .beta-link .beta-tag { font: 800 11px/1 var(--sans, inherit); letter-spacing: .08em; padding: 4px 6px; border: 1px solid var(--gold); color: var(--gold); }
-    .beta-link .beta-tag { background: var(--gold); color: #1a1508; }
-    .beta-link:hover .beta-tag { background: #1a1508; color: var(--gold); }
     .dl-btn { min-height: 54px; padding: 8px 20px; line-height: 1.25; text-align: left; }
     .dl-btn svg { width: 20px; height: 20px; }
     .dl-txt b { display: block; font-size: 16px; }
@@ -465,7 +460,7 @@
         <h1 data-en="Build Echoes&lt;span&gt;without the guesswork.&lt;/span&gt;">養聲骸，<span>少走冤枉路。</span></h1>
         <p data-en="&lt;b&gt;Check a whole character on the web&lt;/b&gt;, or &lt;b&gt;score Echoes live on PC while you play&lt;/b&gt;. Fan-made and free." class="lead"><b>網頁上幫整隻角色做健檢</b>，或在<b>電腦上邊玩邊幫聲骸打分</b>。玩家自製，全部免費。</p>
         <div class="cta">
-          <a class="btn gold" href="20260828.html" data-tool="echo" data-en="Analyze my character →">分析我的角色 →</a>
+          <a class="btn gold" href="echo.html" data-tool="echo" data-en="Analyze my character →">分析我的角色 →</a>
           <a class="btn" data-dl data-tool="hud" href="https://github.com/992851qaz-bot/-/releases/latest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><span data-only="zh">下載懸浮程式</span><span data-only="en" data-cheer-label>Cheer for English</span></a>
           <a class="btn" href="app.html" data-en="Android app →">手機版 App 介紹 →</a>
         </div>
@@ -479,20 +474,20 @@
 
       <div class="wrap routes" id="routes">
         <div class="route">
-          <a class="route-pic" href="20260828.html" data-tool="echo" tabindex="-1"><img data-en-alt="Echo Analyzer home: enter a UID or paste a WuWaBot image link" src="img/ana-home.webp" width="1250" height="754" alt="鳴潮聲骸分析儀首頁：輸入 UID 或貼上 WuWaBot 圖片網址" fetchpriority="high"></a>
+          <a class="route-pic" href="echo.html" data-tool="echo" tabindex="-1"><img data-en-alt="Echo Analyzer home: enter a UID or paste a WuWaBot image link" src="img/ana-home.webp" width="1250" height="754" alt="鳴潮聲骸分析儀首頁：輸入 UID 或貼上 WuWaBot 圖片網址" fetchpriority="high"></a>
           <div class="route-body">
             <div data-en="&lt;span&gt;A&lt;/span&gt;Web · Character check-up" class="route-tag"><span>A</span>網頁版 · 角色健檢</div>
             <h2 data-en="Echo Analyzer">聲骸分析儀</h2>
             <p data-en="&quot;How built is this character? What&#x27;s missing?&quot;" class="route-q">「這隻角色練得怎麼樣？還差什麼？」</p>
-            <ul data-en="&lt;li&gt;Upload the official character card, or paste a WuWaBot image link&lt;/li&gt;
+            <ul data-en="&lt;li&gt;Paste a WuWaBot character image link, or enter your UID&lt;/li&gt;
               &lt;li&gt;Full-set Echo scores, crit value, build tips and DPS estimates&lt;/li&gt;
               &lt;li&gt;Echo leaderboards: see how top players build&lt;/li&gt;">
-              <li>上傳官方角色資訊卡，或貼上 WuWaBot 圖片網址</li>
+              <li>貼上 WuWaBot 角色圖網址，或輸入 UID</li>
               <li>整套聲骸評分、CV 值、配裝建議與 DPS 試算</li>
               <li>聲骸排行榜，看看大佬都怎麼穿</li>
             </ul>
             <div data-en="&lt;span&gt;Phone · PC · Tablet&lt;/span&gt;&lt;span&gt;No install · Chinese UI&lt;/span&gt;" class="route-meta"><span>手機 · 電腦 · 平板</span><span>免下載</span></div>
-            <div class="route-actions"><a data-en="Open the web analyzer →" class="btn gold" href="20260828.html" data-tool="echo">免安裝［網頁版］前往分析 →</a><a data-en="&lt;span class=&quot;beta-tag&quot;&gt;BETA&lt;/span&gt;Try the beta: new features first →" class="link beta-link" href="beta.html" title="測試版：新功能搶先體驗，正式版不受影響"><span class="beta-tag">BETA</span>搶先試用測試版（新功能）→</a></div>
+            <div class="route-actions"><a data-en="Open the web analyzer →" class="btn gold" href="echo.html" data-tool="echo">免安裝［網頁版］前往分析 →</a><a data-en="Use the old version →" class="link" href="old1.html" title="舊版聲骸分析儀：紀錄和新版共用">使用舊版 →</a></div>
           </div>
         </div>
         <div class="route">
@@ -528,11 +523,11 @@
         <div data-en-aria-label="Echo Analyzer vs Echo Score HUD" class="cmp" role="table" aria-label="聲骸分析儀與聲骸評分軟體比較">
           <div class="cmp-row cmp-h" role="row"><span role="columnheader"></span><span data-en="A Echo Analyzer" role="columnheader">A 聲骸分析儀</span><span data-en="B Echo Score HUD" role="columnheader">B 聲骸評分軟體</span></div>
           <div class="cmp-row" role="row"><span data-en="When" role="rowheader">什麼時候用</span><span data-en="Character built; see what&#x27;s still missing" role="cell">角色練完，想看整體還差什麼</span><span data-en="While farming and leveling Echoes" role="cell">正在刷、正在強化聲骸</span></div>
-          <div class="cmp-row" role="row"><span data-en="How" role="rowheader">怎麼用</span><span data-en="Upload a character card screenshot or paste an image link" role="cell">上傳角色資訊卡截圖或貼圖片網址</span><span data-en="Keep the game open, click an Echo" role="cell">開著遊戲，點一下聲骸</span></div>
+          <div class="cmp-row" role="row"><span data-en="How" role="rowheader">怎麼用</span><span data-en="Paste a character image link" role="cell">貼上角色圖網址</span><span data-en="Keep the game open, click an Echo" role="cell">開著遊戲，點一下聲骸</span></div>
           <div class="cmp-row" role="row"><span data-en="Shows" role="rowheader">看的是</span><span data-en="The whole character: 5 Echoes + stats + rankings" role="cell">整隻角色：5 個聲骸＋面板＋排行</span><span data-en="The Echo in front of you: score + keep or stop" role="cell">眼前這一顆：分數＋要不要繼續開</span></div>
           <div class="cmp-row" role="row"><span data-en="Devices" role="rowheader">裝置</span><span data-en="Phone, PC, tablet" role="cell">手機、電腦、平板</span><span data-en="Windows PC" role="cell">Windows 電腦</span></div>
           <div class="cmp-row" role="row"><span data-en="Install" role="rowheader">安裝</span><span data-en="None, just open the page" role="cell">不用，打開網頁就好</span><span data-en="Download (free) · English coming" role="cell">要下載（免費）</span></div>
-          <div class="cmp-row cmp-cta" role="row"><span></span><span data-en="&lt;a class=&#x27;btn gold&#x27; href=&#x27;20260828.html&#x27; data-tool=&#x27;echo&#x27;&gt;Open the web analyzer&lt;/a&gt;"><a class="btn gold" href="20260828.html" data-tool="echo">免安裝［網頁版］前往分析</a></span><span><a class="btn gold dl-btn" data-dl data-tool="hud" href="https://github.com/992851qaz-bot/-/releases/latest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><span class="dl-txt"><b data-only="zh">立即下載</b><b data-only="en" data-cheer-label>Cheer for English</b><small data-only="zh"><span data-dl-name>GameZH HUD 安裝檔</span> · <span data-dl-size>Windows</span></small><small data-only="en">English version in development</small></span></a></span></div>
+          <div class="cmp-row cmp-cta" role="row"><span></span><span data-en="&lt;a class=&#x27;btn gold&#x27; href=&#x27;echo.html&#x27; data-tool=&#x27;echo&#x27;&gt;Open the web analyzer&lt;/a&gt;"><a class="btn gold" href="echo.html" data-tool="echo">免安裝［網頁版］前往分析</a></span><span><a class="btn gold dl-btn" data-dl data-tool="hud" href="https://github.com/992851qaz-bot/-/releases/latest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><span class="dl-txt"><b data-only="zh">立即下載</b><b data-only="en" data-cheer-label>Cheer for English</b><small data-only="zh"><span data-dl-name>GameZH HUD 安裝檔</span> · <span data-dl-size>Windows</span></small><small data-only="en">English version in development</small></span></a></span></div>
         </div>
         <div class="bh-links">
           <span data-en="Want more detail? (Chinese)">想先看更多介紹？</span>
@@ -548,7 +543,7 @@
           <div class="sec-head" style="margin-bottom:24px;">
             <span data-en="02 / A · Echo Analyzer" class="num">02 / A · 聲骸分析儀</span>
             <h2 data-en="One character card,&lt;br&gt;a full check-up">一張角色卡，<br>整隻角色健檢完</h2>
-            <p data-en="Grab your character card from the official Discord bot, drop it in, and the analysis is done in seconds. Works on phones.">從官方 DC 機器人拿角色資訊卡圖片，丟進來幾秒就分析完。手機也能用。</p>
+            <p data-en="Copy the link of your character card from the official Discord bot, paste it in, and the analysis is done in seconds. Works on phones.">從官方 DC 機器人複製角色資訊卡的圖片網址，貼上來幾秒就分析完。手機也能用。</p>
           </div>
           <ul class="checks">
             <li data-en="&lt;b&gt;Auto stat recognition&lt;/b&gt;: built-in correction cuts misreads from blurry screenshots."><span><b>自動辨識詞條</b>：內建校正，減少截圖品質造成的認錯。</span></li>
@@ -556,9 +551,9 @@
             <li data-en="&lt;b&gt;Echo leaderboards&lt;/b&gt;: see where you rank and copy the best builds."><span><b>聲骸排行榜</b>：看自己在伺服器排第幾，順便抄大佬作業。</span></li>
             <li data-en="&lt;b&gt;Cloud history&lt;/b&gt;: enter your UID to load past analyses."><span><b>雲端歷史紀錄</b>：輸入 UID 就能載入過去分析過的資料。</span></li>
           </ul>
-          <a data-en="Start analyzing →" class="btn gold" href="20260828.html" data-tool="echo">開始分析 →</a>
+          <a data-en="Start analyzing →" class="btn gold" href="echo.html" data-tool="echo">開始分析 →</a>
         </div>
-        <a data-en-aria-label="Open the Echo Analyzer" href="20260828.html" data-tool="echo" class="frame" aria-label="開啟聲骸分析儀">
+        <a data-en-aria-label="Open the Echo Analyzer" href="echo.html" data-tool="echo" class="frame" aria-label="開啟聲骸分析儀">
           <img data-en-alt="Character analysis report" src="img/ana-report.webp" width="1600" height="781" alt="聲骸分析儀的角色分析報告畫面" loading="lazy">
         </a>
       </div>
@@ -839,11 +834,11 @@
         </div>
         <div>
           <p data-en="GAMEZH is a fan-made Wuthering Waves toolkit, improved one player suggestion at a time, with over 70,000 Echo records collected.">GAMEZH 是玩家自製的鳴潮輔助工具，從玩家回饋一條一條改出來，累積超過 7 萬筆聲骸數據。</p>
-          <ul data-en="&lt;li&gt;&lt;b&gt;Echo Analyzer&lt;/b&gt;: upload the official character card for a full check-up: Echo scores, crit value, build tips, DPS estimates and leaderboards. Works on phones.&lt;/li&gt;
+          <ul data-en="&lt;li&gt;&lt;b&gt;Echo Analyzer&lt;/b&gt;: paste the official character card link for a full check-up: Echo scores, crit value, build tips, DPS estimates and leaderboards. Works on phones.&lt;/li&gt;
             &lt;li&gt;&lt;b&gt;Echo Score HUD&lt;/b&gt;: a PC overlay; click an Echo for its score, a stop-or-continue tip and max-level forecast.&lt;/li&gt;
             &lt;li&gt;&lt;b&gt;Top-up value calculator&lt;/b&gt;: plan top-ups and the monthly pass, see the cost per pull and simulate pulls.&lt;/li&gt;
             &lt;li&gt;&lt;b&gt;Web live scoring&lt;/b&gt;: no install; share your game screen in a PC browser and see Echo scores as you play.&lt;/li&gt;">
-            <li><b>聲骸分析儀</b>：上傳官方角色資訊卡就能做角色健檢，聲骸評分、CV 值、配裝建議、DPS 試算與聲骸排行榜，手機也能用。</li>
+            <li><b>聲骸分析儀</b>：貼上官方角色資訊卡網址就能做角色健檢，聲骸評分、CV 值、配裝建議、DPS 試算與聲骸排行榜，手機也能用。</li>
             <li><b>聲骸評分軟體</b>：電腦版懸浮工具，點一下聲骸就顯示評分、止損建議和開滿落點。</li>
             <li><b>累充 CP 值計算</b>：規劃累充與月卡，算出每一抽的成本，並模擬抽卡結果。</li>
             <li><b>網頁版即時評分</b>：不用安裝，用電腦瀏覽器分享遊戲畫面，邊玩邊看聲骸分數。</li>
@@ -904,8 +899,8 @@
   <script>
     // 工具清單：之後新增頁面只要改這裡
     var TOOLS = [
-      { id: 'echo',  href: '20260828.html', title: '聲骸分析儀',         desc: '上傳角色資訊卡，整隻角色健檢。', tags: ['手機可用'], img: 'img/ana-home.webp',
-        en: { title: 'Echo Analyzer', desc: 'Upload a character card for a full check-up.', tags: ['Phone OK'] } },
+      { id: 'echo',  href: 'echo.html', title: '聲骸分析儀',         desc: '貼上角色圖網址，整隻角色健檢。', tags: ['手機可用'], img: 'img/ana-home.webp',
+        en: { title: 'Echo Analyzer', desc: 'Paste a character image link for a full check-up.', tags: ['Phone OK'] } },
       { id: 'hud',   href: 'exe.html',      title: '聲骸評分軟體',       desc: '電腦版懸浮評分。', tags: ['電腦'], img: 'img/hud-score.webp',
         en: { title: 'Echo Score HUD', desc: 'PC scoring overlay.', tags: ['PC'] } },
       { id: 'topup', href: '3.7.html',      title: '累充 CP 值計算',     desc: '月卡、累充怎麼買最划算，算出每一抽的成本，還能模擬抽卡。', tags: ['手機可用'], img: 'img/tool-topup.webp',
@@ -1111,7 +1106,7 @@
     });
 
     function webhookUrl() {
-      // 與 20260828.html 的 submitFeedback() 使用同一個 Webhook
+      // 與 old1.html 的 submitFeedback() 使用同一個 Webhook
       var p1 = [104, 116, 116, 112, 115, 58, 47, 47, 100, 105, 115, 99, 111, 114, 100, 46, 99, 111, 109];
       var p2 = [47, 97, 112, 105, 47, 119, 101, 98, 104, 111, 111, 107, 115, 47];
       var p3 = [49, 53, 48, 57, 57, 49, 57, 50, 51, 48, 54, 50, 54, 50, 51, 56, 54, 53, 52, 47];
@@ -1191,7 +1186,7 @@
   </script>
   <script src="assets/waves.js?v=20261117h" defer></script>
   <script src="assets/flow-nav.js?v=20261117h" defer></script>
-  <script src="assets/download.js?v=20261117h" defer></script>
+  <script src="assets/download.js?v=20261226a" defer></script>
   <script src="assets/cheer.js?v=20261123a" defer></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 /* 新手引導：圖片網址怎麼來。首頁、#/guide 頁面、貼錯網址時的對話框共用同一份步驟。
-   步驟以正式版教學為準；畫面是用 HTML 畫的示意，不是截圖 */
+   步驟以舊版教學為準；畫面是用 HTML 畫的示意，不是截圖 */
 (function () {
   'use strict';
   const { T, ui } = GZ;
@@ -33,7 +33,7 @@
     [T('換了聲骸怎麼更新？', 'How do I update after changing echoes?'), T('用機器人重新生成那個角色的圖，再貼一次新網址。', 'Make a new image with the bot and paste the new link.')],
     [T('可以用遊戲截圖嗎？', 'Can I use a game screenshot?'), T('不行，只支援 WuWa Bot 產生的角色圖網址。', 'No. Only WuWa Bot image links work.')],
     [T('貼上後數字不對？', 'Wrong numbers after pasting?'), T('在角色頁按「修改」就能改。圖片不是繁體中文時最容易讀錯。', 'Fix them with Edit on the character page.')],
-    [T('資料會公開嗎？', 'Is my data public?'), T('分析完成且資料無誤時，會和正式版一樣上傳到全服排行，別人看得到玩家名稱和聲骸。', 'Clean results go to the server ranking, where others can see your player name and echoes.')],
+    [T('資料會公開嗎？', 'Is my data public?'), T('分析完成且資料無誤時，會自動上傳到全服排行，別人看得到玩家名稱和聲骸。', 'Clean results go to the server ranking, where others can see your player name and echoes.')],
   ];
   const page = () => `<div class="head"><div><h1>${T('怎麼取得角色圖網址', 'How to get an image link')}</h1></div><a class="btn" href="#/c/demo/report">${T('先看範例報告', 'Sample report')}</a></div>${which()}<section class="panel">${list()}</section>
     <section class="gap"><div class="head"><h2>${T('常見問題', 'Questions')}</h2></div><div class="faq">${FAQ().map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div><p class="sub" style="margin-top:14px">${T('還是卡住？', 'Still stuck?')} <a href="${DC}" target="_blank" rel="noopener">${T('到 Discord 群問', 'Ask on Discord')}</a></p></section>${GZ.pages.features()}`;

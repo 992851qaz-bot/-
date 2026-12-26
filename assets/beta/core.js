@@ -1,4 +1,4 @@
-/* 自動產生：node tools/build_beta_core.mjs。內容逐字取自 20260828.html，請勿手改。 */
+/* 自動產生：node tools/build_beta_core.mjs。內容逐字取自 old1.html，請勿手改。 */
 function safeFixed(val, digits = 1) {
             const n = parseFloat(val);
             return isNaN(n) ? "0.0" : n.toFixed(digits);

@@ -8,7 +8,7 @@
 1. 從 ../GameZH_HUD 複製引擎與試算的原檔到 assets/damage/py/（網頁和 HUD 用同一份公式）
 2. 把 HUD 已下載的 WWUID 資料打包成 assets/damage/wwuid.zip（訪客的瀏覽器之後會自己向 WWUID 檢查更新）
 3. 從這台電腦的 OpenCC（pip install opencc）整理繁簡字典 zh.json，網頁認角色、聲骸、套裝名稱才會和 HUD 一致
-4. 打包 offline.js：在這台電腦直接開啟 20260828.html（file://）時用，不會上傳到網站
+4. 打包 offline.js：在這台電腦直接開啟 old1.html（file://）時用，不會上傳到網站
 """
 import base64
 import hashlib

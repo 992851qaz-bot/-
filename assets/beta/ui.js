@@ -51,7 +51,7 @@
   const setIcon = (set) => (set ? img(ATTRIBUTES_PROFILE_PICTURE[set], 'seti', set, GZ.ww.setIcon(set)) : '');
   const splitCost = (echo) => { const [c, ...s] = String(echo.cost || '').split('-'); return { cost: c.trim() || '?', set: canon(s.join('-').trim()) }; };
 
-  /* 等級：和正式版同一套門檻 */
+  /* 等級：和舊版同一套門檻 */
   const GRADES = [[90, 'S+', '傳家寶', 'Heirloom'], [80, 'S', '大畢業', 'Grand'], [65, 'A', '中畢業', 'Solid'], [50, 'B', '小畢業', 'Basic'], [0, 'C', '未畢業', 'Not yet']];
   /* WWUID 的級距另外一套：門檻來自 wwuid.json（SSS 84%、SS 78%、S 70%、A 60%、B 48%），名稱和 HUD 相同 */
   const WW_NAMES = [['SSS', '傳說', 'Legendary'], ['SS', '頂級畢業', 'Top'], ['S', '畢業', 'Grand'], ['A', '好用', 'Solid'], ['B', '過渡', 'Basic'], ['C', '待換', 'Replace']];

@@ -1,4 +1,4 @@
-/* core.js（逐字取自正式版的計算核心）會用到的畫面物件替身。
+/* core.js（逐字取自舊版的計算核心）會用到的畫面物件替身。
    辨識流程把進度寫進 statusText.innerText、遇到不確定的武器會呼叫 showWeaponCorrectionModal，這裡轉交給新介面。 */
 const GZ = { hooks: {} };
 const statusText = { set innerText(text) { if (GZ.hooks.progress) GZ.hooks.progress(String(text)); } };

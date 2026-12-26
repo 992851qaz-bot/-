@@ -183,7 +183,7 @@
         return { n, bins, chains: chains.map((c) => c / n), median, best, echo: { p50: q(.5), p75: q(.75), p90: q(.9) }, weapons: top(weapons, 6, n), sets: top(sets, 5, n),
           mains: Object.fromEntries([4, 3, 1].map((c) => [c, top(mains[c], 4, mainTotal[c] || 1)])), builds: mode === 'ww' ? [] : builds(role).map((b) => b.name), topScore: t.score[t.order[0]] || 0 };
       },
-      /* 名次算法和正式版 calculateLocalRankInfo 相同：自己在庫裡的那筆不算，用目前分數去排 */
+      /* 名次算法和舊版 calculateLocalRankInfo 相同：自己在庫裡的那筆不算，用目前分數去排 */
       async place({ role, uid, score, mode }) {
         const t = await table(role, 0, mode);
         if (!t) return null;

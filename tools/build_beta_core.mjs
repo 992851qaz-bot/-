@@ -1,4 +1,4 @@
-/* 從正式版 20260828.html 抽出計算核心給測試版用：評分、辨識、排行、名稱修正的函式一字不改，數字才不會和正式版不同。
+/* 從舊版 old1.html 抽出計算核心給新版（echo.html）用：評分、辨識、排行、名稱修正的函式一字不改，數字才不會和舊版不同。
 
      node tools/build_beta_core.mjs <acorn 資料夾> [--list]
 
@@ -21,7 +21,7 @@ const ROOTS = `calculateEchoScore calculateEchoScoreSimple getSabcGrading getGra
 const HOST = new Set(`statusText imgEl imgPlaceholder zoomCanvas cvOverlay historyListEl urlInput analyzeBtn loader loginInput loginBtn weightStatus
   mobileContainer subEditName subEditVal renderTable renderHistoryList showMsg showWeaponCorrectionModal isUserVIP refreshAllLandingBackgrounds`.split(/\s+/));
 
-const html = readFileSync(join(SITE, '20260828.html'), 'utf8').replace(/\r\n/g, '\n');
+const html = readFileSync(join(SITE, 'old1.html'), 'utf8').replace(/\r\n/g, '\n');
 const scripts = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).sort((a, b) => b.length - a.length);
 const src = scripts[0];
 const ast = acorn.parse(src, { ecmaVersion: 'latest' });
@@ -46,7 +46,7 @@ while (queue.length) {
   const [name, from] = queue.pop();
   if (picked.has(name) || HOST.has(name)) continue;
   const d = decl.get(name);
-  if (!d) { if (from === 'root') throw new Error('正式版沒有 ' + name); continue; }
+  if (!d) { if (from === 'root') throw new Error('舊版沒有 ' + name); continue; }
   picked.set(name, d); why[name] = from;
   for (const u of uses(d.node)) if (decl.has(u)) queue.push([u, name]);
 }
@@ -55,9 +55,9 @@ const parts = [...new Map([...picked.values()].map((d) => [d.code, d])).values()
 if (process.argv.includes('--list')) {
   for (const [n, d] of [...picked].sort((a, b) => b[1].code.length - a[1].code.length)) console.log(String(d.code.length).padStart(8), n, '<-', why[n]);
 }
-/* 回報送出的網址在正式版裡是 submitFeedback 裡的四段字元碼，這裡照抄，不另外寫明文 */
+/* 回報送出的網址在舊版裡是 submitFeedback 裡的四段字元碼，這裡照抄，不另外寫明文 */
 const codes = ['p1', 'p2', 'p3', 'p4'].map((n) => src.match(new RegExp(`const ${n} = (\\[[\\d, ]+\\]);`))[1]);
-let code = `/* 自動產生：node tools/build_beta_core.mjs。內容逐字取自 20260828.html，請勿手改。 */\n${parts.map((d) => d.code).join('\n')}\n`;
+let code = `/* 自動產生：node tools/build_beta_core.mjs。內容逐字取自 old1.html，請勿手改。 */\n${parts.map((d) => d.code).join('\n')}\n`;
 code += `const FEEDBACK_CODES = [${codes.join(', ')}];\n`;
 acorn.parse(code, { ecmaVersion: 'latest' });
 writeFileSync(join(SITE, 'assets/beta/core.js'), code);
