@@ -2,6 +2,9 @@
    - 要先用授權碼解鎖：伺服器驗證後發 14 天的通行證，沒有通行證的網頁請求一律不收。授權碼用完就丟，不存在瀏覽器裡。
    - 內容在瀏覽器裡先用好友碼算出的金鑰加密（AES-256-GCM），伺服器看不到；改寫要用只存在這裡的 write。
    - 只分享授權碼本人 UID 的角色，不能拿別人的 UID 來分享。
+   - 名單和手機、電腦共用（sync）：以 UID 對應，授權碼刷新也是同一份。三邊各寫自己那份、互相只讀，合併規則（meet）三邊相同：
+     新的加上、刪除以時間為準（gone）、我自己的分享設定留比較新的（me.t）。
+   - App 也在分享時（s.apps），配裝由 App 上傳，網頁只補新好友那一格，不會拿網頁的舊配裝蓋掉 App 的。
    - 收到的內容是別人給的，一律重新檢查過才存（clean），畫面上再跳脫一次。
    gzbeta_ 開頭：不進備份檔，還原舊備份時也不會被蓋掉。 */
 (function () {
@@ -19,7 +22,8 @@
   /* ---- 存檔 ---- */
   let S = null;
   function state() {
-    if (!S) { const v = read(KEY, {}); S = { me: {}, list: [], guests: [], inbox: [], old: [], pulled: 0, ...(v && typeof v === 'object' ? v : {}) }; }
+    if (!S) { const v = read(KEY, {}); S = { me: {}, list: [], guests: [], inbox: [], old: [], gone: {}, pulled: 0, ...(v && typeof v === 'object' ? v : {}) };
+      for (const x of [...S.list, ...S.guests]) x.t = x.t || sec(); if (S.me.code && !S.me.t) S.me.t = sec(); } // 還沒有互通時存的
     return S;
   }
   const save = () => { if (!write(KEY, state())) throw oops('瀏覽器儲存空間已滿，好友資料沒有存起來', 'Browser storage is full'); };
@@ -41,7 +45,7 @@
       throw new FriendError(say ? T(...say) : body.error === 'refused' ? body.message || T('授權碼無效或已過期', 'Invalid or expired code') : busy(status), status);
     }
     const before = read(PASS, null);
-    if (before && before.uid && before.uid !== body.uid && (state().me.code || state().list.length)) { S = { me: {}, list: [], guests: [], inbox: [], old: [], pulled: 0, aside: { uid: before.uid } }; write(KEY + '_' + before.uid, read(KEY, {})); }
+    if (before && before.uid && before.uid !== body.uid && (state().me.code || state().list.length)) { S = { me: {}, list: [], guests: [], inbox: [], old: [], gone: {}, pulled: 0 }; write(KEY + '_' + before.uid, read(KEY, {})); }
     const kept = read(KEY + '_' + body.uid, null); // 換回之前用過的帳號：名單還在
     if (kept && !state().me.code) { S = null; write(KEY, kept); localStorage.removeItem(KEY + '_' + body.uid); }
     write(PASS, { pass: body.pass, uid: body.uid, exp: body.exp }); save();
@@ -118,10 +122,13 @@
     return out.sort((a, b) => (a.name < b.name ? -1 : 1));
   }
   const maskUid = (uid) => `${uid.slice(0, 2)}***${uid.slice(-4)}`;
+  /* 不公開的角色和 App 寫法相同：「帳號代號|角色」 */
+  const shown = (name) => { const { me } = state(); return !(me.hide || []).some((x) => x === name || x === `${me.tag}|${name}`); };
+  function flip(name) { const { me } = state(), key = `${me.tag}|${name}`, left = (me.hide || []).filter((x) => x !== name && x !== key); return set({ hide: (shown(name) ? [...left, key] : left).sort() }); }
   /* 給好友看的全部內容。加欄位前先想清楚：這裡有的，好友就看得到 */
   function card() {
-    const { me } = state(), uid = (pass() || {}).uid || '', hide = new Set(me.hide || []);
-    return { v: 2, name: me.name || '', accts: [{ tag: me.tag, name: '主帳', uid: me.mask ? maskUid(uid) : uid, roles: myRoles().filter((r) => !hide.has(r.name)).map(({ web, ...r }) => r) }] };
+    const { me } = state(), uid = (pass() || {}).uid || '', off = (me.off || []).includes(me.tag);
+    return { v: 2, name: me.name || '', accts: [{ tag: me.tag, name: '主帳', uid: me.mask ? maskUid(uid) : uid, roles: off ? [] : myRoles().filter((r) => shown(r.name)).map(({ web, ...r }) => r) }] };
   }
   const asks = () => state().me.ask !== false;
   const mark = async () => hex(await sha(JSON.stringify([card(), asks(), state().guests.map((g) => g.code).sort()]))).slice(0, 16);
@@ -162,7 +169,13 @@
     return done;
   }
   async function upload(drop = []) {
-    const { me, guests } = state(), value = card(), sent = await mark();
+    const { me, guests, apps } = state(), value = card(), sent = await mark();
+    if (apps) { // 配裝由 App 上傳：這裡只放 App 還不知道的新好友，和只有暱稱的那一格
+      const fresh = guests.filter((g) => g.mine);
+      const done = await store([...(asks() ? [[me.code, me.write, { v: 2, name: value.name, ask: 1, accts: [] }]] : []), ...fresh.map((g) => [g.code, g.write, value]), ...drop.map((o) => [o.code, o.write, null])]);
+      for (const g of fresh) if (done.has(g.code)) delete g.mine;
+      Object.assign(state().me, { hash: sent, at: sec() }); return save();
+    }
     const front = asks() ? { v: 2, name: value.name, ask: 1, accts: [] } : value; // 要先同意：好友碼那一格只放暱稱
     const done = await store([[me.code, me.write, front], ...guests.map((g) => [g.code, g.write, value]), ...drop.map((o) => [o.code, o.write, null])]);
     if (!done.has(me.code)) throw oops('這組好友碼不能用了，請按「換一組好友碼」', 'This friend code no longer works. Get a new one.');
@@ -170,23 +183,26 @@
   }
   async function clearOld() {
     const { old, me } = state(); if (!old.length) return;
-    await store(old.map((o) => [o.code, o.write, { v: 2, name: me.name || '', bye: 1, accts: [] }])); // 對方那邊看到「已刪除」也會跟著刪
+    await store(old.map((o) => [o.code, o.write, o.wipe ? null : { v: 2, name: me.name || '', bye: 1, accts: [] }])); // 對方那邊看到「已刪除」也會跟著刪
     S.old = state().old.filter((o) => !old.includes(o)); save();
   }
+  /* 時間只往前走，另一邊才分得出哪個比較新 */
+  const tick = () => Math.max(sec(), (state().me.t || 0) + 1);
+  const guest = (code, name) => { delete state().gone[code]; return { code, name, write: state().me.write, t: sec(), mine: 1 }; };
   async function start(name, { ask, mask }) {
     const said = tidy(name), s = state();
     if (!said) throw oops('先取一個暱稱，好友才認得出你', 'Choose a name first');
     if (!myRoles().length) throw oops('還沒有你自己的角色可以分享，先載入你的 UID 或分析一張角色圖', 'Load your UID or analyse a character first');
     const was = { ...s.me };
-    Object.assign(s.me, { name: said, ask: !!ask, mask: !!mask, code: s.me.code || newCode(), write: s.me.write || newKey(), tag: s.me.tag || hex(random(6)) });
+    Object.assign(s.me, { name: said, ask: !!ask, mask: !!mask, code: s.me.code || newCode(), write: s.me.write || newKey(), tag: s.me.tag || hex(random(6)), t: tick() });
     try { await upload(); } catch (e) { state().me = { ...was, code: s.me.code, write: s.me.write, tag: s.me.tag }; save(); throw e; }
-    state().me.on = true; save();
+    Object.assign(state().me, { on: true, t: tick() }); save();
     if (await letThem() | await join()) await upload().catch(() => {}); // 沒傳到的下次再補
   }
   /* 送申請時還沒分享的人：現在讓他們也看得到我。對方用同一個算法找這一格 */
   async function letThem() {
     const s = state(); let some = false;
-    for (const f of s.list) if (f.to && !f.back && s.guests.length < MOST) { f.back = await mate(f.code); s.guests.push({ code: f.back, name: nameOf(f), write: s.me.write }); some = true; }
+    for (const f of s.list) if (f.to && !f.back && s.guests.length < MOST) { f.back = await mate(f.code); s.guests.push(guest(f.back, nameOf(f))); some = true; }
     if (some) save(); return some;
   }
   async function sendAsk(there, name, code, back) {
@@ -201,22 +217,22 @@
       if (f.to || f.back || f.gone || !f.card || f.card.ask || (only && f.id !== only) || state().guests.length >= MOST) continue;
       const { me } = state(), peer = newCode(), back = await mate(peer);
       try { await sendAsk(f.code, me.name, peer, back); } catch (e) { if (only) throw e; continue; }
-      Object.assign(f, { peer, back }); state().guests.push({ code: back, name: nameOf(f), write: me.write }); save(); some = true;
+      Object.assign(f, { peer, back }); state().guests.push(guest(back, nameOf(f))); save(); some = true;
     }
     return some;
   }
   async function stop() {
     const { me, guests } = state(); if (me.code) await store([[me.code, me.write, null], ...guests.map((g) => [g.code, g.write, null])]);
-    Object.assign(state().me, { on: false, hash: '' }); state().inbox = []; save();
+    Object.assign(state().me, { on: false, hash: '', t: tick() }); state().inbox = []; save();
   }
   async function renew() {
     const s = state(), was = { code: s.me.code, write: s.me.write };
-    Object.assign(s.me, { code: newCode(), write: newKey() });
+    Object.assign(s.me, { code: newCode(), write: newKey(), t: tick() });
     try { await upload([was]); } catch (e) { Object.assign(state().me, was); save(); throw e; }
     state().inbox = []; save();
   }
   /* 改設定：先存起來再上傳，傳不出去時「配裝有變」會留著，之後自動補 */
-  async function set(changes) { Object.assign(state().me, changes); save(); if (state().me.on) await upload(); }
+  async function set(changes) { Object.assign(state().me, changes, { t: tick() }); save(); if (state().me.on) await upload(); }
 
   /* ---- 好友 ---- */
   const nameOf = (f) => f.note || (f.card && f.card.name) || f.last || T('好友', 'Friend');
@@ -231,10 +247,10 @@
     if (known && waiting(known)) throw oops('已經送過申請了，等對方同意就看得到', 'Request already sent');
     if (known && known.card && !known.card.ask) throw oops('這位已經是你的好友了', 'Already your friend');
     if (!known && s.list.length >= MOST) throw oops(`好友最多 ${MOST} 位，先刪掉不看的`, `Up to ${MOST} friends`);
-    const f = { code, id: await idOf(code) }, row = (await fetchRows([f])).get(code);
+    const f = { code, id: await idOf(code), t: sec() }, row = (await fetchRows([f])).get(code);
     if (!row || !await absorb(f, row, code)) throw oops('找不到這個好友碼。對方可能停止分享或換了一組，請對方重新傳一次', 'Code not found. Ask them to send it again.');
     if (f.card.ask) { found = f; return { ask: 1, id: f.id, name: f.card.name }; }
-    const now = state(); now.list = [...now.list.filter((x) => x.code !== code), f]; save();
+    const now = state(); now.list = [...now.list.filter((x) => x.code !== code), f]; delete now.gone[code]; save();
     if (now.me.on && await join(f.id).catch(() => false)) await upload().catch(() => {});
     return { id: f.id, name: f.card.name };
   }
@@ -243,24 +259,24 @@
     if (!said) throw oops('先取一個暱稱，對方才知道是誰', 'Choose a name first');
     const { me, guests } = state(), code = newCode(), back = me.on && guests.length < MOST ? await mate(code) : '';
     await sendAsk(to.code, said, code, back);
-    const s = state(), f = { code, id: await idOf(code), to: to.code, last: to.card.name, ...(back ? { back } : {}) };
+    const s = state(), f = { code, id: await idOf(code), to: to.code, last: to.card.name, t: sec(), ...(back ? { back } : {}) };
     if (!s.me.name) s.me.name = said;
-    for (const x of s.list.filter((x) => x.code === to.code || x.to === to.code)) dropGuest(x);
+    for (const x of s.list.filter((x) => x.code === to.code || x.to === to.code)) { dropGuest(x); s.gone[x.code] = sec(); }
     s.list = [...s.list.filter((x) => x.code !== to.code && x.to !== to.code), f];
-    if (back) s.guests.push({ code: back, name: f.last, write: s.me.write });
+    if (back) s.guests.push(guest(back, f.last));
     found = null; save();
     if (back) await upload().catch(() => {}); // 申請已經送到；給對方看的那一份等一下再補
     return f;
   }
   function dropGuest(f) {
     const s = state(), g = s.guests.find((x) => x.code === f.back); if (!g) return;
-    s.guests = s.guests.filter((x) => x !== g); s.old.push({ code: g.code, write: g.write });
+    s.guests = s.guests.filter((x) => x !== g); s.old.push({ code: g.code, write: g.write }); s.gone[g.code] = sec();
   }
   /* 刪好友是雙向的：對方那邊也會刪 */
   async function remove(id) {
     const f = get(id), s = state(); if (!f) return;
     if (f.back) dropGuest(f); else if (f.to) s.old.push({ code: await mate(f.code), write: s.me.write || newKey() });
-    s.list = state().list.filter((x) => x !== f); save();
+    s.list = state().list.filter((x) => x !== f); s.gone[f.code] = sec(); save();
     await clearOld().catch(() => {}); // 斷線時先記著，下次更新再送
   }
   async function answer(who, yes) {
@@ -268,10 +284,10 @@
     if (yes) {
       if (s.guests.length >= MOST) throw oops(`最多給 ${MOST} 個人看，先移除不需要的`, `Up to ${MOST} people can view you`);
       const back = a.back || await mate(a.code), known = a.own && (await Promise.all(s.list.map(async (f) => ((await place(f.code)) === a.own || (f.to && (await place(f.to)) === a.own) ? f : null)))).find(Boolean);
-      s.guests.push({ code: a.code, name: a.name, write: s.me.write });
+      s.guests.push(guest(a.code, a.name));
       try { await upload(); } catch (e) { state().guests = state().guests.filter((g) => g.code !== a.code); save(); throw e; }
       if (known) { known.back = known.back || a.code; known.peer = known.peer || back; }
-      else if (s.list.length < MOST && !s.list.some((f) => f.code === back)) s.list.push({ code: back, id: await idOf(back), back: a.code, last: a.name });
+      else if (s.list.length < MOST && !s.list.some((f) => f.code === back)) { delete s.gone[back]; s.list.push({ code: back, id: await idOf(back), back: a.code, last: a.name, t: sec() }); }
       s.inbox = s.inbox.filter((x) => x !== a); save();
       await renewList(s.list.filter((f) => f.code === back || f === known)).catch(() => {});
     }
@@ -318,7 +334,7 @@
       else if (own) { if (await absorb(f, own, f.code) === 'bye') left.push(f); }
       else if (!waiting(f) && (f.card || !f.back)) { f.last = nameOf({ ...f, note: '' }); f.gone = true; delete f.card; delete f.ver; } // 停止分享：內容也一起刪掉，只留名字
     }
-    for (const f of left) { dropGuest(f); } // 對方刪掉我了：這邊也刪
+    for (const f of left) { dropGuest(f); state().gone[f.code] = sec(); } // 對方刪掉我了：這邊也刪
     state().list = state().list.filter((f) => !left.includes(f)); save();
   }
   const wait = () => { const at = state().pulled; return at > sec() ? 0 : Math.max(0, at + FRESH - sec()); };
@@ -326,16 +342,66 @@
   /* 更新全部：領申請、抓好友最新的、把自己有變的傳出去。太頻繁就不連網 */
   function pull(force) {
     if (!pass() || job) return job || Promise.resolve(false);
-    const s = state(), age = sec() - s.pulled; if (!(s.list.length || s.me.on || s.old.length) || (age >= 0 && age < (force ? FRESH : PULL))) return Promise.resolve(false);
+    const s = state(), age = sec() - s.pulled; if ((age >= 0 && age < (force ? FRESH : PULL))) return Promise.resolve(false);
     s.pulled = sec(); save(); // 先記時間：失敗也算一次，斷線時不會一直重試
     return (job = (async () => {
-      await clearOld(); await collect(); await renewList(state().list);
-      if (!asks()) for (const a of [...state().inbox]) await answer(a.who, true); // 沒開「先同意」：直接互相加好
-      await kick(); return true;
+      await sync().catch((e) => { if (e.status === 401) throw e; }); await clearOld(); await collect(); await renewList(state().list);
+      if (!asks()) for (const a of [...state().inbox]) await answer(a.who, true).catch(() => {}); // 沒開「先同意」：直接互相加好
+      await kick(); await sync(true).catch(() => {}); return true;
     })().finally(() => { job = null; }));
   }
-  async function late() { const { me } = state(); return !!me.on && (me.hash !== await mark() || sec() - (me.at || 0) > 30 * DAY); }
+  async function late() { const { me, apps } = state(); if (apps) return state().guests.some((g) => g.mine); return !!me.on && (me.hash !== await mark() || sec() - (me.at || 0) > 30 * DAY); }
   async function kick(now) { if (pass() && mineOf(pass().uid).length && await late() && (now || Date.now() - pushed > PUSH * 1e3)) { pushed = Date.now(); await upload(); } }
+  /* ---- 和手機、電腦共用名單 ---- */
+  const SHARED = ['name', 'code', 'write', 'on', 'hide', 'off', 'mask', 'ask', 't'], num = (v) => (Number.isFinite(v) ? Math.floor(v) : 0), good = (c) => typeof c === 'string' && findCode(c) === c;
+  function forSync() {
+    const s = state(), { me } = s, pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k]).map((k) => [k, o[k]]));
+    return { v: 1, me: Object.fromEntries(SHARED.filter((k) => k in me).map((k) => [k, me[k]])), accts: me.tag ? [{ tag: me.tag, uid: (pass() || {}).uid || '' }] : [], gone: s.gone,
+      guests: s.guests.map((g) => pick(g, ['code', 'name', 'write', 't'])), list: s.list.map((f) => ({ note: f.note || '', last: (f.card && f.card.name) || f.last || '', n: f.n || 0, ...pick(f, ['code', 't', 'pick', 'to', 'back', 'peer', 'ok']) })) };
+  }
+  const mineOk = (m) => !!m && good(m.code) && /^[0-9a-f]{64}$/.test(m.write);
+  async function meet(other) {
+    if (!other || typeof other !== 'object' || !Array.isArray(other.list)) return;
+    const s = state(), now = sec(), all = new Map(s.list.map((f) => [f.code, f])), gone = s.gone, links = (from, to) => { for (const k of ['to', 'back', 'peer']) if (good(from[k])) to[k] = from[k]; if (from.ok === true) to.ok = true; };
+    for (const [code, at] of Object.entries(other.gone || {})) if (good(code)) gone[code] = Math.max(gone[code] || 0, Math.min(num(at), now));
+    for (const r of other.list.slice(0, 200)) {
+      if (!r || !good(r.code)) continue;
+      let f = all.get(r.code); if (!f) { f = { code: r.code, id: await idOf(r.code), last: tidy(r.last), t: 0, n: -1 }; all.set(r.code, f); }
+      f.t = Math.max(f.t || 0, num(r.t)); links(r, f);
+      if (num(r.n) > (f.n || 0) || f.n === -1) { f.n = num(r.n); f.note = tidy(r.note); if (Array.isArray(r.pick)) f.pick = r.pick.filter((x) => typeof x === 'string').slice(0, 50); else delete f.pick; }
+    }
+    const from = other.me, uid = (pass() || {}).uid;
+    if (mineOk(from) && (!s.me.code || num(from.t) > (s.me.t || 0))) {
+      const same = s.me.code === from.code, tag = ((Array.isArray(other.accts) ? other.accts : []).find((a) => a && a.uid === uid && /^[0-9a-f]{8,32}$/.test(a.tag)) || {}).tag;
+      if (s.me.code && !same) s.old.push({ code: s.me.code, write: s.me.write, wipe: 1 }); // 兩邊各自開過分享：留比較新的，舊的那份刪掉
+      const list = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string').slice(0, 300) : []);
+      s.me = { tag: tag || s.me.tag || hex(random(6)), hash: same ? s.me.hash : '', at: same ? s.me.at : 0, code: from.code, write: from.write, name: tidy(from.name) || T('好友', 'Friend'), on: from.on === true, mask: from.mask === true, ask: from.ask !== false, hide: list(from.hide), off: list(from.off), t: num(from.t) };
+      if (!s.me.on) s.inbox = [];
+    }
+    const let_ = new Map(); for (const g of [...(Array.isArray(other.guests) ? other.guests : []).filter(mineOk).map((g) => ({ code: g.code, write: g.write, name: tidy(g.name) || T('好友', 'Friend'), t: num(g.t) })), ...s.guests]) let_.set(g.code, g);
+    const alive = (x) => (gone[x.code] ?? -1) < x.t, guests = [...let_.values()].filter(alive).slice(0, MOST);
+    for (const g of s.guests) if (!guests.some((x) => x.code === g.code)) s.old.push({ code: g.code, write: g.write }); // 別台移除的人：這裡可能剛好又傳過一次
+    s.guests = guests; s.list = [...all.values()].filter((f) => f.code !== s.me.code && alive(f)).slice(0, MOST);
+    for (const x of [...s.list, ...guests]) delete gone[x.code];
+    s.inbox = s.inbox.filter((a) => !guests.some((g) => g.code === a.code));
+  }
+  let syncing = null, kept = '';
+  /* only＝只把這邊的變動送出去（剛讀過別台的） */
+  function sync(only) {
+    if (!pass()) return Promise.resolve();
+    return (syncing = (syncing || Promise.resolve()).catch(() => {}).then(async () => {
+      if (!only) {
+        const all = await call('GET', '/v1/roster'), s = state(), shares = (r) => !!r && !!r.me && r.me.on === true;
+        for (const side of ['pc', 'phone', 'web']) await meet(all[side]); // web：在另一個瀏覽器用過，或清過資料，也接得回來
+        for (const side of ['pc', 'phone']) for (const g of (all[side] && all[side].guests) || []) { const m = s.guests.find((x) => x.code === g.code); if (m) delete m.mine; }
+        s.apps = ['pc', 'phone'].some((side) => shares(all[side]) && all[side].me.code === s.me.code); s.linked = ['pc', 'phone'].filter((side) => all[side]);
+        kept = all.web ? JSON.stringify(all.web) : ''; save();
+      }
+      const mine = forSync(), text = JSON.stringify(mine);
+      if (text === kept || !(mine.list.length || mine.me.code || Object.keys(mine.gone).length)) return;
+      await call('PUT', '/v1/roster/web', { data: text }); kept = text;
+    }));
+  }
   /* 檢舉：好友碼讓開發者看得到內容，分享編號用來移除雲端那一格 */
   async function report(key) {
     const a = state().inbox.find((x) => x.who === key), f = get(key), codes = a ? [a.back] : f ? [f.code, f.to, f.peer] : [], places = a && a.own ? [a.own] : [];
@@ -355,5 +421,5 @@
     return Object.entries(out).sort();
   }
   const supported = () => !!(crypto.subtle && window.CompressionStream && window.DecompressionStream);
-  GZ.friends = { FriendError, state, pass, had, lock, unlock, add, apply, remove, answer, pull, kick, late, wait, start, stop, renew, set, report, get, nameOf, waiting, asks, myRoles, mineOf, maskUid, tidy, findCode, pairs, supported, save, _: { shareEcho, seal, unseal, place, mate, card, clean, webRole, appRole } };
+  GZ.friends = { FriendError, sync, state, pass, had, lock, unlock, add, apply, remove, answer, pull, kick, late, wait, start, stop, renew, set, report, get, nameOf, waiting, asks, myRoles, shown, flip, mineOf, maskUid, tidy, findCode, pairs, supported, save, _: { meet, forSync, shareEcho, seal, unseal, place, mate, card, clean, webRole, appRole } };
 })();

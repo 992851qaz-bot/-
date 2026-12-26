@@ -9,7 +9,7 @@
   /* 連網的動作：按下去馬上變成「處理中」，成功失敗都會說 */
   async function run(key, work, said) {
     if (st.busy) return false; st.busy = key; draw();
-    try { const r = await work(); if (said) toast(said, 'ok'); return r === undefined ? true : r; } catch (e) { toast(e instanceof F.FriendError ? e.message : T('發生錯誤，請再試一次：', 'Something went wrong: ') + e.message, 'bad'); return false; }
+    try { const r = await work(); if (key !== 'unlock' && key !== 'fresh') F.sync(true).catch(() => {}); /* 馬上讓手機、電腦知道 */ if (said) toast(said, 'ok'); return r === undefined ? true : r; } catch (e) { toast(e instanceof F.FriendError ? e.message : T('發生錯誤，請再試一次：', 'Something went wrong: ') + e.message, 'bad'); return false; }
     finally { st.busy = ''; st.late = await F.late().catch(() => false); draw(); }
   }
   const day = (t) => { const d = new Date(t * 1000), two = (n) => String(n).padStart(2, '0'); return !t ? '' : d.toDateString() === new Date().toDateString() ? T('今天 ', 'today ') + two(d.getHours()) + ':' + two(d.getMinutes()) : `${d.getMonth() + 1}/${d.getDate()}`; };
@@ -27,7 +27,7 @@
   }
 
   /* ---- 名單 ---- */
-  const every = (f) => (f.card ? f.card.accts.flatMap((a) => a.roles.map((r) => ({ ...r, acct: a }))) : []);
+  const every = (f) => (f.card ? f.card.accts.filter((a) => !f.pick || f.pick.includes(a.tag)).flatMap((a) => a.roles.map((r) => ({ ...r, acct: a }))) : []);
   const same = (a, b) => a === b || F._.appRole(a) === F._.appRole(b);
   const myItem = (role) => F.mineOf(F.pass().uid).find((h) => same(h.global.role, role));
   const asItem = (r) => ({ global: { role: r.role, weapon: r.weapon, player: '' }, chains: Array.from({ length: 6 }, (_, i) => i < r.chain), echoes: Object.values(r.slots) });
@@ -49,8 +49,9 @@
   const askCk = (id, on) => check(id, on, T('加我要先同意', 'Approve requests first'), on ? T('對方先只看得到你的暱稱，你同意後才看得到配裝', 'Others see only your name until you accept') : T('拿到好友碼的人不用問，就會和你互相加好友', 'Anyone with your code is added right away'));
   const maskCk = (id, on, uid) => check(id, on, T('遮住一部分 UID', 'Hide part of my UID'), T('好友會看到 ', 'Friends see ') + esc(on ? F.maskUid(uid) : uid));
   function mine() {
-    const { me, guests, list } = F.state(), { uid, exp } = F.pass(), roles = F.myRoles(), open = roles.filter((r) => !(me.hide || []).includes(r.name));
-    const foot = `<p class="b-mut fr-foot">${T(`已解鎖 UID ${esc(uid)}，還有 ${Math.max(1, Math.ceil((exp - Date.now() / 1000) / 86400))} 天到期。`, `Unlocked for UID ${esc(uid)}, ${Math.max(1, Math.ceil((exp - Date.now() / 1000) / 86400))} days left.`)}<button type="button" class="lnk" data-act="fr-lock">${T('在這台裝置登出', 'Lock this device')}</button></p>`;
+    const { me, guests, list } = F.state(), { uid, exp } = F.pass(), roles = F.myRoles(), open = roles.filter((r) => F.shown(r.name));
+    const { linked = [], apps } = F.state(), link = `<p class="b-mut">${linked.length ? T(`名單和你的${linked.map((x) => (x === 'pc' ? '電腦版' : '手機版')).join('、')}共用。`, 'Your list is shared with your apps. ') + (apps ? T('配裝由 App 上傳，在這裡改的分享設定會在 App 下次打開時套用。', 'Builds come from the app. Sharing changes apply when you next open it.') : '') : T('手機版、電腦版更新後用同一個 UID 登入，名單會自動共用。授權碼換了也不影響。', 'After updating the apps and signing in with the same UID, your list is shared. Refreshing your code does not matter.')}</p>`;
+    const foot = `${link}<p class="b-mut fr-foot">${T(`已解鎖 UID ${esc(uid)}，還有 ${Math.max(1, Math.ceil((exp - Date.now() / 1000) / 86400))} 天到期。`, `Unlocked for UID ${esc(uid)}, ${Math.max(1, Math.ceil((exp - Date.now() / 1000) / 86400))} days left.`)}<button type="button" class="lnk" data-act="fr-lock">${T('在這台裝置登出', 'Lock this device')}</button></p>`;
     if (!me.on) return `<section class="panel"><h2>${T('讓朋友加你', 'Let friends add you')}</h2>${roles.length ? `<form class="fr-start" data-form="fr-start"><label class="fld"><span>${T('暱稱（12 字以內）', 'Name (up to 12 characters)')}</span><input class="in" id="fr-name" maxlength="12" autocomplete="off" value="${esc(st.name == null ? me.name || '' : st.name)}"></label>${askCk('fr-ask', st.ask)}${maskCk('fr-mask', st.mask, uid)}
       <p class="b-mut">${T(`會上傳暱稱、UID 和 ${roles.length} 位角色的聲骸、武器與共鳴鏈。內容在瀏覽器先加密才傳出，隨時可以停止分享。暱稱不要放辱罵、色情、冒充他人或個人資料。`, `Uploads your name, UID and the echoes, weapons and chains of ${roles.length} characters. Everything is encrypted in your browser first, and you can stop any time. Keep your name free of abuse, impersonation and personal data.`)}</p><button class="btn pri"${off()}>${word('start', T('同意並開始分享', 'Agree and start sharing'))}</button></form>` : `<p class="sub">${T(`只能分享你自己的 UID ${esc(uid)}，這台裝置還沒有它的角色。`, `You can only share your own UID ${esc(uid)}, and it has no characters on this device yet.`)}</p><button type="button" class="btn pri" data-act="fr-load">${T('載入我的角色', 'Load my characters')}</button><p class="b-mut">${T('雲端也沒有的話，請先貼上角色圖網址分析一次。', 'If the cloud has none, analyse a character image first.')}</p>`}${foot}</section>`;
     return `<section class="panel"><h2>${T('我的好友碼', 'My friend code')}</h2><p class="fr-code">${esc(me.code)}</p><div class="b-row"><button type="button" class="btn${list.length ? '' : ' pri'}" data-act="fr-link">${T('複製邀請連結', 'Copy invite link')}</button><button type="button" class="btn" data-act="fr-copy">${T('只複製好友碼', 'Copy code only')}</button></div>
@@ -85,7 +86,7 @@
         <tr><th>${T('武器', 'Weapon')}</th>${item ? `<td>${arm(item.global.weapon)}</td>` : ''}<td>${arm(r.weapon)}${r.rank ? T(` ${r.rank} 階`, ` R${r.rank}`) : ''}</td>${diff(d, 'weapon')}</tr>
         <tr><th>${T('共鳴鏈', 'Chain')}</th>${item ? `<td>${chain(a.chain)}</td>` : ''}<td>${chain(r.chain)}</td>${diff(d, 'chain')}</tr>
         <tr><th>${T('聲骸總分', 'Echo total')}</th>${item ? `<td>${a.missing ? '–' : totalText(a.pct)}</td>` : ''}<td>${b.missing ? '–' : totalText(b.pct)}</td>${diff(d, 'echoes')}</tr></tbody></table></div>
-      ${item ? `<div class="b-row fr-dmg">${d ? (d.error ? `<p class="b-bad">${esc(d.error)}</p>` : '') : `<button type="button" class="btn pri" data-act="fr-dmg" data-id="${f.id}" data-role="${esc(key(r))}"${st.dmgBusy ? ' disabled' : ''}>${icon('bolt')}${st.dmgBusy === dk ? esc(st.dmgSay || T('計算中…', 'Calculating…')) : T('比傷害', 'Compare damage')}</button><span class="b-mut">${T('第一次要下載約 8 MB 的傷害引擎', 'Downloads an 8 MB engine the first time')}</span>`}</div>${d && d.all != null ? `<p class="b-mut">${T(`都用 WWUID 引擎、90 級、單人計算。${d.note}輔助角色的傷害只是參考。`, 'Both use the WWUID engine at level 90, solo. For supports, damage is only a reference.')}</p>` : ''}` : ''}
+      ${item ? `<div class="b-row fr-dmg">${d && !d.error ? '' : d || (saver() && !st.dmgBusy) ? `${d ? `<p class="b-bad">${T('傷害沒有算出來：', 'Damage failed: ')}${esc(d.error)}</p>` : ''}<button type="button" class="btn" data-act="fr-dmg" data-id="${f.id}" data-role="${esc(key(r))}">${icon('bolt')}${d ? T('再算一次', 'Try again') : T('比傷害（下載約 8 MB）', 'Compare damage (8 MB)')}</button>` : (later(f.id, key(r), dk), `<p class="b-mut" role="status">${esc((st.dmgBusy && st.dmgSay) || T('正在比傷害…', 'Comparing damage…'))}</p>`)}</div>${d && d.all != null ? `<p class="b-mut">${T(`都用 WWUID 引擎、90 級、單人計算。${d.note}輔助角色的傷害只是參考。`, 'Both use the WWUID engine at level 90, solo. For supports, damage is only a reference.')}</p>` : ''}` : ''}
       <section class="gap"><h2>${T('五顆聲骸', 'Echoes')}</h2>${five(r, item, a, b, who)}</section>${r.stats ? panel(r.stats, who) : ''}`;
   }
   const diff = (d, k) => (!d || d.all == null ? '' : `<td class="rt">${d[k] == null ? `<span class="b-mut">${T('無法比', 'n/a')}</span>` : Math.abs(d[k]) < .0005 ? T('一樣', 'Same') : `<b class="${d[k] > 0 ? 'b-good' : 'b-bad'}">${d[k] > 0 ? '+' : ''}${fmt(d[k] * 100)}%</b>`}</td>`);
@@ -122,6 +123,15 @@
   const source = (weapon, chain, echoes) => ({ weapon: weapon || '', chain: Math.max(0, chain), echoes: Object.fromEntries(echoes.map((e, i) => [i + 1, F._.shareEcho(e)]).filter(([, e]) => e).map(([i, e]) => [i, { name: '', cost: e.cost, level: 25, sonata_name: e.set, main_stats: e.main.slice(0, 1), substats: e.subs.map(([name, val]) => ({ name, val })) }])) });
   const dmgKey = (r, item) => (item ? JSON.stringify([r.role, r.weapon, r.rank, r.chain, r.slots, item.global.weapon, item.chains, item.echoes.map((e) => [e.cost, e.main1, e.subs])]) : '');
   let seq = 0;
+  /* 打開就自動比，算過的記住。開了省流量的人改成自己按 */
+  const saver = () => !!(navigator.connection && navigator.connection.saveData);
+  let next = 0;
+  const later = (id, role, key) => { clearTimeout(next); next = setTimeout(() => { if (!st.dmgBusy && !st.dmg.has(key)) compareNow(id, role); }, 60); };
+  function compareNow(id, role) {
+    const f = F.get(id), r = f && every(f).find((x) => x.acct.tag + '|' + x.role === role), item = r && myItem(r.role); if (!item || st.dmgBusy) return;
+    const key = dmgKey(r, item); st.dmgBusy = key;
+    solve(r, item).then((d) => st.dmg.set(key, d), (e) => st.dmg.set(key, { error: e.message })).then(() => { st.dmgBusy = ''; draw(); });
+  }
   async function solve(r, item) {
     const { ask } = await boot(); st.dmgSay = ''; draw();
     const name = (await ask('match', { names: [r.role] })).names[r.role]; if (!name) throw new Error(T('傷害引擎還沒有這位角色', 'The engine does not support this character yet'));
@@ -163,7 +173,7 @@
   async function menu(id) {
     const f = F.get(id); if (!f) return; const name = F.nameOf(f);
     const v = await dialog(name, `<div class="modes one"><button type="button" class="modec" data-value="note"><b>${T('取備註', 'Set a nickname')}</b><span>${T('只有你看得到', 'Only you can see it')}</span></button><button type="button" class="modec" data-value="report"><b>${T('檢舉', 'Report')}</b><span>${T('暱稱不當或冒充他人', 'Offensive name or impersonation')}</span></button><button type="button" class="modec danger" data-value="del"><b>${T('刪除好友', 'Remove friend')}</b><span>${T('雙方的名單都會刪掉', 'Removes you both from each other’s list')}</span></button></div>`, { cls: 'small' });
-    if (v === 'note') { let text = null; await dialog(T('取備註', 'Set a nickname'), `<form class="fr-start"><label class="fld"><span>${T('備註（留白就用對方的暱稱）', 'Nickname (leave empty to use theirs)')}</span><input class="in" autofocus maxlength="12" value="${esc(f.note || '')}"></label><div class="b-row end"><button class="btn pri">${T('儲存', 'Save')}</button></div></form>`, { cls: 'small', onOpen: (el) => el.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); text = el.querySelector('input').value; el.close('ok'); }) }); if (text != null) { F.get(id).note = F.tidy(text); F.save(); draw(); } }
+    if (v === 'note') { let text = null; await dialog(T('取備註', 'Set a nickname'), `<form class="fr-start"><label class="fld"><span>${T('備註（留白就用對方的暱稱）', 'Nickname (leave empty to use theirs)')}</span><input class="in" autofocus maxlength="12" value="${esc(f.note || '')}"></label><div class="b-row end"><button class="btn pri">${T('儲存', 'Save')}</button></div></form>`, { cls: 'small', onOpen: (el) => el.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); text = el.querySelector('input').value; el.close('ok'); }) }); if (text != null) { Object.assign(F.get(id), { note: F.tidy(text), n: Math.floor(Date.now() / 1000) }); F.save(); F.sync(true).catch(() => {}); draw(); } }
     else if (v === 'report') acts['fr-report']({ dataset: { id } });
     else if (v === 'del' && await confirmBox(T(`刪除${name}？`, `Remove ${name}?`), T('雙方的名單都會刪掉，要再看得重新加。', 'You will both be removed and need to add each other again.'), T('刪除', 'Remove'), true)) run('del', () => F.remove(id), T('已刪除', 'Removed'));
   }
@@ -176,21 +186,17 @@
     'fr-link': () => { copy(T(`加我鳴潮聲骸好友，互看配裝：\n${new URL('friend.html', location.href).href}#${F.state().me.code}`, `Add me to compare Wuthering Waves builds:\n${new URL('friend.html', location.href).href}#${F.state().me.code}`), T('已複製邀請，傳給朋友吧', 'Invite copied')); return false; },
     'fr-copy': () => { copy(F.state().me.code, T('已複製好友碼', 'Code copied')); return false; },
     'fr-push': () => { run('push', () => F.kick(true), T('已更新', 'Updated')); return false; },
-    'fr-hide': (b) => { const now = new Set(F.state().me.hide || []), n = b.dataset.n; now.has(n) ? now.delete(n) : now.add(n); run('hide', () => F.set({ hide: [...now].sort() })); return false; },
+    'fr-hide': (b) => { run('hide', () => F.flip(b.dataset.n)); return false; },
     'fr-rename': () => { askName(T('改暱稱', 'Rename'), T('好友看到的名字會跟著換。', 'Friends will see the new name.'), T('儲存', 'Save'), F.state().me.name || '').then((name) => { if (name) run('name', () => F.set({ name }), T('已更新', 'Updated')); }); return false; },
     'fr-renew': () => { confirmBox(T('換一組好友碼？', 'Get a new code?'), T('舊的不能再用來加你。已經同意過的好友不受影響。', 'The old code stops working. Friends you accepted are not affected.'), T('換一組', 'New code')).then((yes) => yes && run('renew', F.renew, T('換好了', 'Done'))); return false; },
     'fr-stop': () => { confirmBox(T('停止分享？', 'Stop sharing?'), T('雲端上你的配裝會刪掉，好友看不到你。名單會留著，之後可以再打開。', 'Your builds are deleted from the cloud. Your list is kept and you can turn sharing on again.'), T('停止分享', 'Stop'), true).then((yes) => yes && run('stop', F.stop, T('已停止分享', 'Stopped'))); return false; },
     'fr-lock': () => { confirmBox(T('在這台裝置登出？', 'Lock this device?'), T('下次要用好友，需要再輸入授權碼。名單會留在這台裝置，已經分享的配裝也不會停止。', 'You will need a code next time. Your list stays here and sharing is not stopped.'), T('登出', 'Lock')).then((yes) => { if (yes) { F.lock(); draw(); } }); return false; },
     'fr-load': () => { GZ.submit(F.pass().uid); return false; },
-    'fr-dmg': (b) => {
-      const f = F.get(b.dataset.id), r = f && every(f).find((x) => x.acct.tag + '|' + x.role === b.dataset.role), item = r && myItem(r.role); if (!item || st.dmgBusy) return false;
-      const key = dmgKey(r, item); st.dmgBusy = key; draw();
-      solve(r, item).then((d) => st.dmg.set(key, d), (e) => toast(e.message, 'bad')).then(() => { st.dmgBusy = ''; draw(); }); return false;
-    },
+    'fr-dmg': (b) => { const { id, role } = b.dataset, f = F.get(id), r = f && every(f).find((x) => x.acct.tag + '|' + x.role === role); if (r) st.dmg.delete(dmgKey(r, myItem(r.role))); compareNow(id, role); draw(); return false; },
   };
   addEventListener('submit', (e) => {
     const kind = e.target.dataset && e.target.dataset.form; if (!/^fr-/.test(kind || '')) return; e.preventDefault();
-    if (kind === 'fr-unlock') run('unlock', () => F.unlock(st.code), T('解鎖了', 'Unlocked')).then((uid) => { if (uid) { st.code = ''; draw(); } });
+    if (kind === 'fr-unlock') run('unlock', () => F.unlock(st.code).then((uid) => F.sync().catch(() => {}).then(() => uid)), T('解鎖了', 'Unlocked')).then((uid) => { if (uid) { st.code = ''; draw(); } });
     else if (kind === 'fr-add') add();
     else if (kind === 'fr-start') run('start', () => F.start(st.name == null ? F.state().me.name : st.name, { ask: st.ask, mask: st.mask }), T('開始分享了，把好友碼傳給朋友', 'Sharing is on. Send your code to a friend.'));
   });
