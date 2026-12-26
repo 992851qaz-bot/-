@@ -28,7 +28,7 @@
   sysLight.addEventListener('change', () => { paintTheme(); if (ready) GZ.hooks.refresh(); });
 
   /* ---- 路由 ---- */
-  const NAV = [['', 'users', '我的角色', 'Roster'], ['plan', 'target', '養成', 'Planner'], ['rank', 'trophy', '排行', 'Ranking'], ['library', 'grid', '聲骸庫', 'Library'], ['teams', 'team', '編隊', 'Teams'], ['sim', 'dice', '模擬', 'Simulator'], ['awards', 'medal', '成就獎勵', 'Rewards'], ['more', 'more', '備份設定', 'Settings']];
+  const NAV = [['', 'users', '我的角色', 'Roster'], ['plan', 'target', '養成', 'Planner'], ['rank', 'trophy', '排行', 'Ranking'], ['library', 'grid', '聲骸庫', 'Library'], ['friends', 'pals', '好友', 'Friends'], ['teams', 'team', '編隊', 'Teams'], ['sim', 'dice', '模擬', 'Simulator'], ['awards', 'medal', '成就獎勵', 'Rewards'], ['more', 'more', '備份設定', 'Settings']];
   /* 直接開到角色的某個分頁：用正在看的角色，沒有的話用分數最高的 */
   const TOOL_TABS = [['report', 'check', '診斷建議', 'Report'], ['compare', 'bars', '和大家比', 'Compare'], ['damage', 'bolt', '傷害表', 'Damage'], ['dps', 'clock', 'DPS 循環', 'DPS'], ['share', 'image', '圖片／GIF', 'Images and GIF']];
   let lastId = '';
@@ -43,7 +43,7 @@
   function render() {
     const r = route(), main = $('#main'), active = r.page === 'c' ? '' : r.page;
     document.documentElement.lang = g_lang === 'en' ? 'en' : 'zh-Hant-TW';
-    $('#nav').innerHTML = `<a class="logo" href="./" title="${T('回到 GAMEZH 首頁', 'GAMEZH home')}">GAMEZH</a>${NAV.map(([p, ic, zh, en], i) => `<a class="item${i > 3 ? ' wide' : ''}" href="#/${p}"${p === active ? ' aria-current="page"' : ''}>${icon(ic)}${T(zh, en)}</a>`).join('')}<button type="button" class="item wide" data-act="feedback">${icon('flag')}${T('回報', 'Report')}</button><button type="button" class="item thin" data-act="all">${icon('more')}${T('全部', 'All')}</button>`;
+    $('#nav').innerHTML = `<a class="logo" href="./" title="${T('回到 GAMEZH 首頁', 'GAMEZH home')}">GAMEZH</a>${NAV.map(([p, ic, zh, en], i) => `<a class="item${i > 3 ? ' wide' : ''}" href="#/${p}"${p === active ? ' aria-current="page"' : ''}>${icon(ic)}${T(zh, en)}${p === 'friends' && GZ.friendPage.count() ? `<b class="fr-dot">${GZ.friendPage.count()}</b>` : ''}</a>`).join('')}<button type="button" class="item wide" data-act="feedback">${icon('flag')}${T('回報', 'Report')}</button><button type="button" class="item thin" data-act="all">${icon('more')}${T('全部', 'All')}</button>`;
     if (!ready) { main.innerHTML = failed ? `<div class="empty"><p>${T('評分資料載入失敗：', 'Could not load scoring data: ')}${esc(failed)}</p><button type="button" class="btn pri" data-act="reload">${T('再試一次', 'Retry')}</button></div>` : `<p class="boot">${T('正在載入評分資料…', 'Loading scoring data…')}</p>`; return; }
     const item = r.page === 'c' ? find(r.id) : null;
     if (item) {
@@ -55,7 +55,7 @@
     if (r.page === 'c' && r.tab === 'damage' && shown === r.key && $('#damage')) return strip(r); // 傷害表自己管理畫面
     const focus = document.activeElement && document.activeElement.id, caret = focus && document.activeElement.selectionStart;
     const slid = shown === r.key ? [...main.querySelectorAll('.deck > .b-echoes')].map((x) => x.scrollLeft) : [];
-    main.innerHTML = jobBar() + (r.page === 'c' ? (item ? GZ.character(item, r.tab) : `<div class="empty"><p>${T('找不到這筆紀錄，可能已經被移除。', 'Record not found.')}</p><a class="btn" href="#/">${T('回到我的角色', 'Back to roster')}</a></div>`) : r.page === 'rank' ? pages.ranking(r.query) : r.page === 'library' ? pages.library(r.query) : r.page === 'awards' ? GZ.rewards.page(r.id) : r.page === 'guide' ? GZ.guide.page() : r.page === 'plan' ? GZ.plan.page() : r.page === 'teams' ? GZ.tools.teams() : r.page === 'sim' ? GZ.tools.simulator() : r.page === 'more' ? pages.more() : pages.home());
+    main.innerHTML = jobBar() + (r.page === 'c' ? (item ? GZ.character(item, r.tab) : `<div class="empty"><p>${T('找不到這筆紀錄，可能已經被移除。', 'Record not found.')}</p><a class="btn" href="#/">${T('回到我的角色', 'Back to roster')}</a></div>`) : r.page === 'rank' ? pages.ranking(r.query) : r.page === 'library' ? pages.library(r.query) : r.page === 'awards' ? GZ.rewards.page(r.id) : r.page === 'guide' ? GZ.guide.page() : r.page === 'plan' ? GZ.plan.page() : r.page === 'teams' ? GZ.tools.teams() : r.page === 'sim' ? GZ.tools.simulator() : r.page === 'friends' ? GZ.friendPage.page(r.id, r.query) : r.page === 'more' ? pages.more() : pages.home());
     if (r.page === 'rank' && rank.info === null && !rank.loading && !rank.error && GZ.autoRank()) setTimeout(loadRank, 50);
     if (slid.some(Boolean)) main.querySelectorAll('.deck > .b-echoes').forEach((x, i) => { if (slid[i]) x.scrollLeft = slid[i]; });
     strip(r);
@@ -366,6 +366,7 @@
     const b = e.target.closest('[data-act]'), name = b && b.dataset.act;
     if (!b || b.disabled) return;
     if (acts[name]) acts[name](b, e);
+    else if (GZ.friendPage.acts[name]) GZ.friendPage.acts[name](b);
     else if (GZ.tools.acts[name]) { const out = GZ.tools.acts[name](b, current()); if (out === undefined) render(); }
   });
   addEventListener('submit', (e) => { if (e.target.dataset.form !== 'go') return; e.preventDefault(); const input = e.target.elements.q; if (submit(input.value) !== false) input.value = ''; });
@@ -411,7 +412,7 @@
     GZ.loadIcons().then(() => GZ.scan.ready()).then(() => rank.alias(ui.aliases())).then(() => { GZ.clearRankCache(); GZ.hooks.refresh(); }, () => {}); // 圖示晚點到沒關係
     const ww = GZ.ww.load().then(() => rank.wwuid(WW)).then(() => rank.alias(ui.aliases()));
     try { await Promise.all([GZ.loadWeights(), GZ.ww.mode === 'ww' ? ww : void ww.then(() => ready && GZ.hooks.refresh(), () => {})]); ready = true; } catch (e) { failed = e.message; }
-    render(); GZ.dailyBackup(); if (ready) setTimeout(resend, 1500);
+    render(); GZ.dailyBackup(); if (ready) { setTimeout(resend, 1500); setTimeout(GZ.friendPage.wake, 3000); }
     if (ready && !GZ.ww.asked()) askMode();
     if (ready && !job) { const early = [...document.querySelectorAll('form[data-form="go"] input')].find((x) => GZ.guide.extract(x.value)); if (early) autoGo(early, true); } // 載入時就先貼好的網址
   }

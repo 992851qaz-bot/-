@@ -164,7 +164,7 @@
   /* 重置。prefs：只清新版自己的設定；all：先備份再清空這個網站在瀏覽器裡的資料；wipe：連備份一起刪 */
   const dropDb = (name) => new Promise((resolve) => { const r = indexedDB.deleteDatabase(name); r.onsuccess = r.onerror = r.onblocked = resolve; });
   async function reset(kind) {
-    if (kind === 'prefs') { for (const k of Object.keys(localStorage)) if (/^gzbeta_/.test(k) && k !== 'gzbeta_snap_last') localStorage.removeItem(k); localStorage.removeItem('ww_lang'); return; }
+    if (kind === 'prefs') { for (const k of Object.keys(localStorage)) if (/^gzbeta_/.test(k) && !/^gzbeta_(snap_last$|friends|pass$)/.test(k)) localStorage.removeItem(k); localStorage.removeItem('ww_lang'); return; }
     if (kind === 'all') await backup('before-reset'); // 備份失敗就會中斷，不會清掉資料
     localStorage.clear(); sessionStorage.clear();
     await dropDb('gamezh-beta-rank');

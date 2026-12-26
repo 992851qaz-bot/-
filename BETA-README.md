@@ -29,6 +29,8 @@
 | `assets/beta/media.js` | 產生圖片與 GIF（橫式、直式、全角色、成長紀錄），內含 GIF 編碼器 |
 | `assets/beta/guide.js` | 新手引導（圖片網址怎麼來）、貼錯網址的說明 |
 | `assets/beta/rewards.js` | 任務積分、挑戰抽獎、兌換碼、使用問卷 |
+| `assets/beta/friends.js` | 好友的資料、加密與連線。格式和手機版 `Friends.kt`、電腦版 `friends.py` 相同，要改就一起改。要用授權碼解鎖，由 `GameZH_sync` 驗證並發 14 天通行證 |
+| `assets/beta/friends-page.js` | 好友的畫面，含和好友比傷害（用 `assets/damage/` 的引擎） |
 | `assets/beta/tools.js` | 錯誤回報、詞條模擬、DPS 循環、編隊 |
 | `assets/beta/pages.js` | 我的角色、排行、聲骸庫、更多 |
 | `assets/beta/app.js` | 換頁、辨識流程、修改試算、Ctrl K 搜尋 |

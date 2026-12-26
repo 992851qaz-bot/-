@@ -9,7 +9,8 @@
   /* ================= 錯誤回報 ================= */
   const KINDS = [['OCR辨識', '圖片辨識錯誤', 'Image recognition', 0xff4d4d], ['數值與UID', '分數或 UID 不對', 'Score or UID', 0xffa500], ['UI顯示', '畫面顯示問題', 'Display', 0x61afef], ['功能建議', '功能建議', 'Suggestion', 0xe5c07b], ['其他', '其他', 'Other', 0x98c379]];
   const draft = { kind: '', text: '' };
-  function feedback(item, errors) {
+  function feedback(item, errors, text) {
+    if (text) Object.assign(draft, { kind: '其他', text }); // 檢舉好友：先填好，本人按送出才會傳
     let shot = null, shotUrl = '', el = null;
     const uid = String((item && item.global.uid) || GZ.uid() || '');
     const setShot = (blob) => {

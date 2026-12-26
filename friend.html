@@ -43,6 +43,7 @@
     a.go:hover { background: #fae8b4; }
     .how { color: var(--soft); font-size: .92rem; margin: 18px 0 0; }
     a { color: #c9b2ff; text-underline-offset: 3px; }
+    #web[hidden] { display: none; }
     #more section { max-width: 1010px; margin: 0 auto; padding: 64px 22px 0; }
     #more section:last-child { padding-bottom: 64px; }
     h2 { font-size: clamp(1.55rem, 5.6vw, 2.1rem); line-height: 1.35; margin: 0 0 10px; }
@@ -90,6 +91,7 @@
   <div id="code"></div>
   <p class="how" id="anon" style="margin:-10px 0 16px" hidden>在「聲骸評分 HUD」輸入這組好友碼，就會看到對方的暱稱。</p>
   <a class="go" id="open" hidden>用 App 打開</a>
+  <button id="web" hidden>在網頁版加好友</button>
   <button id="copy" hidden>複製好友碼</button>
   <p class="how" id="how">手機沒有反應，或你用電腦版：先複製好友碼，再到「聲骸評分 HUD」的「好友」貼上。</p>
   <p class="how">還沒安裝？<a href="#more" id="down">先看看它能做什麼 ↓</a></p>
@@ -134,7 +136,7 @@
 </section>
 <section>
   <h2>用 iPhone，或不想安裝？</h2>
-  <p>可以先用<a href="echo.html">網頁版聲骸分析儀</a>，貼上角色圖網址就能評分。網頁版沒有好友功能。</p>
+  <p>可以先用<a href="echo.html">網頁版聲骸分析儀</a>，貼上角色圖網址就能評分，用授權碼解鎖後也能加好友、比同一位角色。</p>
   <p class="fine">GAMEZH 是玩家自製的非官方工具，遊戲素材的權利屬於庫洛遊戲。<br><a href="./">GAMEZH 首頁</a>・<a href="privacy.html">隱私權政策</a>・<a href="https://discord.gg/WWewHKwMwa" target="_blank" rel="noopener">Discord</a></p>
 </section>
 </div>
@@ -152,7 +154,9 @@
       document.title = (name || '朋友') + '想加你好友｜GAMEZH 鳴潮工具箱';
       $('code').textContent = code;
       $('open').hidden = !code || !/Android/i.test(navigator.userAgent);
-      $('copy').hidden = !code;
+      $('copy').hidden = $('web').hidden = !code;
+      // 用 sessionStorage 帶過去，好友碼不寫進網址，網頁版的流量統計才不會收到
+      $('web').onclick = function () { try { sessionStorage.setItem('gz_friend_code', code); } catch (e) { } location.href = 'echo.html#/friends'; };
       if (!code) { $('ask').textContent = '這份邀請少了好友碼'; $('p').textContent = '請朋友重新傳一次好友連結，或直接傳好友碼。'; return; }
       $('open').href = 'intent://friend/' + code + '#Intent;scheme=gamezhhud;package=com.gamezh.echohud;end';
       $('copy').onclick = function () {
