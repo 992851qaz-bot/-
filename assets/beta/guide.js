@@ -19,7 +19,7 @@
       [T('產生角色圖', 'Make a character image'), T(`輸入 ${cmd('/生成', '/create')}，選一個角色，等圖片出現。圖片文字要是繁體中文才讀得準，不是的話先用 ${cmd('/語言', '/language')} 改。`, `Type ${cmd('/生成', '/create')} and pick a character. The image must be in Traditional Chinese to be read correctly; change it with ${cmd('/語言', '/language')}.`), '', typed('/生成', '/create', ` <span>${T('角色', 'character')}</span>`) + bot(pic)],
       [T('複製圖片的連結', 'Copy the image link'), phone ? T('長按那張圖片，選「複製連結」。不要存圖、也不要複製整則訊息的連結。', 'Long-press the image and choose “Copy Link”. Do not save the image or copy the message link.') : T('在圖片上按右鍵，選「複製連結」。不要選「複製圖片」，也不要複製整則訊息的連結。', 'Right-click the image and choose “Copy Link”, not “Copy Image” or the message link.'), '',
         `<div class="dcx" aria-hidden="true">${pic}<ul><li>${T('儲存圖片', 'Save Image')}</li>${phone ? '' : `<li>${T('複製圖片', 'Copy Image')}</li>`}<li class="on">${T('複製連結', 'Copy Link')} ←</li></ul></div>`],
-      [T('貼回這裡', 'Paste it here'), T(`回到這個網站，貼進輸入框按「開始」。正確的網址開頭是 <code>${HOST}</code>，分析大約要一分鐘內，請先不要關掉。`, `Paste it into the box on this site. A correct link starts with <code>${HOST}</code>. Keep the page open while it runs.`),
+      [T('貼回這裡', 'Paste it here'), T(`回到這個網站，貼進輸入框就會自動開始分析。正確的網址開頭是 <code>${HOST}</code>，分析大約要一分鐘內，請先不要關掉。`, `Paste it into the box on this site and it starts by itself. A correct link starts with <code>${HOST}</code>. Keep the page open while it runs.`),
         `<button type="button" class="btn pri" data-act="gd-paste">${icon('check')}${T('我複製好了，貼上並分析', 'Paste and analyse')}</button>`, `<div class="dci" aria-hidden="true"><span class="lnk">${SAMPLE}</span></div>`],
     ];
   }

@@ -369,6 +369,15 @@
     else if (GZ.tools.acts[name]) { const out = GZ.tools.acts[name](b, current()); if (out === undefined) render(); }
   });
   addEventListener('submit', (e) => { if (e.target.dataset.form !== 'go') return; e.preventDefault(); const input = e.target.elements.q; if (submit(input.value) !== false) input.value = ''; });
+  /* 貼上角色圖網址就直接開始，不用再按「分析」。手打時等到副檔名完整才算，免得打到一半就送出；UID 仍要按 Enter 或按鈕 */
+  function autoGo(input, pasted) {
+    const link = GZ.guide.extract(input.value);
+    if (!link || !(pasted || /\.(jpe?g|png|webp)$/i.test(link.split('?')[0]))) return;
+    if (!ready) return; // 評分資料還沒載完，boot() 完成後會再檢查一次
+    if (job) return toast(T('上一個分析還在進行，網址先留在輸入框', 'Still working on the last one. Your link is kept in the box'));
+    input.value = ''; analyze(link);
+  }
+  addEventListener('input', (e) => { if (e.target.form && e.target.form.dataset.form === 'go') autoGo(e.target, /^insertFrom(Paste|Drop)/.test(e.inputType)); });
   addEventListener('change', (e) => {
     const { id, value } = e.target, { view, lib } = pages, tool = e.target.closest('dialog') ? null : GZ.tools.change(e);
     if (tool === true) return render();
@@ -404,6 +413,7 @@
     try { await Promise.all([GZ.loadWeights(), GZ.ww.mode === 'ww' ? ww : void ww.then(() => ready && GZ.hooks.refresh(), () => {})]); ready = true; } catch (e) { failed = e.message; }
     render(); GZ.dailyBackup(); if (ready) setTimeout(resend, 1500);
     if (ready && !GZ.ww.asked()) askMode();
+    if (ready && !job) { const early = [...document.querySelectorAll('form[data-form="go"] input')].find((x) => GZ.guide.extract(x.value)); if (early) autoGo(early, true); } // 載入時就先貼好的網址
   }
   boot();
 })();
