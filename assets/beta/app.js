@@ -43,7 +43,7 @@
   function render() {
     const r = route(), main = $('#main'), active = r.page === 'c' ? '' : r.page;
     document.documentElement.lang = g_lang === 'en' ? 'en' : 'zh-Hant-TW';
-    $('#nav').innerHTML = `<a class="logo" href="#/">GAMEZH</a>${NAV.map(([p, ic, zh, en], i) => `<a class="item${i > 3 ? ' wide' : ''}" href="#/${p}"${p === active ? ' aria-current="page"' : ''}>${icon(ic)}${T(zh, en)}</a>`).join('')}<button type="button" class="item wide" data-act="feedback">${icon('flag')}${T('回報', 'Report')}</button><button type="button" class="item thin" data-act="all">${icon('more')}${T('全部', 'All')}</button>`;
+    $('#nav').innerHTML = `<a class="logo" href="./" title="${T('回到 GAMEZH 首頁', 'GAMEZH home')}">GAMEZH</a>${NAV.map(([p, ic, zh, en], i) => `<a class="item${i > 3 ? ' wide' : ''}" href="#/${p}"${p === active ? ' aria-current="page"' : ''}>${icon(ic)}${T(zh, en)}</a>`).join('')}<button type="button" class="item wide" data-act="feedback">${icon('flag')}${T('回報', 'Report')}</button><button type="button" class="item thin" data-act="all">${icon('more')}${T('全部', 'All')}</button>`;
     if (!ready) { main.innerHTML = failed ? `<div class="empty"><p>${T('評分資料載入失敗：', 'Could not load scoring data: ')}${esc(failed)}</p><button type="button" class="btn pri" data-act="reload">${T('再試一次', 'Retry')}</button></div>` : `<p class="boot">${T('正在載入評分資料…', 'Loading scoring data…')}</p>`; return; }
     const item = r.page === 'c' ? find(r.id) : null;
     if (item) {
