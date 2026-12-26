@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'; frame-src 'self' https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'">
   <title>加好友｜GAMEZH 鳴潮工具箱</title>
   <link rel="icon" href="icons/favicon-48.png">
   <style>
@@ -16,8 +16,34 @@
     #code { font-size: 1.15rem; font-weight: 700; color: #e5c07b; margin: 22px 0; overflow-wrap: anywhere; }
     a.go, button { display: block; box-sizing: border-box; width: 100%; padding: 13px; margin: 10px 0; border-radius: 26px; border: 1px solid #3a4458; background: none; color: #dfe3ec; font: inherit; font-weight: 700; text-align: center; text-decoration: none; cursor: pointer; }
     a.go { background: #e5c07b; border-color: #e5c07b; color: #15120a; }
-    small { color: #a3abba; display: block; margin-top: 20px; }
+    .how { color: #a3abba; display: block; margin-top: 20px; }
     a { color: #7cc7ff; }
+    #more { border-top: 1px solid #252d3d; background: #131925; }
+    #more section { max-width: 980px; margin: 0 auto; padding: 48px 22px 0; }
+    #more section:last-child { padding-bottom: 64px; }
+    h2 { font-size: 1.5rem; line-height: 1.35; margin: 0 0 8px; color: #fff; }
+    h3 { font-size: 1.2rem; margin: 0 0 6px; color: #fff; }
+    #more p { margin: 0 0 16px; }
+    .fine { color: #a3abba; font-size: .9rem; }
+    img, iframe { display: block; max-width: 100%; border: 0; }
+    :focus-visible { outline: 3px solid #7cc7ff; outline-offset: 3px; }
+    /* 影片與 App 示範：先放圖，按了才載入 */
+    .play { position: relative; overflow: hidden; background: #000; border: 1px solid #3a4458; }
+    .play img, .play iframe { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .play button { position: absolute; inset: 0; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; overflow: hidden; }
+    .play button:focus-visible { outline-offset: -4px; }
+    .play span { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); white-space: nowrap; padding: 9px 20px; border-radius: 24px; background: #e5c07b; color: #15120a; box-shadow: 0 4px 18px rgb(0 0 0 / .6); }
+    .yt { aspect-ratio: 16 / 9; border-radius: 14px; }
+    .two { display: grid; gap: 44px; }
+    .two > div { min-width: 0; }
+    .phone { width: min(290px, 100%); aspect-ratio: 375 / 780; margin: 0 auto 18px; border: 7px solid #000; outline: 1px solid #3a4458; border-radius: 38px; }
+    .shot { width: 100%; height: auto; border-radius: 14px; border: 1px solid #3a4458; margin-bottom: 18px; box-sizing: border-box; }
+    ul { margin: 0 0 18px; padding-left: 1.2em; }
+    .pc .forpc { order: -1; }
+    @media (min-width: 760px) {
+      .two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+      .pc .two { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+    }
     [hidden] { display: none !important; }
   </style>
 </head>
@@ -28,8 +54,42 @@
   <div id="code"></div>
   <a class="go" id="open" hidden>用 App 打開</a>
   <button id="copy" hidden>複製好友碼</button>
-  <small id="how">手機沒有反應，或你用電腦版：先複製好友碼，再到程式裡的「好友」貼上。<br>還沒安裝：<a href="./">前往 GAMEZH</a></small>
+  <p class="how" id="how">手機沒有反應，或你用電腦版：先複製好友碼，再到程式裡的「好友」貼上。</p>
+  <p class="how">還沒安裝？<a href="#more" id="down">先看看它能做什麼 ↓</a></p>
 </main>
+<div id="more">
+<section>
+  <h2>實際用一次給你看</h2>
+  <p>在遊戲裡點開聲骸，分數和要不要繼續強化就標在旁邊。影片示範手機版怎麼和遊戲來回切換。</p>
+  <div class="play yt"><button type="button" data-src="https://www.youtube-nocookie.com/embed/OopjNMNdS_E?autoplay=1&amp;playsinline=1&amp;rel=0" data-title="手機版聲骸評分怎麼用？App 和遊戲來回切一次給你看"><img src="img/app/yt-howto.webp" width="1280" height="720" alt=""><span>播放影片</span></button></div>
+  <p class="fine" style="margin-top:12px">按下播放才會連到 YouTube，你的好友碼不會傳過去。<a href="https://youtu.be/OopjNMNdS_E" target="_blank" rel="noopener">改到 YouTube 看</a></p>
+</section>
+<section>
+  <h2>手機、電腦都能用</h2>
+  <p>免費、沒有廣告。裝好後回到這一頁，就能加這位朋友。</p>
+  <div class="two">
+    <div class="forphone">
+      <div class="play phone"><button type="button" data-src="app-demo/" data-title="手機版 App 示範"><img src="img/app/app_demo.webp" width="750" height="1560" loading="lazy" alt="手機版畫面：五顆聲骸並排，最弱的 5 號位標成紅色"><span>自己操作看看</span></button></div>
+      <h3>Android 手機版</h3>
+      <ul><li>五顆聲骸排在一起比，先換哪顆直接標出來</li><li>命座、武器、換聲骸，哪個提升比較多</li><li>在 PS5 或電腦上玩，也能用手機對著螢幕評分</li></ul>
+      <a class="go" href="app.html#join">報名 Android 測試</a>
+      <p class="fine">目前是封閉測試，收到邀請後從 Google Play 安裝。<a href="app.html">看完整介紹</a></p>
+    </div>
+    <div class="forpc">
+      <img class="shot" src="img/hud3d/home-hud.webp" width="1400" height="787" loading="lazy" alt="電腦版實際畫面：強化聲骸時，分數和建議直接顯示在遊戲裡">
+      <h3>Windows 電腦版</h3>
+      <ul><li>分數直接浮在遊戲畫面上，邊刷邊看</li><li>開到一半就知道該不該停</li><li>矩陣編隊、全服排行和傷害試算</li></ul>
+      <a class="go" href="https://apps.microsoft.com/detail/9N19LCKX2NSW" target="_blank" rel="noopener">從 Microsoft Store 安裝</a>
+      <p class="fine">好友功能需要 4.1.8 版以上。<a href="exe.html#download">其他下載方式</a>・<a href="exe.html">看完整演示</a></p>
+    </div>
+  </div>
+</section>
+<section>
+  <h2>用 iPhone，或不想安裝？</h2>
+  <p>可以先用<a href="echo.html">網頁版聲骸分析儀</a>，貼上角色圖網址就能評分。網頁版沒有好友功能。</p>
+  <p class="fine">GAMEZH 是玩家自製的非官方工具，遊戲素材的權利屬於庫洛遊戲。<br><a href="./">GAMEZH 首頁</a>・<a href="privacy.html">隱私權政策</a>・<a href="https://discord.gg/WWewHKwMwa" target="_blank" rel="noopener">Discord</a></p>
+</section>
+</div>
 <script>
   // 好友碼在 # 後面，瀏覽器不會把它傳給伺服器；只接受正確格式，其他內容一律不顯示。
   (function () {
@@ -47,6 +107,17 @@
       };
     }
     addEventListener('hashchange', show); show();
+    if (!/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) document.body.className = 'pc';
+    // 不能真的跳到 #more：網址的 # 後面是好友碼，換掉就加不了好友
+    $('down').onclick = function (e) { e.preventDefault(); $('more').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
+    document.querySelectorAll('.play button').forEach(function (b) {
+      b.onclick = function () {
+        var f = document.createElement('iframe');
+        f.title = b.dataset.title; f.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture'; f.allowFullscreen = true;
+        f.referrerPolicy = 'strict-origin-when-cross-origin'; // YouTube 沒收到來源網站會拒播；只送網域，不含好友碼
+        f.src = b.dataset.src; b.replaceWith(f); f.focus();
+      };
+    });
   })();
 </script>
 </body>
