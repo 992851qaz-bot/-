@@ -97,14 +97,17 @@
     e.preventDefault();
     var to = lang === 'en' ? 'zh' : 'en', reload = root.hasAttribute('data-lang-reload');
     if (reload) ls(KEY, to); else set(to, true);
-    // 網址上的 ?lang= 跟著更新，分享出去對方看到同一種語言
-    try {
+    // 網址跟著語言更新，分享出去對方看到同一種語言與縮圖
+    if (!(window.GZ_SHARE_URL && window.GZ_SHARE_URL(to))) try {
       var u = new URL(location.href);
       u.searchParams.set('lang', to);
       history.replaceState(history.state, '', u.toString());
     } catch (err) {}
     if (reload) location.reload();
   });
+
+  // 英文頁的網址列換成有英文縮圖的分享網址
+  if (lang === 'en' && window.GZ_SHARE_URL) window.GZ_SHARE_URL('en');
 
   function init() { set(lang, false); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

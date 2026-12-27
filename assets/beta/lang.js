@@ -18,6 +18,6 @@
     const s = document.createElement('script'); s.src = 'assets/beta/say.js?v=22'; s.onload = ok; s.onerror = no; document.head.appendChild(s);
   })).catch((e) => { loading = null; console.warn('[lang]', e); }));
   /* 切換：換成英文直接補上；換回中文時畫面上的字已經被換掉，重新載入最乾淨 */
-  window.GZ_LANG = { set(value) { put('ww_lang', value); put('gamezh.lang', value); if (value === 'en') return english(); if (window.EN) location.reload(); return null; } };
-  if (lang === 'en') { document.title = 'Wuthering Waves Echo scoring - GAMEZH'; english(); }
+  window.GZ_LANG = { set(value) { put('ww_lang', value); put('gamezh.lang', value); if (window.GZ_SHARE_URL) window.GZ_SHARE_URL(value); if (value === 'en') return english(); if (window.EN) location.reload(); return null; } };
+  if (lang === 'en') { document.title = 'Wuthering Waves Echo scoring - GAMEZH'; english(); if (window.GZ_SHARE_URL) window.GZ_SHARE_URL('en'); /* 網址列換成有英文縮圖的分享網址 */ }
 }());
