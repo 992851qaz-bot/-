@@ -187,8 +187,7 @@
     return list.find((x) => x[0]);
   }
   function surveyPage() {
-    const en = g_lang === 'en' ? '<p class="b-mut">This survey is only available in Chinese.</p>' : '';
-    const intro = `<div class="svhead"><span class="badge">${T('新版', 'New version')}</span><div><h2>${T('使用問卷', 'Survey')}</h2><p class="b-mut">${T('題目只問你對新版網站的感受，不是舊版', 'About the new version only, not the old one')}</p>${en}</div></div>`;
+        const intro = `<div class="svhead"><span class="badge">${T('新版', 'New version')}</span><div><h2>${T('使用問卷', 'Survey')}</h2><p class="b-mut">${T('題目只問你對新版網站的感受，不是舊版', 'About the new version only, not the old one')}</p></div></div>`;
     if (!uidOk() || !GZ.roster(GZ.uid()).length) return intro + `<div class="empty"><p>${T('要先載入 UID，而且至少有一個角色，才能填問卷領獎勵。', 'Load your UID with at least one character first.')}</p><a class="btn pri" href="#/">${T('去載入', 'Load')}</a></div>`;
     const uid = GZ.uid(), status = GZ.resource('survey|' + uid, () => GZ.surveyStatus(uid));
     if (status === undefined) return intro + `<p class="empty">${T('正在查詢你填過沒有…', 'Checking whether you filled it in…')}</p>`;

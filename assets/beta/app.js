@@ -392,7 +392,7 @@
     else if (id === 'rk-weapon') Object.assign(view, { weapon: value, page: 0, open: null });
     else if (id === 'lb-role') { lib.role = value; lib.limit = 40; history.replaceState(null, '', '#/library' + (value ? '?role=' + encodeURIComponent(value) : '')); }
     else if (/^lb-/.test(id)) { lib[id.slice(3)] = value; lib.limit = 40; }
-    else if (id === 'lang') { g_lang = value; localStorage.setItem('ww_lang', value); top(); GZ.custom.sync(); }
+    else if (id === 'lang') { g_lang = value; GZ_LANG.set(value); top(); GZ.custom.sync(); }
     else if (id === 'auto-rank') GZ.write('gzbeta_autorank', value);
     else return;
     render();
