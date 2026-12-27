@@ -29,7 +29,7 @@
   <div class="bar"><a href="./">← GAMEZH 首頁</a><button class="lang-toggle" type="button" data-lang-toggle></button></div>
 
   <h1>GAMEZH 手機版 App 隱私權政策</h1>
-  <p class="meta">適用：GAMEZH Android App（com.gamezh.echohud，2.6.3 版起）　最後更新：2026 年 12 月 26 日</p>
+  <p class="meta">適用：GAMEZH Android App（com.gamezh.echohud，2.6.3 版起）　最後更新：2026 年 12 月 27 日</p>
 
   <p>本政策說明 GAMEZH（以下稱「我們」）的 Android App 如何蒐集、使用、傳輸及保存你的資料。GAMEZH 是玩家自製的第三方工具，與庫洛遊戲沒有關聯。電腦版「GameZH HUD」（4.1.8 版起）的「電腦手機互通」和「好友」使用同一套服務，第二節這兩項與第六節的保存期限同樣適用。</p>
 
@@ -47,13 +47,13 @@
   <h3>辨識紀錄、設定與診斷資訊</h3>
   <p>聲骸詞條與分數、自訂流派、App 設定、你填寫的排行 UID，以及登入後的 UID 與 AUTH 驗證碼，都存在 App 的私有空間。診斷資訊只存在手機上，不會自動上傳；你可以自行複製，或在「建議與回報」選擇附上。從攻略站同步的推薦配置，以及登入後讀到的擁有角色、共鳴鏈、武器與面板，也存在手機上；其中你的角色資料只有在你使用雲端備份時才會一併上傳（見第二節）。</p>
   <h3>抽卡紀錄</h3>
-  <p>使用「抽卡分析」後，玩家 ID 與喚取紀錄（卡池、名稱、星級、時間）存在手機上，不包含在雲端備份裡。用來查詢的網址用完就丟，不會存檔，也不會寫進診斷記錄。</p>
+  <p>使用「抽卡分析」後，玩家 ID 與喚取紀錄（卡池、名稱、星級、時間）存在手機上，不包含在雲端備份裡；2.6.13 版起，使用「電腦手機互通」時會一起互通（見第二節）。用來查詢的網址用完就丟，不會存檔，也不會寫進診斷記錄。</p>
 
   <h2>二、會傳到伺服器的資料</h2>
   <p>App 會連到我們以 Google Apps Script 架設的後端。以下資料只在你使用該功能時傳送。</p>
   <h3>AUTH 驗證碼登入（選用）</h3>
   <p>你輸入 AUTH 驗證碼時，App 會把驗證碼傳到後端確認是否有效，後端會回傳與它對應的鳴潮 UID。登入用來取得 GAMEZH 角色權重，以及辨識你的雲端備份。不登入也能使用 App 的其他功能。</p>
-  <p>驗證碼是向我們的 Discord 機器人申請的。機器人處理申請時會收到你的 Discord 帳號識別碼，後端保存的是 UID 與驗證碼。</p>
+  <p>驗證碼是向我們的 Discord 機器人申請的。機器人處理申請時會收到你的 Discord 帳號識別碼，後端保存的是 UID、驗證碼與申請人的 Discord 帳號識別碼。</p>
   <h3>雲端備份（選用）</h3>
   <p>只有你按下「上傳備份到雲端」，或自行開啟「自動雲端備份」（預設關閉，每天最多一次）時才會上傳，內容包括：</p>
   <ul>
@@ -71,10 +71,15 @@
   <p>只有你按下「立即互通」後才會開始。App 會把下列內容先在手機上以 AES-256 加密，再存到我們在 Cloudflare 的伺服器，並下載你自己電腦版的那一份來合併：</p>
   <ul>
     <li>每個遊戲帳號的名稱、UID、配裝、武器、共鳴鏈、面板與開調紀錄</li>
+    <li>喚取紀錄與其玩家 ID（2.6.13 版起）</li>
     <li>自訂流派</li>
     <li>好友名單、你取的備註、好友碼，以及你的好友分享設定</li>
   </ul>
-  <p>金鑰由你的授權碼或備份碼在裝置上算出，不會傳給我們，所以伺服器無法解開這份內容；只有登入同一組授權碼或備份碼的裝置讀得到。成功過一次後會自動互通，可以隨時關閉。合併前會先在手機留一份備份。</p>
+  <p><b>用授權碼登入時（2.6.14 版起）</b>：我們在 Cloudflare 的伺服器核對授權碼後，會依你的 UID 與申請授權碼的 Discord 帳號產生一把金鑰，發給你的裝置。之後換新授權碼或新增裝置，都是同一把，別的 Discord 帳號拿不到。資料庫裡只有加密後的內容，但<b>金鑰由伺服器產生，所以技術上我們有能力解開</b>；我們只把它用在提供互通，以及你自己在 Discord 使用的「驗證本人」。伺服器不保存這把金鑰、你的 UID 或 Discord 帳號識別碼，只保存由它們算出的代號。</p>
+  <p><b>用備份碼互通，或使用較舊的版本時</b>：金鑰由備份碼或授權碼在裝置上算出，不會傳給我們，伺服器無法解開。更新後第一次互通時，會從舊的位置把資料帶過來；舊的那份半年沒有更新會自動刪除，也可以按「刪除互通資料」一起刪掉。</p>
+  <p>成功過一次後會自動互通，可以隨時關閉。合併前會先在手機留一份備份。</p>
+  <h3>Discord 機器人「驗證本人」（選用）</h3>
+  <p>只有你在我們的 Discord 機器人按「驗證本人」並完成後，機器人才會讀取你的互通資料，用來在 Discord 顯示你的角色與喚取紀錄。機器人會加密保存一把能解開你互通資料的金鑰，和你的 Discord 帳號識別碼放在一起，也可以向互通伺服器取得上面那把金鑰。機器人只取用角色配裝與喚取紀錄，不會改動，也不會把讀到的內容存進資料庫。你設為不公開的角色與帳號不會顯示；喚取紀錄只有你自己看得到，角色則和其他查詢一樣顯示在你查詢的頻道。按「解除驗證」會立刻刪除機器人保存的金鑰，並停止讀取。</p>
 
   <h3>好友（選用，預設關閉）</h3>
   <p>只有你按下「同意並開始分享」後才會上傳，內容先在手機上以 AES-256 加密，再存到我們在 Cloudflare 的伺服器：</p>
@@ -83,12 +88,12 @@
     <li>遊戲 UID：開始分享時由你決定給完整的，或只給前兩碼與後四碼</li>
     <li>你選擇公開的帳號與角色：聲骸、武器、共鳴鏈與面板</li>
   </ul>
-  <p>內容不含 AUTH 驗證碼、抽卡紀錄或截圖。金鑰由隨機產生的好友碼算出，伺服器無法解開。預設是「加我要先同意」：對方輸入你的好友碼後只看得到你的暱稱，經過你同意才看得到配裝，你也可以隨時單獨移除某個人。關掉這個設定時，拿到好友碼的人不用你同意就會和你互相加為好友，請只傳給信任的人。</p>
+  <p>內容不含 AUTH 驗證碼、逐筆抽卡紀錄或截圖。2.6.13 版起，你可以另外打開「讓好友看喚取統計」（預設關閉），好友會看到平均幾抽、歪幾次、總抽數與最近五個五星。金鑰由隨機產生的好友碼算出，伺服器無法解開。預設是「加我要先同意」：對方輸入你的好友碼後只看得到你的暱稱，經過你同意才看得到配裝，你也可以隨時單獨移除某個人。關掉這個設定時，拿到好友碼的人不用你同意就會和你互相加為好友，請只傳給信任的人。</p>
   <p>好友是雙向的：你送出加好友申請時會一起打開好友分享（送出前會先說明並由你同意），對方會看到你的暱稱，並看得到你公開的配裝；對方同意後，你也看得到對方的。</p>
   <p>使用規則：暱稱與帳號名稱不可包含辱罵、色情、冒充他人或他人的個人資料。你可以在好友的選項或申請旁邊按「檢舉」，App 會把對方的暱稱、好友碼與分享編號，連同 App 版本傳給我們；我們會用好友碼查看對方分享的內容，只用來處理檢舉。檢舉屬實時，我們會移除對方的分享。</p>
   <p>加好友連結的好友碼放在網址的「#」後面，瀏覽器不會把這一段傳給網站伺服器。</p>
   <p><b>網頁版的好友</b>（<a href="echo.html">echo.html</a>）使用同一套服務，規則和上面相同：內容先在瀏覽器裡加密，只有你按下「同意並開始分享」後才會上傳，而且只能分享 AUTH 驗證碼所屬 UID 的角色。使用前要輸入驗證碼：我們在 Cloudflare 的伺服器會把驗證碼和你的 IP 位址送到驗證伺服器核對，通過後發給瀏覽器一張 14 天有效的通行證。驗證碼不會存在瀏覽器或 Cloudflare。為了防止濫用，伺服器會用無法反推的雜湊值計算每個帳號與 IP 每天的使用次數，約一週後刪除。</p>
-  <p><b>共用的好友名單</b>：登入 AUTH 驗證碼後，手機版、電腦版和網頁版會共用同一份好友名單，以你的 UID 對應，所以驗證碼更新後名單還在。共用的內容是：好友的好友碼、暱稱與備註、刪除紀錄、你的暱稱與分享設定、你的好友碼和修改分享用的密碼、你的遊戲帳號 UID。這份名單由我們在 Cloudflare 的伺服器加密後保存，<b>金鑰在伺服器</b>，和其他只有你的裝置能解開的內容不同；配裝不在這份名單裡。手機版與電腦版登入時，驗證碼也會先經過這個伺服器核對，不會保存。半年沒有更新會自動刪除，想提早刪除請用下方的聯絡方式告訴我們。</p>
+  <p><b>共用的好友名單</b>：登入 AUTH 驗證碼後，手機版、電腦版和網頁版會共用同一份好友名單，以你的 UID 與申請驗證碼的 Discord 帳號對應，所以驗證碼更新後名單還在。共用的內容是：好友的好友碼、暱稱與備註、刪除紀錄、你的暱稱與分享設定、你的好友碼和修改分享用的密碼、你的遊戲帳號 UID。這份名單由我們在 Cloudflare 的伺服器加密後保存，<b>金鑰在伺服器</b>，和好友配裝這類只有你和好友的裝置能解開的內容不同；配裝不在這份名單裡。手機版與電腦版登入時，驗證碼也會先經過這個伺服器核對，不會保存。半年沒有更新會自動刪除，想提早刪除請用下方的聯絡方式告訴我們。</p>
 
   <h3>下載排行與角色資料</h3>
   <p>你在排行點「看原圖」時，App 會從庫洛官方圖床下載該圖卡，蓋掉玩家名稱與 UID 後才存在手機。</p>
@@ -96,7 +101,7 @@
   <p>我們不會要求你的遊戲密碼。</p>
 
   <h3>抽卡分析（選用）</h3>
-  <p>只有你按下「貼上並讀取」時，App 才會讀取剪貼簿，從文字中找出喚取紀錄的網址；你也可以自己貼進輸入框。App 會把網址裡的玩家 ID、伺服器代碼、查詢碼與卡池資訊，直接傳給庫洛遊戲的官方伺服器，取回你的喚取紀錄。這些資料不會傳到我們的伺服器。</p>
+  <p>只有你按下「貼上並讀取」時，App 才會讀取剪貼簿，從文字中找出喚取紀錄的網址；你也可以自己貼進輸入框。App 會把網址裡的玩家 ID、伺服器代碼、查詢碼與卡池資訊，直接傳給庫洛遊戲的官方伺服器，取回你的喚取紀錄。查詢用的網址與查詢碼不會傳到我們的伺服器；取回的紀錄只有在你使用「電腦手機互通」，或打開好友的喚取統計時，才會加密後上傳。</p>
 
     <h3>建議與回報（選用）</h3>
     <p>只有你按下「送出」時才會傳送，送出前可以查看完整內容，包括：你寫的文字、附上的圖片（最多 3 張）、聯絡方式（有填才有）、App 版本、手機廠牌與型號、Android 版本、螢幕大小、目前選的角色與評分標準，以及你選擇附上的診斷記錄（可能有漂泊者的暱稱）。圖片會重新壓縮，不含拍攝地點等資訊；截圖可能拍到遊戲特徵碼，介意請先裁掉。</p>
@@ -144,7 +149,7 @@
   </ul>
 
   <h2>七、資料安全</h2>
-  <p>App 的連線都以 HTTPS 加密傳輸。互通的內容與好友的配裝在離開手機前就先加密；共用的好友名單由伺服器加密保存。沒有任何傳輸或保存方式能保證絕對安全。</p>
+  <p>App 的連線都以 HTTPS 加密傳輸。互通的內容與好友的配裝在離開手機前就先加密；用授權碼互通的金鑰由伺服器產生（見第二節）；共用的好友名單由伺服器加密保存。沒有任何傳輸或保存方式能保證絕對安全。</p>
 
   <h2>八、兒童隱私</h2>
   <p>App 的對象是 13 歲以上的使用者，我們不會刻意蒐集未滿 13 歲兒童的個人資料。如果你發現兒童提供了資料，請與我們聯絡，我們會刪除。</p>
@@ -163,7 +168,7 @@
   <div class="bar"><a href="./">← GAMEZH home</a><button class="lang-toggle" type="button" data-lang-toggle></button></div>
 
   <h1>GAMEZH Android App Privacy Policy</h1>
-  <p class="meta">Applies to: GAMEZH Android app (com.gamezh.echohud, version 2.6.3 and later) · Last updated: December 26, 2026</p>
+  <p class="meta">Applies to: GAMEZH Android app (com.gamezh.echohud, version 2.6.3 and later) · Last updated: December 27, 2026</p>
 
   <p>This policy explains how the Android app from GAMEZH ("we", "us") collects, uses, transfers and stores your data. GAMEZH is a third-party tool made by a player and is not affiliated with Kuro Games. The PC program "GameZH HUD" (version 4.1.8 and later) uses the same service for "PC and phone sync" and "Friends", so those two parts of Section 2 and the retention periods in Section 6 apply to it as well.</p>
 
@@ -181,13 +186,13 @@
   <h3>Records, settings and diagnostic information</h3>
   <p>Echo stats and scores, custom builds, app settings, the UID you enter for rankings, and your UID and AUTH code after signing in are stored in the app's private storage. Diagnostic information is stored only on your phone and is never uploaded automatically; you can copy it yourself or choose to attach it under "Feedback". Recommended builds synced from the guide site, and the owned characters, Resonance Chains, weapons and stats read after you sign in, are also stored on your phone. Of these, your character data is uploaded only when you use cloud backup (see Section 2).</p>
   <h3>Convene records</h3>
-  <p>After you use "Convene stats", the player ID and Convene records (banner, name, rarity, time) are stored on your phone and are not included in cloud backups. The link used for the query is discarded after use. It is not saved and is not written to the diagnostic log.</p>
+  <p>After you use "Convene stats", the player ID and Convene records (banner, name, rarity, time) are stored on your phone and are not included in cloud backups. From version 2.6.13 they are included in "PC and phone sync" if you use it (see section 2). The link used for the query is discarded after use. It is not saved and is not written to the diagnostic log.</p>
 
   <h2>2. Data sent to servers</h2>
   <p>The app connects to our backend, which runs on Google Apps Script. The data below is sent only when you use the feature in question.</p>
   <h3>Signing in with an AUTH code (optional)</h3>
   <p>When you enter an AUTH code, the app sends it to the backend to check that it is valid, and the backend returns the Wuthering Waves UID linked to it. Signing in is used to get GAMEZH character weights and to identify your cloud backup. You can use the app's other features without signing in.</p>
-  <p>You request the code from our Discord bot. The bot receives your Discord account identifier when it handles the request; the backend stores the UID and the code.</p>
+  <p>You request the code from our Discord bot. The bot receives your Discord account identifier when it handles the request; the backend stores the UID, the code and the Discord account identifier of the person who requested it.</p>
   <h3>Cloud backup (optional)</h3>
   <p>Data is uploaded only when you tap the button to upload a backup to the cloud, or turn on "Auto cloud backup" yourself (off by default, at most once a day). It includes:</p>
   <ul>
@@ -205,10 +210,15 @@
   <p>This starts only after you tap "Sync now". The app encrypts the following with AES-256 on your phone, stores it on our server at Cloudflare, and downloads the copy from your own PC version to merge:</p>
   <ul>
     <li>The name, UID, loadouts, weapons, Resonance Chains, stats and tuning records of each game account</li>
+    <li>Convene records and their player ID (from version 2.6.13)</li>
     <li>Custom builds</li>
     <li>Your friend list, the notes you give friends, friend codes, and your friend sharing settings</li>
   </ul>
-  <p>The key is calculated on your device from your license code or backup code and is never sent to us, so the server cannot decrypt this content. Only devices signed in with the same license code or backup code can read it. After the first successful sync it runs automatically, and you can turn it off at any time. A backup is kept on your phone before merging.</p>
+  <p><b>When you sign in with a license code (from version 2.6.14)</b>: after checking the code, our server at Cloudflare generates a key from your UID and the Discord account that requested the code, and gives it to your device. The key stays the same when your code is renewed or you add a device, and other Discord accounts cannot get it. The database holds only encrypted content, but <b>because the server generates the key, we are technically able to decrypt it</b>. We use the key only to provide sync and the "Verify it is you" feature that you use yourself on Discord. The server does not store the key, your UID or your Discord account identifier, only identifiers calculated from them.</p>
+  <p><b>When you sync with a backup code or use an older version</b>: the key is calculated on your device from the backup code or license code and is never sent to us, so the server cannot decrypt the content. The first sync after updating brings your data over from the old location. The old copy is deleted automatically after six months without an update, or together with the rest when you delete your sync data.</p>
+  <p>After the first successful sync it runs automatically, and you can turn it off at any time. A backup is kept on your phone before merging.</p>
+  <h3>"Verify it is you" in the Discord bot (optional)</h3>
+  <p>Only after you choose "Verify it is you" in our Discord bot and complete it does the bot read your sync data, to show your characters and Convene records on Discord. The bot stores, in encrypted form, a key that can decrypt your sync data, together with your Discord account identifier. It can also obtain the key described above from the sync server. The bot uses only character loadouts and Convene records, does not change them, and does not save what it reads to its database. Characters and accounts you have hidden are not shown. Only you can see your Convene records; characters appear in the channel where you run the query, like other queries. "Unlink" immediately deletes the key stored by the bot and stops the reading.</p>
 
   <h3>Friends (optional, off by default)</h3>
   <p>Data is uploaded only after you tap "Agree and start sharing". It is encrypted with AES-256 on your phone first and then stored on our server at Cloudflare:</p>
@@ -217,12 +227,12 @@
     <li>Game UID: when you start sharing, you decide whether to give the full UID or only the first two and last four digits</li>
     <li>The accounts and characters you choose to share: Echoes, weapons, Resonance Chains and stats</li>
   </ul>
-  <p>It does not include your AUTH code, Convene records or screenshots. The key is calculated from a randomly generated friend code, so the server cannot decrypt the content. The default is "Ask me first": someone who enters your friend code sees only your nickname until you agree to show your loadouts, and you can remove any person at any time. If you turn this setting off, anyone with your friend code becomes your mutual friend without your approval, so please give the code only to people you trust.</p>
+  <p>It does not include your AUTH code, individual Convene records or screenshots. From version 2.6.13 you can separately turn on sharing of Convene stats with friends (off by default). Friends then see your average pulls, how many times you lost the 50/50, total pulls and your five most recent 5-stars. The key is calculated from a randomly generated friend code, so the server cannot decrypt the content. The default is "Ask me first": someone who enters your friend code sees only your nickname until you agree to show your loadouts, and you can remove any person at any time. If you turn this setting off, anyone with your friend code becomes your mutual friend without your approval, so please give the code only to people you trust.</p>
   <p>Friendship works both ways. When you send a friend request, friend sharing is turned on at the same time (this is explained first and needs your consent). The other person sees your nickname and the loadouts you share; once they agree, you can see theirs as well.</p>
   <p>Rules: nicknames and account names must not contain insults, sexual content, impersonation or other people's personal data. You can tap "Report" in a friend's options or next to a request. The app then sends us that person's nickname, friend code and share ID together with the app version. We use the friend code to look at what they share, only to handle the report. If the report is justified, we remove their shared content.</p>
   <p>In a friend link, the friend code comes after the "#" in the address. Browsers do not send that part to the website's server.</p>
   <p><b>Friends on the web</b> (<a href="echo.html">echo.html</a>) uses the same service under the same rules: content is encrypted in the browser first, is uploaded only after you tap "Agree and start sharing", and can include only characters of the UID that the AUTH code belongs to. You need to enter the code before using it: our server at Cloudflare sends the code and your IP address to the verification server, and if it is valid the browser receives a pass that lasts 14 days. The code is not stored in the browser or at Cloudflare. To prevent abuse, the server counts daily use per account and per IP address using hash values that cannot be reversed. These are deleted after about a week.</p>
-  <p><b>Shared friend list</b>: after signing in with an AUTH code, the Android, PC and web versions share one friend list. It is linked to your UID, so the list remains when your code is renewed. It contains: your friends' friend codes, nicknames and notes, deletion records, your nickname and sharing settings, your friend code and the password used to change your share, and the UIDs of your game accounts. Our server at Cloudflare encrypts this list before storing it, and <b>the key is on the server</b>. This differs from the other content, which only your devices can decrypt. Loadouts are not part of this list. When you sign in on the Android or PC version, the code is also checked through this server and is not stored. The list is deleted automatically after six months without an update. To have it deleted earlier, contact us as described below.</p>
+  <p><b>Shared friend list</b>: after signing in with an AUTH code, the Android, PC and web versions share one friend list. It is linked to your UID and the Discord account that requested the code, so the list remains when your code is renewed. It contains: your friends' friend codes, nicknames and notes, deletion records, your nickname and sharing settings, your friend code and the password used to change your share, and the UIDs of your game accounts. Our server at Cloudflare encrypts this list before storing it, and <b>the key is on the server</b>. This differs from content such as shared loadouts, which only your and your friends' devices can decrypt. Loadouts are not part of this list. When you sign in on the Android or PC version, the code is also checked through this server and is not stored. The list is deleted automatically after six months without an update. To have it deleted earlier, contact us as described below.</p>
 
   <h3>Downloading rankings and character data</h3>
   <p>When you tap "View original" in the rankings, the app downloads that card from Kuro Games' official image host and covers the player name and UID before storing it on your phone.</p>
@@ -230,7 +240,7 @@
   <p>We will never ask for your game password.</p>
 
   <h3>Convene stats (optional)</h3>
-  <p>The app reads the clipboard only when you tap "Paste and read", and looks for the Convene record link in the text. You can also paste it into the input box yourself. The app sends the player ID, server code, query code and banner information in the link directly to Kuro Games' official server to get your Convene records. This data is not sent to our servers.</p>
+  <p>The app reads the clipboard only when you tap "Paste and read", and looks for the Convene record link in the text. You can also paste it into the input box yourself. The app sends the player ID, server code, query code and banner information in the link directly to Kuro Games' official server to get your Convene records. The link and query code are not sent to our servers. The records are uploaded, encrypted, only if you use "PC and phone sync" or turn on Convene stats for friends.</p>
 
   <h3>Feedback (optional)</h3>
   <p>Data is sent only when you tap "Send", and you can review everything beforehand. It includes: what you wrote, attached pictures (up to 3), contact details (only if you enter them), app version, phone brand and model, Android version, screen size, the selected character and scoring standard, and the diagnostic log if you choose to attach it (it may contain your Rover's nickname). Pictures are compressed again and do not contain information such as where they were taken. Screenshots may show your game UID; crop it out first if you mind.</p>
@@ -278,7 +288,7 @@
   </ul>
 
   <h2>7. Data security</h2>
-  <p>All connections made by the app are encrypted with HTTPS. Sync content and the loadouts shared with friends are encrypted before they leave your phone; the shared friend list is encrypted by the server when stored. No method of transfer or storage can be guaranteed to be completely secure.</p>
+  <p>All connections made by the app are encrypted with HTTPS. Sync content and the loadouts shared with friends are encrypted before they leave your phone; the key for sync with a license code is generated by the server (see section 2); the shared friend list is encrypted by the server when stored. No method of transfer or storage can be guaranteed to be completely secure.</p>
 
   <h2>8. Children's privacy</h2>
   <p>The app is intended for users aged 13 and over, and we do not knowingly collect personal data from children under 13. If you find that a child has provided data, please contact us and we will delete it.</p>
