@@ -35,7 +35,7 @@
     latest = a;
     if (a.ver) [].forEach.call(document.querySelectorAll('[data-latest-ver]'), function (el) { el.textContent = a.ver; });
     els.forEach(function (el) {
-      el.href = onWorker ? 'download/windows' : a.url;
+      el.href = a.url; // 直接用 GitHub 的網址；www 的 download/windows 查不到最新版時會轉到商店
       el.hidden = false;
       el.setAttribute('data-dl-ready', '');
       if (a.name) fill(el, '[data-dl-name]', a.name);
@@ -146,7 +146,7 @@
   function render() {
     var ver = latest && latest.ver ? latest.ver : t('最新版', 'Latest version');
     if (mode === 'pc') {
-      var direct = onWorker ? 'download/windows' : (latest ? latest.url : RELEASES);
+      var direct = latest ? latest.url : (onWorker ? 'download/windows' : RELEASES);
       var file = latest ? esc(latest.name) + (sizeText(latest) ? ' · ' + sizeText(latest) : '') : t('下載安裝檔自己安裝', 'Download the installer and run it yourself');
       box.innerHTML = head(t('選擇下載方式', 'Choose how to download'), t('GameZH 懸浮分析', 'GameZH HUD') + ' · ' + esc(ver) + ' · ' + t('Windows 電腦', 'Windows PC')) +
         opt('a', 'href="' + STORE + '" target="_blank" rel="noopener"', 'ms', 'Microsoft Store', t('經微軟審核，安裝後會自動更新', 'Reviewed by Microsoft, updates automatically'), '<span class="tag">' + t('推薦', 'Recommended') + '</span>', true) +
