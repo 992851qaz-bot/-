@@ -2,6 +2,7 @@
 (function () {
   var root = document.documentElement, $ = function (q, e) { return (e || document).querySelector(q); }, $$ = function (q, e) { return [].slice.call((e || document).querySelectorAll(q)); };
   var T = function (zh, en) { return root.getAttribute('data-lang') === 'en' ? en : zh; };
+  var IMG = 'img/hud3d/' + T('', 'en/'); // 英文版圖檔放在 en/，檔名相同；切換語言時整頁重載
   var scenes = $$('.sc'), fly = $('#fly'), stage = $('#stage'), dots = $('.dots'), by = {};
   var saved; try { saved = localStorage.getItem('gamezh.flat'); } catch (e) {}
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches, is3d = saved ? saved === '0' : !reduce;
@@ -9,7 +10,7 @@
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   function ease(x) { return x * x * (3 - 2 * x); }
   function css(e, k, v) { e.style.setProperty(k, v); }
-  function load(sc) { $$('[data-src]', sc).forEach(function (m) { m.src = m.getAttribute('data-src'); m.removeAttribute('data-src'); }); }
+  function load(sc) { $$('[data-src]', sc).forEach(function (m) { var en = T('', m.getAttribute('data-en-data-src')); m.src = en || m.getAttribute('data-src'); m.removeAttribute('data-src'); m.removeAttribute('data-en-data-src'); }); }
 
   scenes.forEach(function (sc, i) {
     by[sc.getAttribute('data-id')] = sc; sc.i = i; sc.btn = $$('.pills button', sc); sc.idx = -1;
@@ -65,13 +66,13 @@
 
   // ---------- 沉浸模式 ----------
   var im = by.immersive, imRig = $('.duo', im);
-  im.on = function (i) { var n = [6, 2, 1][i]; $('.game', imRig).src = 'img/hud3d/game' + n + 'c.webp'; $('.hud', imRig).src = 'img/hud3d/hud' + n + 'c.webp' + (n === 6 ? '?v=2' : ''); };
+  im.on = function (i) { var n = [6, 2, 1][i]; $('.game', imRig).src = IMG + 'game' + n + 'c.webp'; $('.hud', imRig).src = IMG + 'hud' + n + 'c.webp' + (n === 6 ? '?v=2' : ''); };
   im.tick = function (k, sub) { var t = ease(clamp(sub * 2.2, 0, 1)); css(imRig, '--gap', (330 * (1 - t) + 4).toFixed(0)); css(im, '--ry', (-20 + 20 * t).toFixed(1) + 'deg'); };
 
   // ---------- 開孔：用光線和節奏說話，不用大字 ----------
   var fg = by.forge, box = $('.forge', fg), say = $('.say', fg), slots = $('#slots'), hudImg = $('.b img', box), fx = $('#fx'), g3 = fx.getContext('2d'), motes = [], want = 0, tmr, roll;
-  var ROLL = [['暴擊', 9.3, '%', 'good'], ['重擊傷害加成', 7.1, '%', 'miss'], ['防禦', 40, '', 'low'], ['暴擊傷害', 21, '%', 'peak'], ['攻擊', 10.9, '%', 'end']];
-  var SAY = [['', '新胚子，先開開看。', 'A fresh Echo.'], ['ok', '開局暴擊。值得繼續。', 'Crit Rate to start. Worth going on.'], ['dim', '重擊。用不到。', 'Heavy Attack. Not useful.'], ['no', '防禦。只剩 1.8% 能贏過現裝，建議換胚。', 'DEF. 1.8% left to beat your current one. It says stop.'], ['gold', '暴擊傷害 21.0%，這個詞條的最高檔。', 'CRIT DMG 21.0%, the highest roll there is.'], ['gold', 'S 畢業，贏過 95.3% 的玩家。', 'Grade S. Better than 95.3% of players.']];
+  var ROLL = [[T('暴擊', 'Crit. Rate'), 9.3, '%', 'good'], [T('重擊傷害加成', 'Heavy DMG'), 7.1, '%', 'miss'], [T('防禦', 'DEF'), 40, '', 'low'], [T('暴擊傷害', 'Crit. DMG'), 21, '%', 'peak'], [T('攻擊', 'ATK'), 10.9, '%', 'end']];
+  var SAY = [['', '新胚子，先開開看。', 'A fresh Echo.'], ['ok', '開局暴擊。值得繼續。', 'Crit Rate to start. Worth going on.'], ['dim', '重擊。用不到。', 'Heavy Attack. Not useful.'], ['no', '防禦。只剩 1.8% 能贏過現裝，建議換胚。', 'DEF. 1.8% left to beat your current one. Up to you.'], ['gold', '暴擊傷害 21.0%，這個詞條的最高檔。', 'CRIT DMG 21.0%, the highest roll there is.'], ['gold', 'S 畢業，贏過 95.3% 的玩家。', 'Grade S. Better than 95.3% of players.']];
   var HEAD = [['先開一孔，<br><em>看看手氣</em>', 'Open one slot.<br><em>See how it goes</em>'], ['第一孔就暴擊，<br><em>開門紅</em>', 'Crit first.<br><em>Good start</em>'], ['歪了一孔，<br><em>還有救</em>', 'One miss.<br><em>Still alive</em>'], ['連歪兩孔，<br><em>還要賭嗎？</em>', 'Two in a row.<br><em>Still in?</em>'], ['暴傷拉滿，<br><em>賭對了</em>', 'Max CRIT DMG.<br><em>It paid off</em>'], ['S 畢業，<br><em>可以收工了</em>', 'Grade S.<br><em>You’re done</em>']], headEl = $('h2', fg);
   function head(n) { headEl.innerHTML = T(HEAD[n][0], HEAD[n][1]); headEl.classList.remove('swap'); void headEl.offsetWidth; headEl.classList.add('swap'); }
   function show(v, u) { return (u === '%' ? v.toFixed(1) : Math.round(v)) + u; }
@@ -80,14 +81,14 @@
     clearTimeout(tmr); cancelAnimationFrame(roll);
     $('#lvl').textContent = '+' + n * 5;
     slots.innerHTML = ROLL.map(function (r, i) { return i < n ? '<li class="' + r[3] + (up && i === n - 1 ? ' new' : '') + '"><span>' + r[0] + '</span><b>' + show(r[1], r[2]) + '</b></li>' : '<li class="off">+' + (i + 1) * 5 + '</li>'; }).join('');
-    function land() { stage.setAttribute('data-mood', m); box.className = 'rig forge ' + m; hudImg.src = 'img/hud3d/e' + n * 5 + '.webp'; say.className = 'say ' + SAY[n][0]; say.textContent = T(SAY[n][1], SAY[n][2]); head(n); want = m === 'peak' ? 46 : m === 'end' ? 30 : 0; if (up) { void box.offsetWidth; box.classList.add('hit'); tone(m); } }
+    function land() { stage.setAttribute('data-mood', m); box.className = 'rig forge ' + m; hudImg.src = IMG + 'e' + n * 5 + '.webp'; say.className = 'say ' + SAY[n][0]; say.textContent = T(SAY[n][1], SAY[n][2]); head(n); want = m === 'peak' ? 46 : m === 'end' ? 30 : 0; if (up) { void box.offsetWidth; box.classList.add('hit'); tone(m); } }
     if (!up) return land();
     var li = $('li.new b', slots), r = ROLL[n - 1], len = peak ? 1150 : 420, t0 = performance.now();
     if (peak) { stage.setAttribute('data-mood', 'hold'); box.className = 'rig forge hold'; say.className = 'say'; say.textContent = '\u00a0'; tone('hold'); } else land();
     (function run(t) { var k = clamp((t - t0) / len, 0, 1); li.textContent = show(r[1] * (1 - Math.pow(1 - k, peak ? 4 : 2)), r[2]); if (k < 1) roll = requestAnimationFrame(run); })(t0);
     if (peak) tmr = setTimeout(land, len);
   };
-  setTimeout(function () { [5, 10, 15, 20, 25].forEach(function (n) { new Image().src = 'img/hud3d/e' + n + '.webp'; }); }, 1500);
+  setTimeout(function () { [5, 10, 15, 20, 25].forEach(function (n) { new Image().src = IMG + 'e' + n + '.webp'; }); }, 1500);
   fg.off = function () { stage.setAttribute('data-mood', ''); want = 0; clearTimeout(tmr); };
   function particles(dt) { // 光裡的微塵，慢慢往上飄
     if (motes.length < want && Math.random() < .3) motes.push({ x: fx.width * (.08 + Math.random() * .55), y: fx.height * (.45 + Math.random() * .5), v: .12 + Math.random() * .3, l: 0, s: .6 + Math.random() * 1.7, p: Math.random() * 6 });
@@ -136,11 +137,11 @@
 
   // ---------- 開調統計：每一孔掉進視窗 ----------
   var tn = by.tune, tv = $('video', tn), drops = $('.drops', tn), marks = [], ti = 0, lastT = 0;
-  fetch('assets/hud3d/tune.json').then(function (r) { return r.json(); }).then(function (d) { marks = d; }).catch(function () {});
+  fetch(T('assets/hud3d/tune.json', 'assets/hud3d/tune-en.json')).then(function (r) { return r.json(); }).then(function (d) { marks = d; }).catch(function () {});
   tn.on = function (n) { seek(tv, n); }; by.custom.on = function (n) { seek($('video', by.custom), n); }; by.planner.on = function (n) { seek($('video', by.planner), n); };
   function rain() {
     if (tn.idx > 0 || tv.paused) return; var t = tv.currentTime; if (t < lastT) ti = 0; lastT = t;
-    while (ti < marks.length && marks[ti][0] <= t) { var m = marks[ti++]; if (t - m[0] > 1.6 || drops.childElementCount > 14) continue; var e = document.createElement('i'); e.className = 'd' + m[3]; e.textContent = m[1].replace('百分比', '%').replace('傷害加成', '') + ' ' + m[2] + (/^(攻擊|生命|防禦)$/.test(m[1]) ? '' : '%'); css(e, '--dx', (Math.random() * 90 - 45).toFixed(0) + '%'); drops.appendChild(e); e.addEventListener('animationend', function () { this.remove(); }); }
+    while (ti < marks.length && marks[ti][0] <= t) { var m = marks[ti++]; if (t - m[0] > 1.6 || drops.childElementCount > 14) continue; var e = document.createElement('i'); e.className = 'd' + m[3]; e.textContent = m[1].replace('百分比', '%').replace('傷害加成', '') + ' ' + m[2] + (/^(攻擊|生命|防禦|ATK|HP|DEF)$/.test(m[1]) ? '' : '%'); css(e, '--dx', (Math.random() * 90 - 45).toFixed(0) + '%'); drops.appendChild(e); e.addEventListener('animationend', function () { this.remove(); }); }
   }
 
   // ---------- 抽卡海報環 ----------
@@ -195,7 +196,7 @@
   });
   function shut() { lb.classList.remove('open'); if (back) back.focus(); }
   lb.addEventListener('click', function (e) { if (e.target.tagName !== 'IMG') shut(); }); addEventListener('keydown', function (e) { if (e.key === 'Escape' && lb.classList.contains('open')) shut(); });
-  var yt = $('.yt'); yt.addEventListener('click', function () { var f = document.createElement('iframe'); f.src = 'https://www.youtube-nocookie.com/embed/' + yt.getAttribute('data-yt') + '?autoplay=1&rel=0&playsinline=1'; f.title = 'GameZH HUD 教學影片'; f.allow = 'accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture'; f.allowFullscreen = true; var d = document.createElement('div'); d.className = 'yt'; d.appendChild(f); yt.replaceWith(d); });
+  var yt = $('.yt'); yt.addEventListener('click', function () { var f = document.createElement('iframe'); f.src = 'https://www.youtube-nocookie.com/embed/' + yt.getAttribute('data-yt') + '?autoplay=1&rel=0&playsinline=1'; f.title = T('GameZH HUD 教學影片', 'GameZH HUD tutorial video'); f.allow = 'accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture'; f.allowFullscreen = true; var d = document.createElement('div'); d.className = 'yt'; d.appendChild(f); yt.replaceWith(d); });
 
   // ---------- 模式切換 ----------
   var md = $('.mode'); function label() { md.textContent = is3d ? T('改成一般頁面（關閉 3D）', 'Switch to simple page (3D off)') : T('開啟 3D 演示', 'Turn on 3D'); } label();
