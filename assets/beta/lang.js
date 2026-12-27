@@ -1,5 +1,5 @@
 /* 介面語言。要在 core.js 之前載入：core.js 一開始就讀 localStorage 的 ww_lang。
-   順序：網址 ?lang=en|zh → 上次的選擇 → 首頁選過的語言 → 瀏覽器語言（不是中文就用英文）。
+   順序：網址 ?lang=en|zh → 首頁或設定裡選過的語言（兩邊都會寫 gamezh.lang）→ 以前在這頁選的 → 瀏覽器語言（不是中文就用英文）。
    大部分文字在程式裡已附中英兩份（GZ.T）；其餘的（傷害表、招式、武器、錯誤訊息）由 say.js 查 en.json 換掉。
    en.json 只有英文才下載；新增中文字後用 GameZH_HUD/tools/add_words.py 併進去。 */
 (function () {
@@ -8,7 +8,7 @@
   const put = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* 無痕模式：這次有效就好 */ } };
   const asked = /[?&]lang=(en|zh)\b/i.exec(location.search);
   const first = (navigator.languages || [navigator.language || 'zh'])[0] || 'zh';
-  const lang = (asked && asked[1].toLowerCase()) || get('ww_lang') || get('gamezh.lang') || (/^zh/i.test(first) ? 'zh' : 'en');
+  const lang = (asked && asked[1].toLowerCase()) || get('gamezh.lang') || get('ww_lang') || (/^zh/i.test(first) ? 'zh' : 'en');
   if (get('ww_lang') !== lang) put('ww_lang', lang);
   document.documentElement.lang = lang === 'en' ? 'en' : 'zh-Hant-TW';
   let loading = null;
