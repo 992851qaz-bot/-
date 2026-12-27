@@ -3,6 +3,7 @@
  *   1. 讀 GitHub Releases 最新版，填入檔名 [data-dl-name]、大小 [data-dl-size]、版本 [data-dl-ver]/[data-latest-ver]
  *   2. 點下去跳出「選擇下載方式」
  *      - 電腦：Microsoft Store（推薦）／直接下載安裝檔／Google 雲端／「我不是電腦，切換為手機」
+ *        英文模式的方式相同，但不提供 Google 雲端；文字用 t('中文', 'English')
  *      - 手機：Google Play 安裝／APK 下載／雲端下載（手機版測試中 → 填 Email 申請測試資格）／「我不是手機，切換為電腦」
  *   3. 申請測試資格送到 Cloudflare Worker 的 /api/beta，由伺服器轉給 Discord。
  *      Discord Webhook 只存在 Cloudflare 的加密變數裡，網頁原始碼看不到。
@@ -22,11 +23,14 @@
   var onWorker = !/github\.io$/.test(location.hostname) && location.protocol !== 'file:' && !/^(localhost|127\.)/.test(location.hostname);
   var isPhone = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
+  function L() { return window.GZ_I18N ? window.GZ_I18N.lang : 'zh'; }
+  function t(zh, en) { return L() === 'en' ? en : zh; }
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
 
   // ---------- 最新版資訊 ----------
   var latest = null;
   function sizeText(a) { return a && a.size ? Math.round(a.size / 1048576) + ' MB' : ''; }
+  function fill(el, q, text) { [].forEach.call(el.querySelectorAll(q), function (n) { n.textContent = text; }); }
   function apply(a) {
     latest = a;
     if (a.ver) [].forEach.call(document.querySelectorAll('[data-latest-ver]'), function (el) { el.textContent = a.ver; });
@@ -34,9 +38,9 @@
       el.href = onWorker ? 'download/windows' : a.url;
       el.hidden = false;
       el.setAttribute('data-dl-ready', '');
-      var n = el.querySelector('[data-dl-name]'); if (n) n.textContent = a.name;
-      var s = el.querySelector('[data-dl-size]'); if (s && a.size) s.textContent = sizeText(a);
-      var v = el.querySelector('[data-dl-ver]'); if (v && a.ver) v.textContent = a.ver;
+      if (a.name) fill(el, '[data-dl-name]', a.name);
+      if (a.size) fill(el, '[data-dl-size]', sizeText(a));
+      if (a.ver) fill(el, '[data-dl-ver]', a.ver);
     });
   }
   function fromRelease(rel) {
@@ -131,47 +135,47 @@
 
   function head(title, sub, back) {
     return '<div class="gzdl-grab" aria-hidden="true"></div><div class="gzdl-hd">' +
-      (back ? '<button type="button" class="gzdl-back" aria-label="返回">' + svg('back', 22) + '</button>' : '') +
+      (back ? '<button type="button" class="gzdl-back" aria-label="' + t('返回', 'Back') + '">' + svg('back', 22) + '</button>' : '') +
       '<div style="flex:1"><h3 id="gzdl-t">' + title + '</h3><p>' + sub + '</p></div>' +
-      '<button type="button" class="gzdl-x" aria-label="關閉">' + svg('x', 20) + '</button></div>';
+      '<button type="button" class="gzdl-x" aria-label="' + t('關閉', 'Close') + '">' + svg('x', 20) + '</button></div>';
   }
   function opt(tag, attrs, icon, title, sub, right, main) {
     return '<' + tag + ' class="gzdl-opt' + (main ? ' main' : '') + '" ' + attrs + '><span class="ic">' + svg(icon) + '</span><span><b>' + title + '</b><small>' + sub + '</small></span>' + right + '</' + tag + '>';
   }
 
   function render() {
-    var ver = latest && latest.ver ? latest.ver : '最新版';
+    var ver = latest && latest.ver ? latest.ver : t('最新版', 'Latest version');
     if (mode === 'pc') {
       var direct = onWorker ? 'download/windows' : (latest ? latest.url : RELEASES);
-      var file = latest ? esc(latest.name) + (sizeText(latest) ? ' · ' + sizeText(latest) : '') : '下載安裝檔自己安裝';
-      box.innerHTML = head('選擇下載方式', 'GameZH 懸浮分析 · ' + esc(ver) + ' · Windows 電腦') +
-        opt('a', 'href="' + STORE + '" target="_blank" rel="noopener"', 'ms', 'Microsoft Store', '經微軟審核，安裝後會自動更新', '<span class="tag">推薦</span>', true) +
-        opt('a', 'href="' + direct + '"', 'dl', '直接下載安裝檔', file, '<span class="arrow">↓</span>') +
-        opt('a', 'href="' + DRIVE + '" target="_blank" rel="noopener"', 'drive', 'Google 雲端硬碟', '備用載點，另外兩個連不上時用', '<span class="arrow">↗</span>') +
-        '<button type="button" class="gzdl-swap" data-swap="phone">' + svg('phone', 18) + '我不是電腦，切換為手機選項</button>' +
-        '<p class="gzdl-ft">裝好後到 <a href="' + DISCORD + '" target="_blank" rel="noopener">Discord 群組</a> 輸入 /授權碼 領授權碼，就能開始用。</p>';
+      var file = latest ? esc(latest.name) + (sizeText(latest) ? ' · ' + sizeText(latest) : '') : t('下載安裝檔自己安裝', 'Download the installer and run it yourself');
+      box.innerHTML = head(t('選擇下載方式', 'Choose how to download'), t('GameZH 懸浮分析', 'GameZH HUD') + ' · ' + esc(ver) + ' · ' + t('Windows 電腦', 'Windows PC')) +
+        opt('a', 'href="' + STORE + '" target="_blank" rel="noopener"', 'ms', 'Microsoft Store', t('經微軟審核，安裝後會自動更新', 'Reviewed by Microsoft, updates automatically'), '<span class="tag">' + t('推薦', 'Recommended') + '</span>', true) +
+        opt('a', 'href="' + direct + '"', 'dl', t('直接下載安裝檔', 'Direct download'), file, '<span class="arrow">↓</span>') +
+        (L() === 'en' ? '' : opt('a', 'href="' + DRIVE + '" target="_blank" rel="noopener"', 'drive', 'Google 雲端硬碟', '備用載點，另外兩個連不上時用', '<span class="arrow">↗</span>')) +
+        '<button type="button" class="gzdl-swap" data-swap="phone">' + svg('phone', 18) + t('我不是電腦，切換為手機選項', 'Not on a PC? Show phone options') + '</button>' +
+        '<p class="gzdl-ft">' + t('裝好後到 <a href="' + DISCORD + '" target="_blank" rel="noopener">Discord 群組</a> 輸入 /授權碼 領授權碼，就能開始用。', 'After installing, type /授權碼 in our <a href="' + DISCORD + '" target="_blank" rel="noopener">Discord</a> to get a free license code, or start in guest mode.') + '</p>';
     } else {
-      box.innerHTML = head('選擇下載方式', 'GameZH 手機版 · 測試中') +
-        '<p class="gzdl-note">手機版目前封閉測試中，選一個安裝方式後留下 Email，開放測試時會優先通知你。</p>' +
-        opt('button', 'type="button" data-beta="Google Play"', 'play', 'Google Play 安裝', '加入測試名單，從 Play 商店安裝', '<span class="tag">推薦</span>', true) +
-        opt('button', 'type="button" data-beta="APK"', 'apk', 'APK 下載', '直接安裝檔（Android）', '<span class="arrow">›</span>') +
-        opt('button', 'type="button" data-beta="雲端下載"', 'drive', '雲端下載', '從雲端硬碟下載', '<span class="arrow">›</span>') +
-        '<button type="button" class="gzdl-swap" data-swap="pc">' + svg('pc', 18) + '我不是手機，切換為電腦選項</button>' +
-        '<p class="gzdl-ft">現在就想用？手機可以先用 <a href="echo.html">網頁版聲骸分析儀</a>，免安裝。</p>';
+      box.innerHTML = head(t('選擇下載方式', 'Choose how to download'), t('GameZH 手機版 · 測試中', 'GameZH for Android · In testing')) +
+        '<p class="gzdl-note">' + t('手機版目前封閉測試中，選一個安裝方式後留下 Email，開放測試時會優先通知你。', 'The Android app is in closed testing. Pick an option and leave your email, and we will notify you when a spot opens.') + '</p>' +
+        opt('button', 'type="button" data-beta="Google Play"', 'play', t('Google Play 安裝', 'Google Play'), t('加入測試名單，從 Play 商店安裝', 'Join the test list and install from the Play Store'), '<span class="tag">' + t('推薦', 'Recommended') + '</span>', true) +
+        opt('button', 'type="button" data-beta="APK"', 'apk', t('APK 下載', 'APK download'), t('直接安裝檔（Android）', 'Install file for Android'), '<span class="arrow">›</span>') +
+        (L() === 'en' ? '' : opt('button', 'type="button" data-beta="雲端下載"', 'drive', '雲端下載', '從雲端硬碟下載', '<span class="arrow">›</span>')) +
+        '<button type="button" class="gzdl-swap" data-swap="pc">' + svg('pc', 18) + t('我不是手機，切換為電腦選項', 'Not on a phone? Show PC options') + '</button>' +
+        '<p class="gzdl-ft">' + t('現在就想用？手機可以先用 <a href="echo.html">網頁版聲骸分析儀</a>，免安裝。', 'Want to try it now? The <a href="echo.html">web Echo Analyzer</a> works on your phone, no install needed.') + '</p>';
     }
   }
 
   function renderBeta(channel) {
     var sent = ls(BETA_KEY);
-    box.innerHTML = head('申請手機版測試', '安裝方式：' + esc(channel), true) +
+    box.innerHTML = head(t('申請手機版測試', 'Join the Android test'), t('安裝方式：', 'Install method: ') + esc(channel), true) +
       '<form class="gzdl-form" novalidate>' +
-        '<p class="gzdl-note">手機版還在測試，留下 Email，開放 <b>' + esc(channel) + '</b> 測試時會寄通知給你。只用來通知測試資格，不會拿去做其他用途。</p>' +
+        '<p class="gzdl-note">' + t('手機版還在測試，留下 Email，開放 <b>' + esc(channel) + '</b> 測試時會寄通知給你。只用來通知測試資格，不會拿去做其他用途。', 'The Android app is still in testing. Leave your email and we will write to you when the <b>' + esc(channel) + '</b> test opens. We use it only for that.') + '</p>' +
         '<label for="gzdl-email">Email</label>' +
         '<input type="email" id="gzdl-email" name="email" required maxlength="254" autocomplete="email" inputmode="email" placeholder="you@example.com">' +
         '<input class="gzdl-hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">' +
-        '<label class="gzdl-agree"><input type="checkbox" name="agree" required> 我同意 GAMEZH 用這個 Email 通知我測試資格</label>' +
-        '<button type="submit" class="gzdl-submit" disabled>送出申請</button>' +
-        '<p class="gzdl-msg" role="status" aria-live="polite">' + (sent ? '你之前已經申請過了，再送一次也可以。' : '') + '</p>' +
+        '<label class="gzdl-agree"><input type="checkbox" name="agree" required> ' + t('我同意 GAMEZH 用這個 Email 通知我測試資格', 'I agree that GAMEZH may use this email to notify me about the test') + '</label>' +
+        '<button type="submit" class="gzdl-submit" disabled>' + t('送出申請', 'Submit') + '</button>' +
+        '<p class="gzdl-msg" role="status" aria-live="polite">' + (sent ? t('你之前已經申請過了，再送一次也可以。', 'You already applied. You can submit again if you like.') : '') + '</p>' +
       '</form>';
     var form = box.querySelector('form'), email = form.email, agree = form.agree, btn = form.querySelector('.gzdl-submit'), msg = form.querySelector('.gzdl-msg');
     var opened = Date.now();
@@ -183,8 +187,8 @@
       e.preventDefault();
       if (!valid()) return;
       var last = parseInt(ls('gamezh.beta.ts'), 10);
-      if (last && Date.now() - last < 60000) { msg.className = 'gzdl-msg err'; msg.textContent = '剛剛才送出過，請一分鐘後再試。'; return; }
-      btn.disabled = true; btn.textContent = '送出中…'; msg.className = 'gzdl-msg'; msg.textContent = '';
+      if (last && Date.now() - last < 60000) { msg.className = 'gzdl-msg err'; msg.textContent = t('剛剛才送出過，請一分鐘後再試。', 'You just submitted. Please try again in a minute.'); return; }
+      btn.disabled = true; btn.textContent = t('送出中…', 'Sending…'); msg.className = 'gzdl-msg'; msg.textContent = '';
       fetch(BETA_API, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -194,13 +198,13 @@
         .then(function (res) {
           if (!res.ok) throw new Error(res.j && res.j.error || ('HTTP ' + res.status));
           ls(BETA_KEY, '1'); ls('gamezh.beta.ts', String(Date.now()));
-          msg.className = 'gzdl-msg ok'; msg.textContent = '申請成功！開放測試時會寄信通知你。';
-          btn.textContent = '已送出';
+          msg.className = 'gzdl-msg ok'; msg.textContent = t('申請成功！開放測試時會寄信通知你。', 'You are on the list! We will email you when the test opens.');
+          btn.textContent = t('已送出', 'Submitted');
         })
         .catch(function (err) {
           msg.className = 'gzdl-msg err';
-          msg.innerHTML = (/429|太頻繁/.test(String(err && err.message)) ? '送出太頻繁，請稍後再試。' : '目前無法送出，請稍後再試，或直接到 <a href="' + DISCORD + '" target="_blank" rel="noopener" style="color:#5cc8ff">Discord 群組</a> 申請。');
-          btn.textContent = '送出申請'; upd();
+          msg.innerHTML = (/429|太頻繁/.test(String(err && err.message)) ? t('送出太頻繁，請稍後再試。', 'Too many attempts. Please try again later.') : t('目前無法送出，請稍後再試，或直接到 <a href="' + DISCORD + '" target="_blank" rel="noopener" style="color:#5cc8ff">Discord 群組</a> 申請。', 'Could not submit. Please try again later, or apply in our <a href="' + DISCORD + '" target="_blank" rel="noopener" style="color:#5cc8ff">Discord</a>.'));
+          btn.textContent = t('送出申請', 'Submit'); upd();
         });
     });
   }
@@ -230,6 +234,8 @@
       open(el);
     });
   });
+
+  document.addEventListener('gz:lang', function () { if (bg && !bg.hidden) render(); });
 
   // ---------- 讀最新版 ----------
   try {
