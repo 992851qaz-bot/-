@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="zh-Hant-TW">
+<html lang="zh-Hant-TW" data-lang-reload>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'; font-src 'self'; frame-src 'self' https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; frame-src 'self' https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'">
   <title>朋友想加你好友｜GAMEZH 鳴潮工具箱</title>
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="GAMEZH 鳴潮工具箱">
@@ -17,6 +17,7 @@
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#2b1a4d">
+  <script src="assets/i18n.js?v=20261227a"></script>
   <link rel="icon" href="icons/favicon-48.png">
   <style>
     /* 標題字：Noto Serif TC（SIL OFL 1.1），只含本頁標題用到的字；改標題後要重新產生 */
@@ -26,6 +27,8 @@
     body { margin: 0; background: var(--ink); color: var(--text); font: 16px/1.75 system-ui, -apple-system, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; overflow-x: clip; }
     h1, h2, h3 { font-family: var(--serif); font-weight: 700; color: #fff; text-wrap: balance; }
 
+    html[data-lang="en"] { --serif: Georgia, "Times New Roman", serif; }
+    button.lang-toggle { position: absolute; z-index: 5; right: 16px; top: 14px; display: inline-flex; width: auto; margin: 0; padding: 0 14px; font-size: 13px; background: rgba(12,13,22,.55); }
     /* 開場：取自 App 的大合照，三位站在一起；兩側和下緣融進底色 */
     #meet { overflow: hidden; padding-top: 18px; background: linear-gradient(to bottom, var(--plum), var(--ink)); }
     #meet img { display: block; width: min(104vw, 760px); max-width: none; height: auto; margin-left: 50%; translate: -50% 0; -webkit-mask: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent), linear-gradient(to bottom, transparent, #000 22%, #000 62%, transparent 97%); -webkit-mask-composite: source-in; mask: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent), linear-gradient(to bottom, transparent, #000 22%, #000 62%, transparent 97%); mask-composite: intersect; animation: rise .8s ease-out both; }
@@ -83,84 +86,87 @@
   </style>
 </head>
 <body>
+<button class="lang-toggle" type="button" data-lang-toggle></button>
 <div id="meet"><img src="img/app/friend-hero.webp" width="720" height="312" alt=""></div>
 <svg id="wave" viewBox="0 0 1200 92" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1200" y2="0"><stop stop-color="#a274ff"/><stop offset="1" stop-color="#f0c35c"/></linearGradient></defs></svg>
 <main>
   <h1 id="t"><span id="who" hidden></span><span id="ask">朋友想加你好友</span></h1>
   <p id="p">對方同意後，就能翻開彼此的配裝，看看同一位角色，你們各自練成了什麼樣子。</p>
   <div id="code"></div>
-  <p class="how" id="anon" style="margin:-10px 0 16px" hidden>在「聲骸評分 HUD」輸入這組好友碼，就會看到對方的暱稱。</p>
-  <a class="go" id="open" hidden>用 App 打開</a>
-  <button id="web" hidden>在網頁版加好友</button>
-  <button id="copy" hidden>複製好友碼</button>
-  <p class="how" id="how">手機沒有反應，或你用電腦版：先複製好友碼，再到「聲骸評分 HUD」的「好友」貼上。</p>
-  <p class="how">還沒安裝？<a href="#more" id="down">先看看它能做什麼 ↓</a></p>
+  <p class="how" id="anon" style="margin:-10px 0 16px" hidden data-en="Enter this friend code in &quot;GameZH HUD&quot; to see their nickname.">在「聲骸評分 HUD」輸入這組好友碼，就會看到對方的暱稱。</p>
+  <a class="go" id="open" hidden data-en="Open in the app">用 App 打開</a>
+  <button id="web" hidden data-en="Add on the web version">在網頁版加好友</button>
+  <button id="copy" data-en="Copy friend code" hidden>複製好友碼</button>
+  <p class="how" id="how" data-en="Nothing happens on your phone, or you use the PC version? Copy the friend code and paste it under &quot;Friends&quot; in GameZH HUD.">手機沒有反應，或你用電腦版：先複製好友碼，再到「聲骸評分 HUD」的「好友」貼上。</p>
+  <p class="how" data-en="Not installed yet? &lt;a href=&quot;#more&quot; id=&quot;down&quot;&gt;See what it can do ↓&lt;/a&gt;">還沒安裝？<a href="#more" id="down">先看看它能做什麼 ↓</a></p>
 </main>
 <div id="more">
 <section class="cards"><div>
-  <h2>你練的每一位，都值得好好收藏</h2>
-  <p>把喜歡的角色做成聲紋卡，或讓全員站在一起拍張大合照。手機版有 17 種款式，存下來就能傳給朋友，圖上不會有 UID。</p>
+  <h2 data-en="Every character you build is worth keeping">你練的每一位，都值得好好收藏</h2>
+  <p data-en="Turn a favorite character into a Voiceprint card, or gather everyone for a Group photo. The Android app has 17 styles to save and send to friends, with no UID on them.">把喜歡的角色做成聲紋卡，或讓全員站在一起拍張大合照。手機版有 17 種款式，存下來就能傳給朋友，圖上不會有 UID。</p>
   <ul>
-    <li><a href="img/app/cards/group.webp" target="_blank"><img src="img/app/cards/group.webp" width="720" height="1084" loading="lazy" alt="大合照範例：十二位角色站在一起，各自標著分數"><b>大合照</b>所有人站在一起</a></li>
-    <li><a href="img/app/cards/voice.webp" target="_blank"><img src="img/app/cards/voice.webp" width="720" height="1850" loading="lazy" alt="聲紋卡範例：鎖暝的分數、面板和傷害"><b>聲紋卡</b>一位角色的全部</a></li>
-    <li><a href="img/app/cards/wall.webp" target="_blank"><img src="img/app/cards/wall.webp" width="720" height="1678" loading="lazy" alt="斜切牆範例：角色照分數排列，前三名最大"><b>斜切牆</b>前三名放最大</a></li>
-    <li><a href="img/app/cards/overview.webp" target="_blank"><img src="img/app/cards/overview.webp" width="720" height="1736" loading="lazy" alt="總覽範例：每位角色五顆聲骸的高低"><b>總覽</b>五顆聲骸的高低</a></li>
+    <li><a href="img/app/cards/group.webp" data-en-href="img/app/cards/en/group.webp" target="_blank"><img src="img/app/cards/group.webp" data-en-src="img/app/cards/en/group.webp" width="720" height="1084" loading="lazy" alt="大合照範例：十二位角色站在一起，各自標著分數" data-en-alt="Group photo sample: twelve characters together, each with a score"><b data-en="Group photo">大合照</b><span data-en="Everyone together">所有人站在一起</span></a></li>
+    <li><a href="img/app/cards/voice.webp" data-en-href="img/app/cards/en/voice.webp" target="_blank"><img src="img/app/cards/voice.webp" data-en-src="img/app/cards/en/voice.webp" width="720" height="1850" loading="lazy" alt="聲紋卡範例：鎖暝的分數、面板和傷害" data-en-alt="Voiceprint sample: score, stats and damage for Suoming"><b data-en="Voiceprint">聲紋卡</b><span data-en="All about one character">一位角色的全部</span></a></li>
+    <li><a href="img/app/cards/wall.webp" data-en-href="img/app/cards/en/wall.webp" target="_blank"><img src="img/app/cards/wall.webp" data-en-src="img/app/cards/en/wall.webp" width="720" height="1678" loading="lazy" alt="斜切牆範例：角色照分數排列，前三名最大" data-en-alt="Slant wall sample: characters sorted by score, the top three largest"><b data-en="Slant wall">斜切牆</b><span data-en="Top three largest">前三名放最大</span></a></li>
+    <li><a href="img/app/cards/overview.webp" data-en-href="img/app/cards/en/overview.webp" target="_blank"><img src="img/app/cards/overview.webp" data-en-src="img/app/cards/en/overview.webp" width="720" height="1736" loading="lazy" alt="總覽範例：每位角色五顆聲骸的高低" data-en-alt="Overview sample: how the five Echoes of each character compare"><b data-en="Overview">總覽</b><span data-en="Five Echoes compared">五顆聲骸的高低</span></a></li>
   </ul>
-  <p class="fine">圖中的玩家與數據都是範例，點圖可以看大圖。</p>
+  <p class="fine" data-en="Players and numbers in the images are samples. Tap an image to see it larger.">圖中的玩家與數據都是範例，點圖可以看大圖。</p>
 </div></section>
 <section>
-  <h2>實際用一次給你看</h2>
-  <p>在遊戲裡點開聲骸，分數和要不要繼續強化就標在旁邊。影片示範手機版怎麼和遊戲來回切換。</p>
-  <div class="play yt"><button type="button" data-src="https://www.youtube-nocookie.com/embed/OopjNMNdS_E?autoplay=1&amp;playsinline=1&amp;rel=0" data-title="手機版聲骸評分怎麼用？App 和遊戲來回切一次給你看"><img src="img/app/yt-howto.webp" width="1280" height="720" alt=""><span>播放影片</span></button></div>
-  <p class="fine" style="margin-top:12px">按下播放才會連到 YouTube，你的好友碼不會傳過去。<a href="https://youtu.be/OopjNMNdS_E" target="_blank" rel="noopener">改到 YouTube 看</a></p>
+  <h2 data-en="See it in use">實際用一次給你看</h2>
+  <p data-en="Open an Echo in the game and its score appears beside it, with advice on whether to keep upgrading. The video (in Chinese) shows how the app and the game work together.">在遊戲裡點開聲骸，分數和要不要繼續強化就標在旁邊。影片示範手機版怎麼和遊戲來回切換。</p>
+  <div class="play yt"><button type="button" data-src="https://www.youtube-nocookie.com/embed/OopjNMNdS_E?autoplay=1&amp;playsinline=1&amp;rel=0" data-title="手機版聲骸評分怎麼用？App 和遊戲來回切一次給你看" data-title-en="How to use the Android app with the game (in Chinese)"><img src="img/app/yt-howto.webp" width="1280" height="720" alt=""><span data-en="Play video">播放影片</span></button></div>
+  <p class="fine" style="margin-top:12px" data-en="YouTube is contacted only after you press play, and never receives your friend code. &lt;a href=&quot;https://youtu.be/OopjNMNdS_E&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;Watch on YouTube&lt;/a&gt;">按下播放才會連到 YouTube，你的好友碼不會傳過去。<a href="https://youtu.be/OopjNMNdS_E" target="_blank" rel="noopener">改到 YouTube 看</a></p>
 </section>
 <section>
-  <h2>手機、電腦都能用</h2>
-  <p>免費、沒有廣告。裝好後回到這一頁，就能加這位朋友。</p>
+  <h2 data-en="For phone and PC">手機、電腦都能用</h2>
+  <p data-en="Free, no ads. Come back to this page after installing to add your friend.">免費、沒有廣告。裝好後回到這一頁，就能加這位朋友。</p>
   <div class="two">
     <div class="forphone">
-      <div class="play phone"><button type="button" data-src="app-demo/" data-title="手機版 App 示範"><img src="img/app/app_demo.webp" width="750" height="1560" loading="lazy" alt="手機版畫面：五顆聲骸並排，最弱的 5 號位標成紅色"><span>自己操作看看</span></button></div>
-      <h3>Android 手機版</h3>
-      <ul><li>五顆聲骸排在一起比，先換哪顆直接標出來</li><li>命座、武器、換聲骸，哪個提升比較多</li><li>在 PS5 或電腦上玩，也能用手機對著螢幕評分</li></ul>
-      <a class="go" href="app.html#join">報名 Android 測試</a>
-      <p class="fine">目前是封閉測試，收到邀請後從 Google Play 安裝。<a href="app.html">看完整介紹</a></p>
+      <div class="play phone"><button type="button" data-src="app-demo/" data-title="手機版 App 示範" data-title-en="Android app demo"><img src="img/app/app_demo.webp" data-en-src="img/app/en/app_demo.webp" width="750" height="1560" loading="lazy" alt="手機版畫面：五顆聲骸並排，最弱的 5 號位標成紅色" data-en-alt="App screen: five Echoes side by side, with the weakest, slot 5, in red"><span data-en="Try it yourself">自己操作看看</span></button></div>
+      <h3 data-en="Android app">Android 手機版</h3>
+      <ul><li data-en="Compares all five Echoes and marks the one to replace first">五顆聲骸排在一起比，先換哪顆直接標出來</li><li data-en="Sequence, weapon or new Echo: see which adds the most">命座、武器、換聲骸，哪個提升比較多</li><li data-en="Playing on PS5 or PC? Point your phone at the screen to score">在 PS5 或電腦上玩，也能用手機對著螢幕評分</li></ul>
+      <a class="go" href="app.html#join" data-en="Join the Android test">報名 Android 測試</a>
+      <p class="fine" data-en="Closed test for now. The English interface is coming in the next version. Install from Google Play once you get the invite. &lt;a href=&quot;app.html&quot;&gt;Full tour&lt;/a&gt;">目前是封閉測試，收到邀請後從 Google Play 安裝。<a href="app.html">看完整介紹</a></p>
     </div>
     <div class="forpc">
-      <img class="shot" src="img/hud3d/home-hud.webp" width="1400" height="787" loading="lazy" alt="電腦版實際畫面：強化聲骸時，分數和建議直接顯示在遊戲裡">
-      <h3>Windows 電腦版</h3>
-      <ul><li>分數直接浮在遊戲畫面上，邊刷邊看</li><li>開到一半就知道該不該停</li><li>矩陣編隊、全服排行和傷害試算</li></ul>
-      <a class="go" href="https://apps.microsoft.com/detail/9N19LCKX2NSW" target="_blank" rel="noopener">從 Microsoft Store 安裝</a>
-      <p class="fine">好友功能需要 4.1.8 版以上。<a href="exe.html#download">其他下載方式</a>・<a href="exe.html">看完整演示</a></p>
+      <img class="shot" src="img/hud3d/home-hud.webp" width="1400" height="787" loading="lazy" alt="電腦版實際畫面：強化聲骸時，分數和建議直接顯示在遊戲裡" data-en-alt="PC version: score and advice shown in the game while upgrading an Echo">
+      <h3 data-en="Windows version">Windows 電腦版</h3>
+      <ul><li data-en="Scores float right on the game while you farm">分數直接浮在遊戲畫面上，邊刷邊看</li><li data-en="Know halfway whether to stop">開到一半就知道該不該停</li><li data-en="Matrix teams, server rankings and damage estimates">矩陣編隊、全服排行和傷害試算</li></ul>
+      <a class="go" href="https://apps.microsoft.com/detail/9N19LCKX2NSW" target="_blank" rel="noopener" data-en="Install from Microsoft Store">從 Microsoft Store 安裝</a>
+      <p class="fine" data-en="Friends needs version 4.1.8 or later. The program is in Chinese for now. &lt;a href=&quot;exe.html&quot;&gt;Full demo&lt;/a&gt;">好友功能需要 4.1.8 版以上。<a href="exe.html#download">其他下載方式</a>・<a href="exe.html">看完整演示</a></p>
     </div>
   </div>
 </section>
 <section>
-  <h2>用 iPhone，或不想安裝？</h2>
-  <p>可以先用<a href="echo.html">網頁版聲骸分析儀</a>，貼上角色圖網址就能評分，用授權碼解鎖後也能加好友、比同一位角色。</p>
-  <p class="fine">GAMEZH 是玩家自製的非官方工具，遊戲素材的權利屬於庫洛遊戲。<br><a href="./">GAMEZH 首頁</a>・<a href="privacy.html">隱私權政策</a>・<a href="https://discord.gg/WWewHKwMwa" target="_blank" rel="noopener">Discord</a></p>
+  <h2 data-en="On iPhone, or prefer not to install?">用 iPhone，或不想安裝？</h2>
+  <p data-en="Use the &lt;a href=&quot;echo.html&quot;&gt;web Echo analyzer&lt;/a&gt;: paste a character image link to get scores. Unlock it with a license code to add friends and compare the same character.">可以先用<a href="echo.html">網頁版聲骸分析儀</a>，貼上角色圖網址就能評分，用授權碼解鎖後也能加好友、比同一位角色。</p>
+  <p class="fine" data-en="GAMEZH is an unofficial, fan-made tool. Game assets belong to Kuro Games.&lt;br&gt;&lt;a href=&quot;./&quot;&gt;GAMEZH home&lt;/a&gt; · &lt;a href=&quot;privacy.html&quot;&gt;Privacy policy&lt;/a&gt; · &lt;a href=&quot;https://discord.gg/WWewHKwMwa&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;Discord&lt;/a&gt;">GAMEZH 是玩家自製的非官方工具，遊戲素材的權利屬於庫洛遊戲。<br><a href="./">GAMEZH 首頁</a>・<a href="privacy.html">隱私權政策</a>・<a href="https://discord.gg/WWewHKwMwa" target="_blank" rel="noopener">Discord</a></p>
 </section>
 </div>
 <script>
   // 好友碼在 # 後面，瀏覽器不會把它傳給伺服器；只接受正確格式，其他內容一律不顯示。
   (function () {
     var $ = function (id) { return document.getElementById(id); };
+    var L = function (zh, en) { return window.GZ_I18N ? GZ_I18N.t(zh, en) : zh; }; // 換語言會整頁重新載入（# 後面的好友碼會留著）
     function show() {
       var raw = ''; try { raw = decodeURIComponent(location.hash.slice(1)); } catch (e) { }
       // 格式：#好友碼，或 #好友碼&n=暱稱（暱稱要先 encodeURIComponent）。暱稱是對方自己填的，只當純文字顯示
       var m = /^(GZ(?:-[A-HJ-NP-Z2-9]{4}){4})(?:&n=([^]*))?$/i.exec(raw), code = m ? m[1].toUpperCase() : '';
       var name = m && m[2] ? Array.from(m[2].replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').trim()).slice(0, 20).join('') : '';
       $('who').textContent = name; $('who').hidden = !name; $('anon').hidden = !code || !!name;
-      $('ask').textContent = name ? '想加你好友' : '朋友想加你好友';
-      document.title = (name || '朋友') + '想加你好友｜GAMEZH 鳴潮工具箱';
+      $('ask').textContent = name ? L('想加你好友', 'wants to add you as a friend') : L('朋友想加你好友', 'A friend wants to add you');
+      document.title = (name || L('朋友', 'A friend')) + L('想加你好友｜GAMEZH 鳴潮工具箱', ' wants to add you | GAMEZH');
       $('code').textContent = code;
       $('open').hidden = !code || !/Android/i.test(navigator.userAgent);
       $('copy').hidden = $('web').hidden = !code;
       // 用 sessionStorage 帶過去，好友碼不寫進網址，網頁版的流量統計才不會收到
       $('web').onclick = function () { try { sessionStorage.setItem('gz_friend_code', code); } catch (e) { } location.href = 'echo.html#/friends'; };
-      if (!code) { $('ask').textContent = '這份邀請少了好友碼'; $('p').textContent = '請朋友重新傳一次好友連結，或直接傳好友碼。'; return; }
+      $('p').textContent = L('對方同意後，就能翻開彼此的配裝，看看同一位角色，你們各自練成了什麼樣子。', 'Once they accept, you can open each other\'s loadouts and see how the same character turned out for each of you.');
+      if (!code) { $('ask').textContent = L('這份邀請少了好友碼', 'This invite has no friend code'); $('p').textContent = L('請朋友重新傳一次好友連結，或直接傳好友碼。', 'Ask your friend to send the link again, or just the friend code.'); return; }
       $('open').href = 'intent://friend/' + code + '#Intent;scheme=gamezhhud;package=com.gamezh.echohud;end';
       $('copy').onclick = function () {
-        navigator.clipboard.writeText(code).then(function () { $('copy').textContent = '已複製'; }, function () { $('copy').textContent = '複製不了，請長按上面的好友碼'; });
+        navigator.clipboard.writeText(code).then(function () { $('copy').textContent = L('已複製', 'Copied'); }, function () { $('copy').textContent = L('複製不了，請長按上面的好友碼', 'Could not copy. Press and hold the friend code above'); });
       };
     }
     addEventListener('hashchange', show); show();
@@ -173,11 +179,12 @@
     }
     if (!/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) document.body.className = 'pc';
     // 不能真的跳到 #more：網址的 # 後面是好友碼，換掉就加不了好友
-    $('down').onclick = function (e) { e.preventDefault(); $('more').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
+    // 掛在 document 上：換成英文時這個連結會重新產生
+    document.addEventListener('click', function (e) { if (!e.target.closest('#down')) return; e.preventDefault(); $('more').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
     document.querySelectorAll('.play button').forEach(function (b) {
       b.onclick = function () {
         var f = document.createElement('iframe');
-        f.title = b.dataset.title; f.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture'; f.allowFullscreen = true;
+        f.title = L(b.dataset.title, b.dataset.titleEn); f.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture'; f.allowFullscreen = true;
         f.referrerPolicy = 'strict-origin-when-cross-origin'; // YouTube 沒收到來源網站會拒播；只送網域，不含好友碼
         f.src = b.dataset.src; b.replaceWith(f); f.focus();
       };

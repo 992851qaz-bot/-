@@ -41,7 +41,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="alternate" hreflang="zh-Hant" href="https://992851qaz-bot.github.io/-/?lang=zh">
   <link rel="alternate" hreflang="en" href="https://992851qaz-bot.github.io/-/?lang=en">
-  <script src="assets/i18n.js?v=20261123a"></script>
+  <script src="assets/i18n.js?v=20261227a"></script>
   <link rel="icon" type="image/png" sizes="48x48" href="icons/favicon-48.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -467,7 +467,7 @@
         <div class="news">
           <a class="ev-pill" id="evPill" data-only="zh" href="lottery.html"><i></i><span>4.0 開服慶・抽愛彌斯限定鍵帽</span><b>活動詳情 →</b></a>
           <script>if (Date.now() > Date.parse('2027-01-03T00:00:00+08:00')) document.getElementById('evPill').remove();</script>
-          <a class="ev-pill" id="ttPill" href="app.html"><i></i><span data-en="Echo quiz: would you keep it? (Chinese)">3 題測你會不會留錯聲骸</span><b data-en="Try it →">來挑戰 →</b></a>
+          <a class="ev-pill" id="ttPill" href="app.html"><i></i><span data-en="Echo quiz: would you keep it?">3 題測你會不會留錯聲骸</span><b data-en="Try it →">來挑戰 →</b></a>
         </div>
         <div data-en="You&#x27;re offline. The home page works, but the tools need a connection." class="offline" role="status">目前離線中。首頁可以開，但工具需要網路才能使用。</div>
       </div>
@@ -487,7 +487,7 @@
               <li>聲骸排行榜，看看大佬都怎麼穿</li>
             </ul>
             <div data-en="&lt;span&gt;Phone · PC · Tablet&lt;/span&gt;&lt;span&gt;No install · Chinese UI&lt;/span&gt;" class="route-meta"><span>手機 · 電腦 · 平板</span><span>免下載</span></div>
-            <div class="route-actions"><a data-en="Open the web analyzer →" class="btn gold" href="echo.html" data-tool="echo">免安裝［網頁版］前往分析 →</a><a data-en="Use the old version →" class="link" href="old1.html" title="舊版聲骸分析儀：紀錄和新版共用">使用舊版 →</a></div>
+            <div class="route-actions"><a data-en="Open the web analyzer →" class="btn gold" href="echo.html" data-tool="echo">免安裝［網頁版］前往分析 →</a><a data-en="Use the old version →" class="link" href="old1.html" title="舊版聲骸分析儀：紀錄和新版共用" data-en-title="Old Echo analyzer. Shares its history with the new version">使用舊版 →</a></div>
           </div>
         </div>
         <div class="route">
@@ -672,7 +672,7 @@
         </ul>
         <div class="app-phone">
           <div class="app-screen" id="appScreen">
-            <img src="img/app/app_demo.webp" width="750" height="1560" loading="lazy" data-en-alt="App screen: Echo scores for one character, slot 5 is the weakest, replacing it adds 7.9% damage" alt="App 畫面：鎖暝的五顆聲骸分數，5 號位最弱，換掉傷害多 7.9%">
+            <img src="img/app/app_demo.webp" data-en-src="img/app/en/app_demo.webp" width="750" height="1560" loading="lazy" data-en-alt="App screen: Echo scores for one character, slot 5 is the weakest, replacing it adds 7.9% damage" alt="App 畫面：鎖暝的五顆聲骸分數，5 號位最弱，換掉傷害多 7.9%">
             <button class="app-cover" type="button" id="appCover" data-en-aria-label="Try the app demo" aria-label="操作 App 示範"></button>
           </div>
           <p class="app-hint" id="appHint" role="status" data-en="Tap the phone to try it yourself">點一下手機，可以自己操作</p>
@@ -681,13 +681,13 @@
           <div class="route-actions">
             <!-- 上架後改成 <a class="btn gold" href="Google Play 網址">Google Play 下載</a> -->
             <a class="btn gold" id="ttJump" href="#testerForm" data-en="Sign up to try it first">報名搶先試用</a>
-            <a class="btn" href="app.html" data-en="Full app tour (Chinese) →">看手機版完整介紹 →</a>
+            <a class="btn" href="app.html" data-en="Full app tour →">看手機版完整介紹 →</a>
           </div>
           <p class="app-note" id="ttState" role="status" data-en="Not on Google Play yet. Testers can install it first; you need a Google account.">Google Play 還沒正式上架，報名測試者就能先裝。需要 Google 帳號。</p>
-          <p class="app-try" id="appMore"><b data-en="Try these on the phone too">這些也能在手機裡試</b><button type="button" data-scene="tour" data-en="Immersive tutorial">沉浸式教學</button><button type="button" data-scene="photo" data-en="Score a photo">拍照評分</button><button type="button" data-scene="manual" data-en="Manual scoring">手動評分</button><button type="button" data-scene="rank" data-en="Rankings">查排行</button><button type="button" data-scene="fix" data-en="Reforge advice">頻整建議</button><button type="button" data-scene="luck" data-en="Tuning stats">開調統計</button><button type="button" data-scene="teams" data-en="Team builder">配隊</button><button type="button" data-scene="gacha" data-en="Pull history">抽卡分析</button><button type="button" data-scene="star" data-en="Pull planner">星聲計算</button><button type="button" data-scene="guide" data-en="Character guides">角色攻略</button><button type="button" data-scene="share" data-en="Share cards">出圖分享</button></p>
+          <p class="app-try" id="appMore"><b data-en="Try these on the phone too">這些也能在手機裡試</b><button type="button" data-scene="tour" data-en="Immersive tutorial">沉浸式教學</button><button type="button" data-scene="photo" data-en="Score a photo">拍照評分</button><button type="button" data-scene="manual" data-en="Manual scoring">手動評分</button><button type="button" data-scene="rank" data-en="Rankings">查排行</button><button type="button" data-scene="fix" data-en="Modify advice">頻整建議</button><button type="button" data-scene="luck" data-en="Tuning stats">開調統計</button><button type="button" data-scene="teams" data-en="Team builder">配隊</button><button type="button" data-scene="gacha" data-en="Pull history">抽卡分析</button><button type="button" data-scene="star" data-en="Pull planner">星聲計算</button><button type="button" data-scene="guide" data-en="Character guides">角色攻略</button><button type="button" data-scene="share" data-en="Share cards">出圖分享</button></p>
           <p class="app-note" data-en="The app keeps improving; the version on your phone is what counts. Team builder, pull history and the new share images start with version 2.6.0."><b>App 持續優化中，介面和功能一切以手機實機為準。</b>配隊、抽卡分析和新版出圖從 2.6.0 版開始提供。</p>
-          <p class="app-note" data-en="Free, no ads. Android 8.0 or later. The interface is in Traditional Chinese. The demo uses sample characters and Echoes.">免費、無廣告。支援 Android 8.0 以上。示範裡的角色與配裝都是範例。</p>
-          <p class="app-note"><a href="privacy.html" data-en="Android app privacy policy (Chinese)">手機版 App 隱私權政策</a></p>
+          <p class="app-note" data-en="Free, no ads. Android 8.0 or later. The current version is in Traditional Chinese; the English interface shown here is coming in the next version. The demo uses sample characters and Echoes.">免費、無廣告。支援 Android 8.0 以上。示範裡的角色與配裝都是範例。</p>
+          <p class="app-note"><a href="privacy.html" data-en="Android app privacy policy">手機版 App 隱私權政策</a></p>
         </div>
       </div>
       <div class="wrap app-more">
@@ -696,12 +696,12 @@
           <p data-en="17 styles for one character, your whole account, pulls and tuning luck. Save as image, video or GIF, with no UID on it.">17 種款式：單隻角色、整個帳號、抽卡、開調手氣都能做。可以存成圖片、影片或 GIF，圖上不會有 UID。</p>
           <ul>
 <!--cards-->
-          <li><a href="app.html#cards"><img src="img/app/cards/wall.webp" width="720" height="1678" loading="lazy" alt="斜切牆範例：App 做出來的圖"><b data-en="All characters, ranked">斜切牆</b></a></li>
-          <li><a href="app.html#cards"><picture><source srcset="img/app/cards/motion-still.webp" media="(prefers-reduced-motion:reduce)"><img src="img/app/cards/motion.webp" width="480" height="853" loading="lazy" alt="會動的海報範例：App 做出來的圖"></picture><b data-en="Animated poster">會動的海報</b></a></li>
-          <li><a href="app.html#cards"><img src="img/app/cards/voice.webp" width="720" height="1850" loading="lazy" alt="聲紋卡範例：App 做出來的圖"><b data-en="One character in full">聲紋卡</b></a></li>
-          <li><a href="app.html#cards"><img src="img/app/cards/pull.webp" width="720" height="2010" loading="lazy" alt="抽卡紀錄範例：App 做出來的圖"><b data-en="Pull history">抽卡紀錄</b></a></li>
-          <li><a href="app.html#cards"><img src="img/app/cards/group.webp" width="720" height="1084" loading="lazy" alt="大合照範例：App 做出來的圖"><b data-en="Group photo">大合照</b></a></li>
-          <li><a href="app.html#cards"><img src="img/app/cards/tune.webp" width="720" height="1300" loading="lazy" alt="開調手氣範例：App 做出來的圖"><b data-en="Tuning luck">開調手氣</b></a></li>
+          <li><a href="app.html#cards"><img src="img/app/cards/wall.webp" data-en-src="img/app/cards/en/wall.webp" width="720" height="1678" loading="lazy" alt="斜切牆範例：App 做出來的圖" data-en-alt="Slant wall sample made with the app"><b data-en="All characters, ranked">斜切牆</b></a></li>
+          <li><a href="app.html#cards"><picture><source srcset="img/app/cards/motion-still.webp" data-en-srcset="img/app/cards/en/motion-still.webp" media="(prefers-reduced-motion:reduce)"><img src="img/app/cards/motion.webp" data-en-src="img/app/cards/en/motion.webp" width="480" height="853" loading="lazy" alt="會動的海報範例：App 做出來的圖" data-en-alt="Animated poster sample made with the app"></picture><b data-en="Animated poster">會動的海報</b></a></li>
+          <li><a href="app.html#cards"><img src="img/app/cards/voice.webp" data-en-src="img/app/cards/en/voice.webp" width="720" height="1850" loading="lazy" alt="聲紋卡範例：App 做出來的圖" data-en-alt="Voiceprint sample made with the app"><b data-en="One character in full">聲紋卡</b></a></li>
+          <li><a href="app.html#cards"><img src="img/app/cards/pull.webp" data-en-src="img/app/cards/en/pull.webp" width="720" height="2010" loading="lazy" alt="抽卡紀錄範例：App 做出來的圖" data-en-alt="Pull history sample made with the app"><b data-en="Pull history">抽卡紀錄</b></a></li>
+          <li><a href="app.html#cards"><img src="img/app/cards/group.webp" data-en-src="img/app/cards/en/group.webp" width="720" height="1084" loading="lazy" alt="大合照範例：App 做出來的圖" data-en-alt="Group photo sample made with the app"><b data-en="Group photo">大合照</b></a></li>
+          <li><a href="app.html#cards"><img src="img/app/cards/tune.webp" data-en-src="img/app/cards/en/tune.webp" width="720" height="1300" loading="lazy" alt="開調手氣範例：App 做出來的圖" data-en-alt="Tuning luck sample made with the app"><b data-en="Tuning luck">開調手氣</b></a></li>
 <!--/cards-->
           </ul>
           <a class="btn" href="app.html#cards" data-en="See all 17 styles →">看全部 17 種款式 →</a>
@@ -712,8 +712,8 @@
           <figcaption data-en="&lt;b&gt;Tested on a real phone&lt;/b&gt;: open an Echo and its score appears beside the stats. Image enhanced for clarity."><b>真機實測</b>：點開聲骸，分數就標在詞條旁。畫面經高清修復</figcaption>
         </figure>
         <figure class="app-game">
-          <img src="img/app/app_immersive.webp" width="1376" height="757" loading="lazy" data-en-alt="Immersive mode: score, PR and advice shown right beside the Echo stats in the game" alt="沉浸式：分數、PR 與建議直接標在遊戲的聲骸數值旁">
-          <figcaption data-en="&lt;b&gt;Immersive mode&lt;/b&gt;: scores sit beside the stats and tell you whether to keep leveling. PR 70 means it beats 70% of Echoes at the same stage. Illustrative screen."><b>沉浸式分析</b>：直接告訴你要不要繼續強化。PR 70 是贏過 70% 開到同一階段的聲骸。畫面為示意</figcaption>
+          <img src="img/app/app_immersive.webp" data-en-src="img/app/en/app_immersive.webp" width="1376" height="757" loading="lazy" data-en-alt="Immersive mode: score, PR and advice shown right beside the Echo stats in the game" alt="沉浸式：分數、PR 與建議直接標在遊戲的聲骸數值旁">
+          <figcaption data-en="&lt;b&gt;Immersive mode&lt;/b&gt;: scores sit beside the stats and tell you whether to keep leveling. PR 29 means it beats only 29% of Echoes at the same stage. Illustrative screen."><b>沉浸式分析</b>：直接告訴你要不要繼續強化。PR 70 是贏過 70% 開到同一階段的聲骸。畫面為示意</figcaption>
         </figure>
         </div>
         <form class="tester" id="testerForm" novalidate hidden>
@@ -731,7 +731,7 @@
         </form>
       </div>
     </section>
-    <script src="assets/hp.js?v=4e2f9c37" defer></script>
+    <script src="assets/hp.js?v=61e1ca10" defer></script>
     <script>
     (function () {
       var API = 'https://www.992851qaz.workers.dev/api/tester';

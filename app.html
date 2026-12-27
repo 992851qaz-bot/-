@@ -1,11 +1,14 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-lang-reload>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>GAMEZH 聲骸評分 App｜鳴潮手機版</title>
-<meta name="description" content="聲骸強化到一半，不知道該不該繼續？在遊戲裡點開它，分數、勝率和建議直接標在詞條旁。免費、無廣告，Android 8.0 以上。">
+<title data-en="GAMEZH Echo scoring app for Wuthering Waves | Android">GAMEZH 聲骸評分 App｜鳴潮手機版</title>
+<meta name="description" content="聲骸強化到一半，不知道該不該繼續？在遊戲裡點開它，分數、勝率和建議直接標在詞條旁。免費、無廣告，Android 8.0 以上。" data-en-content="Halfway through an Echo and not sure whether to go on? Open it in the game and the score, odds and advice appear next to its stats. Free, no ads, Android 8.0 or later.">
 <link rel="canonical" href="https://992851qaz-bot.github.io/-/app.html">
+<link rel="alternate" hreflang="zh-Hant" href="https://992851qaz-bot.github.io/-/app.html?lang=zh">
+<link rel="alternate" hreflang="en" href="https://992851qaz-bot.github.io/-/app.html?lang=en">
+<script src="assets/i18n.js?v=20261227a"></script>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="GAMEZH 鳴潮工具箱">
 <meta property="og:locale" content="zh_TW">
@@ -22,10 +25,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
-<link rel="preload" href="assets/fonts/wdxl-app.woff2?v=8" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/wdxl-app.woff2?v=9" as="font" type="font/woff2" crossorigin>
 <style>
 /* WDXL Lubrifont TC（SIL OFL 1.1），只含本頁用到的字；改文案後要重新產生 */
-@font-face{font-family:"WDXL Lubrifont TC";src:url(assets/fonts/wdxl-app.woff2?v=8) format("woff2");font-display:swap}
+@font-face{font-family:"WDXL Lubrifont TC";src:url(assets/fonts/wdxl-app.woff2?v=9) format("woff2");font-display:swap}
 :root{color-scheme:light;--ink:#1c0a0e;--red:#ff4d2e;--ice:#a5dcff;--lilac:#cdb8ff;--sun:#ffd53d;--pale:#fff4ee;--big:"WDXL Lubrifont TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;--pad:max(5vw,18px)}
 *{box-sizing:border-box;min-width:0;margin:0}
 html{scroll-behavior:smooth;overflow-x:clip}[hidden]{display:none!important}main{overflow-x:clip}
@@ -160,13 +163,21 @@ dialog button{width:100%;height:56px;border:0;background:var(--sun);color:var(--
  .tell{grid-template-columns:minmax(0,1fr);gap:22px}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}body,.phone iframe,.game1 img,.snapph>div,.go,.shot .over,.shot::after{transition:none}}
+ .lang-toggle.lang-toggle{min-height:44px;border:2px solid var(--ink);border-radius:99px;font-family:inherit}.lang-toggle.lang-toggle:hover{border-color:var(--ink);background:var(--ink);color:#fff}
+@media(max-width:800px){nav{padding-right:var(--pad)}}
+/* 英文字比較長：標題小一點、導覽列晚一點才全部顯示 */
+html[data-lang=en] body{line-height:1.6}[data-lang=en] h2{font-size:clamp(38px,4.9vw,72px)}[data-lang=en] h1{font-size:min(7.6vw,13vh,116px)}
+[data-lang=en] nav{gap:20px;padding-right:calc(var(--pad) + 150px)}[data-lang=en] nav a,[data-lang=en] nav button{white-space:nowrap}
+@media(max-width:1180px){[data-lang=en] nav a:not(.me,.sign){display:none}}
+@media(max-width:800px){[data-lang=en] nav{padding-right:var(--pad)}[data-lang=en] h2,[data-lang=en] .ch h2{font-size:min(10vw,52px)}[data-lang=en] h1{font-size:min(13vw,9.5vh,72px)}}
 </style>
 </head>
 <body>
-<nav aria-label="主選單">
+<nav aria-label="主選單" data-en-aria-label="Main menu">
   <a class="me" href="./"><img src="icons/icon-192.png" alt="">GAMEZH</a>
-  <a href="#story">功能</a><a href="#game">遊戲畫面</a><a href="#cards">生圖</a><a href="#live">錄影</a><a href="#snap">截圖</a><a href="#safe">常見疑問</a><a href="#next">未來方向</a><a href="echo.html">網頁版</a>
-  <a class="sign" href="#join">報名試用</a>
+  <a href="#story" data-en="Features">功能</a><a href="#game" data-en="In game">遊戲畫面</a><a href="#cards" data-en="Images">生圖</a><a href="#live" data-en="Camera">錄影</a><a href="#snap" data-en="Screenshot">截圖</a><a href="#safe" data-en="FAQ">常見疑問</a><a href="#next" data-en="Roadmap">未來方向</a><a href="echo.html" data-en="Web version">網頁版</a>
+  <button class="lang-toggle" type="button" data-lang-toggle></button>
+  <a class="sign" href="#join" data-en="Join the test">報名試用</a>
 </nav>
 <main>
 <header class="hero" id="hero">
@@ -180,156 +191,156 @@ dialog button{width:100%;height:56px;border:0;background:var(--sun);color:var(--
 </header>
 
 <section class="band who" id="who">
-  <h2>新手少走冤枉路，<br>老手少花頻整器</h2>
+  <h2 data-en="New players waste less.&lt;br&gt;Veterans save modifiers.">新手少走冤枉路，<br>老手少花頻整器</h2>
   <div class="two">
-    <article><h3>看不懂詞條？</h3><p>不用背公式。點開聲骸，有用的標綠色，沒用的寫「無效」，最後給你一句話：繼續開，還是停手。</p><p class="big">停手，別再開<small>範例：給心用的 COST 3，開滿到 A 級的機會只有 5.1%</small></p><button class="go" type="button" data-try="tour">看新手怎麼用</button></article>
-    <article><h3>心裡有公式，<br>頻整器還是難算？</h3><p>分數你自己會看。難的是鎖哪兩條、要洗幾次、會不會虧。App 用機率算給你，預估要花超過 3 個，就叫你先收著。</p><p class="big">值得頻整<small>範例：雙暴全滿、其他歪掉的 COST 1。鎖雙暴洗一次，94% 會變好，到 S 級平均花 1.8 個</small></p><button class="go" type="button" data-try="fix">看頻整怎麼算</button><p class="own">和你的公式不一樣？權重可以自己改。</p></article>
+    <article><h3 data-en="Can't read the stats?">看不懂詞條？</h3><p data-en="No formulas to learn. Open an Echo: useful stats turn green, useless ones are marked, and you get one clear answer: keep tuning, or stop.">不用背公式。點開聲骸，有用的標綠色，沒用的寫「無效」，最後給你一句話：繼續開，還是停手。</p><p class="big" data-en="Stop, don't tune further&lt;small&gt;Example: a COST 3 for Hsin with only a 5.1% chance of reaching grade A&lt;/small&gt;">停手，別再開<small>範例：給心用的 COST 3，開滿到 A 級的機會只有 5.1%</small></p><button class="go" type="button" data-try="tour" data-en="See how it works">看新手怎麼用</button></article>
+    <article><h3 data-en="Know the formulas,&lt;br&gt;but not the modifier odds?">心裡有公式，<br>頻整器還是難算？</h3><p data-en="You can judge a score yourself. The hard part is which two stats to lock, how many tries it takes and whether it pays off. The app works out the odds, and tells you to hold on if it expects to need more than 3.">分數你自己會看。難的是鎖哪兩條、要洗幾次、會不會虧。App 用機率算給你，預估要花超過 3 個，就叫你先收著。</p><p class="big" data-en="Worth modifying&lt;small&gt;Example: a COST 1 with max crit and poor other rolls. Lock both crit stats: 94% of tries improve it, and grade S takes 1.8 modifiers on average&lt;/small&gt;">值得頻整<small>範例：雙暴全滿、其他歪掉的 COST 1。鎖雙暴洗一次，94% 會變好，到 S 級平均花 1.8 個</small></p><button class="go" type="button" data-try="fix" data-en="See the modifier math">看頻整怎麼算</button><p class="own" data-en="Your formula is different? You can change the weights.">和你的公式不一樣？權重可以自己改。</p></article>
   </div>
 </section>
 
-<section class="story" id="story" aria-label="App 功能">
+<section class="story" id="story" aria-label="App 功能" data-en-aria-label="App features">
   <div class="pin">
     <div class="phone" id="phone">
-      <img src="img/app/app_demo.webp" width="750" height="1560" alt="App 畫面：鎖暝的五顆聲骸分數，5 號位最弱，換掉傷害多 7.9%">
-      <button type="button" id="cover" aria-label="自己操作 App 示範"></button>
+      <img src="img/app/app_demo.webp" data-en-src="img/app/en/app_demo.webp" width="750" height="1560" alt="App 畫面：鎖暝的五顆聲骸分數，5 號位最弱，換掉傷害多 7.9%" data-en-alt="App screen: scores for Suoming's five Echoes. Slot 5 is the weakest; replacing it adds 7.9% damage">
+      <button type="button" id="cover" aria-label="自己操作 App 示範" data-en-aria-label="Try the app demo"></button>
     </div>
-    <small id="hint">點手機可以自己操作，角色與配裝是範例</small>
-    <small class="live">App 持續優化中，介面和功能一切以手機實機為準</small>
+    <small id="hint" data-en="Tap the phone to try it. Characters and builds are samples">點手機可以自己操作，角色與配裝是範例</small>
+    <small class="live" data-en="The app keeps improving; the version on your phone is what counts">App 持續優化中，介面和功能一切以手機實機為準</small>
   </div>
-  <article class="ch" data-scene="gear"><h2>練了一堆，<br>傷害還是不痛？</h2><p>可能是被其中一顆拖住了。App 把五顆排在一起比，最弱的標紅，換掉能多打多少也算給你看。</p><p class="num">+7.9%<small>範例：鎖暝只要換掉 5 號位</small></p><button class="shotb" type="button"><img src="img/app/scene-gear.webp" width="750" height="1560" loading="lazy" alt="App 畫面：五顆聲骸並排，5 號位最弱"><span>點畫面自己操作</span></button></article>
-  <article class="ch" data-scene="stats"><h2>暴擊夠了嗎，<br>還要再堆？</h2><p>這位在戰鬥中已經溢出 3.1%，再堆就浪費了。改刷暴擊傷害，提升才明顯。</p><p class="num">+5.6%<small>範例：再多 15% 暴擊傷害</small></p><button class="shotb" type="button"><img src="img/app/scene-stats.webp" width="750" height="1560" loading="lazy" alt="App 畫面：現在最該刷暴擊傷害"><span>點畫面自己操作</span></button></article>
-  <article class="ch" data-scene="next"><h2>星聲只夠一次，<br>抽命座還是武器？</h2><p>命座、武器、換聲骸放在同一張表比傷害。以這位來說，換一顆聲骸也有 +7.9%，還不用花星聲。</p><p class="num">+12.4%<small>範例：抽到 1 鏈</small></p><button class="shotb" type="button"><img src="img/app/scene-next.webp" width="750" height="1560" loading="lazy" alt="App 畫面：抽命座、換聲骸、疊武器的傷害比較"><span>點畫面自己操作</span></button></article>
-  <article class="ch" data-scene="log"><h2>背包滿了，<br>哪些可以餵？</h2><p>點開看過的聲骸都會留下答案：給誰換上、繼續開、值得頻整，或是當素材。餵掉之前先看一眼。</p><p class="num">PR 98<small>範例：贏過 98% 的新聲骸，要留</small></p><button class="shotb" type="button"><img src="img/app/scene-log.webp" width="750" height="1560" loading="lazy" alt="App 畫面：聲骸紀錄，這顆給鎖暝換上，傷害 +13.6%"><span>點畫面自己操作</span></button></article>
+  <article class="ch" data-scene="gear"><h2 data-en="Built everything,&lt;br&gt;still no damage?">練了一堆，<br>傷害還是不痛？</h2><p data-en="One Echo may be holding you back. The app lines up all five, marks the weakest in red and shows how much damage you gain by replacing it.">可能是被其中一顆拖住了。App 把五顆排在一起比，最弱的標紅，換掉能多打多少也算給你看。</p><p class="num" data-en="+7.9%&lt;small&gt;Example: Suoming only needs a new slot 5&lt;/small&gt;">+7.9%<small>範例：鎖暝只要換掉 5 號位</small></p><button class="shotb" type="button"><img src="img/app/scene-gear.webp" data-en-src="img/app/en/scene-gear.webp" width="750" height="1560" loading="lazy" alt="App 畫面：五顆聲骸並排，5 號位最弱" data-en-alt="App screen: five Echoes side by side, slot 5 is the weakest"><span data-en="Tap the screen to try it">點畫面自己操作</span></button></article>
+  <article class="ch" data-scene="stats"><h2 data-en="Enough Crit. Rate,&lt;br&gt;or still more?">暴擊夠了嗎，<br>還要再堆？</h2><p data-en="In combat this character is already 3.1% over the cap, so more would be wasted. Crit. DMG is what makes a difference now.">這位在戰鬥中已經溢出 3.1%，再堆就浪費了。改刷暴擊傷害，提升才明顯。</p><p class="num" data-en="+5.6%&lt;small&gt;Example: with 15% more Crit. DMG&lt;/small&gt;">+5.6%<small>範例：再多 15% 暴擊傷害</small></p><button class="shotb" type="button"><img src="img/app/scene-stats.webp" data-en-src="img/app/en/scene-stats.webp" width="750" height="1560" loading="lazy" alt="App 畫面：現在最該刷暴擊傷害" data-en-alt="App screen: Crit. DMG is the stat to farm now"><span data-en="Tap the screen to try it">點畫面自己操作</span></button></article>
+  <article class="ch" data-scene="next"><h2 data-en="One pull budget:&lt;br&gt;Sequence or weapon?">星聲只夠一次，<br>抽命座還是武器？</h2><p data-en="Sequences, weapons and Echoes are compared by damage in one list. For this character, a new Echo already gives +7.9% and costs no Astrite.">命座、武器、換聲骸放在同一張表比傷害。以這位來說，換一顆聲骸也有 +7.9%，還不用花星聲。</p><p class="num" data-en="+12.4%&lt;small&gt;Example: getting Sequence 1&lt;/small&gt;">+12.4%<small>範例：抽到 1 鏈</small></p><button class="shotb" type="button"><img src="img/app/scene-next.webp" data-en-src="img/app/en/scene-next.webp" width="750" height="1560" loading="lazy" alt="App 畫面：抽命座、換聲骸、疊武器的傷害比較" data-en-alt="App screen: damage compared between a Sequence, a new Echo and a weapon rank"><span data-en="Tap the screen to try it">點畫面自己操作</span></button></article>
+  <article class="ch" data-scene="log"><h2 data-en="Bag full?&lt;br&gt;Know what to feed">背包滿了，<br>哪些可以餵？</h2><p data-en="Every Echo you have opened keeps its answer: who should wear it, keep tuning, worth modifying, or feed it. Check before you feed.">點開看過的聲骸都會留下答案：給誰換上、繼續開、值得頻整，或是當素材。餵掉之前先看一眼。</p><p class="num" data-en="PR 98&lt;small&gt;Example: beats 98% of new Echoes, so keep it&lt;/small&gt;">PR 98<small>範例：贏過 98% 的新聲骸，要留</small></p><button class="shotb" type="button"><img src="img/app/scene-log.webp" data-en-src="img/app/en/scene-log.webp" width="750" height="1560" loading="lazy" alt="App 畫面：聲骸紀錄，這顆給鎖暝換上，傷害 +13.6%" data-en-alt="App screen: Echo records. This one goes to Suoming for +13.6% damage"><span data-en="Tap the screen to try it">點畫面自己操作</span></button></article>
 </section>
 
 <section class="band game" id="game">
-  <div class="top"><h2>不用打字，<br>也不用一張張截圖</h2><p>評分工具最煩的是要自己輸入詞條。這個 App 會直接讀畫面，答案就標在你正在看的那顆旁邊。</p></div>
+  <div class="top"><h2 data-en="No typing.&lt;br&gt;No pile of screenshots.">不用打字，<br>也不用一張張截圖</h2><p data-en="The worst part of scoring tools is typing in every stat. This app reads the screen and puts the answer next to the Echo you are looking at.">評分工具最煩的是要自己輸入詞條。這個 App 會直接讀畫面，答案就標在你正在看的那顆旁邊。</p></div>
   <figure id="scan">
-    <div class="shot"><img src="img/app/app_immersive_off.webp" width="1376" height="757" loading="lazy" alt="遊戲裡的聲骸畫面，沒有任何評分"><img class="over" src="img/app/app_immersive.webp" width="1376" height="757" loading="lazy" alt="同一個畫面打開 App 後：15.1 分、PR 70，建議不要繼續強化"></div>
-    <figcaption><button class="go" type="button" id="flip" aria-pressed="true">關掉 App 看看</button><span>畫面為示意，關閉的畫面是把標示修掉做成的</span></figcaption>
+    <div class="shot"><img src="img/app/app_immersive_off.webp" data-en-src="img/app/en/app_immersive_off.webp" width="1376" height="757" loading="lazy" alt="遊戲裡的聲骸畫面，沒有任何評分" data-en-alt="The Echo screen in the game, without any scores"><img class="over" src="img/app/app_immersive.webp" data-en-src="img/app/en/app_immersive.webp" width="1376" height="757" loading="lazy" alt="同一個畫面打開 App 後：15.1 分、PR 70，建議不要繼續強化" data-en-alt="The same screen with the app on: 3.7 points, PR 29, stop here"></div>
+    <figcaption><button class="go" type="button" id="flip" aria-pressed="true" data-en="See it without the app">關掉 App 看看</button><span data-en="The app's own labels, drawn on a screenshot of the English game">畫面為示意，關閉的畫面是把標示修掉做成的</span></figcaption>
   </figure>
   <ol class="tell">
-    <li><b>選角色</b>在 App 選好要配裝的角色，按「開始沉浸式」。</li>
-    <li><b>回遊戲點開聲骸</b>平常怎麼看就怎麼看，不用切換 App。</li>
-    <li><b>照著答案做</b>分數、有效詞條、要不要繼續開，連理由都寫出來。</li>
+    <li data-en="&lt;b&gt;Pick a character&lt;/b&gt;Choose who you are building in the app, then tap &quot;Start overlay&quot;."><b>選角色</b>在 App 選好要配裝的角色，按「開始沉浸式」。</li>
+    <li data-en="&lt;b&gt;Open an Echo in the game&lt;/b&gt;Look at it the way you always do. No switching apps."><b>回遊戲點開聲骸</b>平常怎麼看就怎麼看，不用切換 App。</li>
+    <li data-en="&lt;b&gt;Follow the answer&lt;/b&gt;The score, the useful stats and whether to keep tuning, with the reason."><b>照著答案做</b>分數、有效詞條、要不要繼續開，連理由都寫出來。</li>
   </ol>
-  <div class="real"><img src="img/app/app_realtest.webp?v=3" width="1600" height="900" loading="lazy" alt="手機真機實測：驚蟄獵手 28.5 分、B 級，離 A 還差 1.5"><div><h3>真機實測</h3><p>在手機上實際跑出來的結果：28.5 分，離 A 級還差 1.5。圖片經過高清修復，並加上標題和放大的分數。</p></div></div>
+  <div class="real"><img src="img/app/app_realtest.webp?v=3" width="1600" height="900" loading="lazy" alt="手機真機實測：驚蟄獵手 28.5 分、B 級，離 A 還差 1.5" data-en-alt="Tested on a real phone: Electro Predator, 28.5 points, grade B, 1.5 short of A"><div><h3 data-en="Tested on a real phone">真機實測</h3><p data-en="A real result from a phone: 28.5 points, 1.5 short of grade A. The image was enhanced for clarity, with a title and an enlarged score added. The phone was running the Chinese version.">在手機上實際跑出來的結果：28.5 分，離 A 級還差 1.5。圖片經過高清修復，並加上標題和放大的分數。</p></div></div>
 </section>
 
 <section class="band cards" id="cards">
-  <div class="top"><h2>不只打分數，<br>還幫你做成圖</h2><p class="intro">曬角色、曬帳號、曬抽卡、曬手氣，共 17 種款式。存成圖片、影片或 GIF，圖上不會有 UID。</p></div>
+  <div class="top"><h2 data-en="More than a score:&lt;br&gt;images to share">不只打分數，<br>還幫你做成圖</h2><p class="intro" data-en="Show off a character, your account, your pulls or your luck in 17 styles. Save as an image, video or GIF, with no UID on it.">曬角色、曬帳號、曬抽卡、曬手氣，共 17 種款式。存成圖片、影片或 GIF，圖上不會有 UID。</p></div>
 <!--cards-->
   <div class="ring" id="ring"><ul>
-    <li style="--i:0"><button type="button" data-card="voice" data-say="分數、面板、傷害、再刷什麼最痛，一張看完" aria-label="聲紋卡：分數、面板、傷害、再刷什麼最痛，一張看完，點開放大"><img src="img/app/cards/voice.webp" width="720" height="1850" loading="lazy" alt="聲紋卡範例：分數、面板、傷害、再刷什麼最痛，一張看完"></button></li>
-    <li style="--i:1"><button type="button" data-card="motion" data-say="分數從 0 跳上去，存成影片或 GIF" aria-label="會動的海報：分數從 0 跳上去，存成影片或 GIF，點開放大"><picture><source srcset="img/app/cards/motion-still.webp" media="(prefers-reduced-motion:reduce)"><img src="img/app/cards/motion.webp" width="480" height="853" loading="lazy" alt="會動的海報範例：分數從 0 跳上去，存成影片或 GIF"></picture></button></li>
-    <li style="--i:2"><button type="button" data-card="poster" data-say="大張立繪，適合手機桌布" aria-label="動態海報：大張立繪，適合手機桌布，點開放大"><img src="img/app/cards/poster.webp" width="720" height="1280" loading="lazy" alt="動態海報範例：大張立繪，適合手機桌布"></button></li>
-    <li style="--i:3"><button type="button" data-card="banner" data-say="橫的，貼 Discord 剛好" aria-label="橫幅：橫的，貼 Discord 剛好，點開放大"><img src="img/app/cards/banner.webp" width="1100" height="584" loading="lazy" alt="橫幅範例：橫的，貼 Discord 剛好"></button></li>
-    <li style="--i:4"><button type="button" data-card="lucky" data-say="這套平均要開滿幾顆胚子" aria-label="歐氣：這套平均要開滿幾顆胚子，點開放大"><img src="img/app/cards/lucky.webp" width="720" height="1420" loading="lazy" alt="歐氣範例：這套平均要開滿幾顆胚子"></button></li>
-    <li style="--i:5"><button type="button" data-card="single" data-say="開到好的那顆，馬上炫耀" aria-label="單顆聲骸：開到好的那顆，馬上炫耀，點開放大"><img src="img/app/cards/single.webp" width="720" height="900" loading="lazy" alt="單顆聲骸範例：開到好的那顆，馬上炫耀"></button></li>
-    <li style="--i:6"><button type="button" data-card="wall" data-say="照分數排，前三名放最大" aria-label="斜切牆：照分數排，前三名放最大，點開放大"><img src="img/app/cards/wall.webp" width="720" height="1678" loading="lazy" alt="斜切牆範例：照分數排，前三名放最大"></button></li>
-    <li style="--i:7"><button type="button" data-card="group" data-say="所有人站在一起" aria-label="大合照：所有人站在一起，點開放大"><img src="img/app/cards/group.webp" width="720" height="1084" loading="lazy" alt="大合照範例：所有人站在一起"></button></li>
-    <li style="--i:8"><button type="button" data-card="overview" data-say="每隻角色五顆聲骸的高低" aria-label="總覽：每隻角色五顆聲骸的高低，點開放大"><img src="img/app/cards/overview.webp" width="720" height="1736" loading="lazy" alt="總覽範例：每隻角色五顆聲骸的高低"></button></li>
-    <li style="--i:9"><button type="button" data-card="todo" data-say="每隻角色下一步刷哪顆" aria-label="先換清單：每隻角色下一步刷哪顆，點開放大"><img src="img/app/cards/todo.webp" width="720" height="2092" loading="lazy" alt="先換清單範例：每隻角色下一步刷哪顆"></button></li>
-    <li style="--i:10"><button type="button" data-card="pull" data-say="每個五星花了幾抽" aria-label="斜切：每個五星花了幾抽，點開放大"><img src="img/app/cards/pull.webp" width="720" height="2010" loading="lazy" alt="斜切範例：每個五星花了幾抽"></button></li>
-    <li style="--i:11"><button type="button" data-card="history" data-say="山越高，花越多抽" aria-label="歷程：山越高，花越多抽，點開放大"><img src="img/app/cards/history.webp" width="720" height="1144" loading="lazy" alt="歷程範例：山越高，花越多抽"></button></li>
-    <li style="--i:12"><button type="button" data-card="luck" data-say="贏過多少人，用公開機率推算" aria-label="運氣：贏過多少人，用公開機率推算，點開放大"><img src="img/app/cards/luck.webp" width="720" height="1328" loading="lazy" alt="運氣範例：贏過多少人，用公開機率推算"></button></li>
-    <li style="--i:13"><button type="button" data-card="tune" data-say="和官方機率比，你算歐還是非" aria-label="手氣：和官方機率比，你算歐還是非，點開放大"><img src="img/app/cards/tune.webp" width="720" height="1300" loading="lazy" alt="手氣範例：和官方機率比，你算歐還是非"></button></li>
-    <li style="--i:14"><button type="button" data-card="mirror" data-say="哪種詞條特別愛找你" aria-label="詞條倒影：哪種詞條特別愛找你，點開放大"><img src="img/app/cards/mirror.webp" width="720" height="1130" loading="lazy" alt="詞條倒影範例：哪種詞條特別愛找你"></button></li>
-    <li style="--i:15"><button type="button" data-card="ridge" data-say="每種詞條開到高檔還是低檔" aria-label="數值山稜：每種詞條開到高檔還是低檔，點開放大"><img src="img/app/cards/ridge.webp" width="720" height="1510" loading="lazy" alt="數值山稜範例：每種詞條開到高檔還是低檔"></button></li>
-    <li style="--i:16"><button type="button" data-card="medal" data-say="12 個成就，看你解到第幾個" aria-label="成就：12 個成就，看你解到第幾個，點開放大"><img src="img/app/cards/medal.webp" width="720" height="1338" loading="lazy" alt="成就範例：12 個成就，看你解到第幾個"></button></li>
-    <li style="--i:17"><button type="button" data-card="who" data-say="哪隻角色最歐" aria-label="誰的手氣最好：哪隻角色最歐，點開放大"><img src="img/app/cards/who.webp" width="720" height="1096" loading="lazy" alt="誰的手氣最好範例：哪隻角色最歐"></button></li>
+    <li style="--i:0"><button type="button" data-card="voice" data-name="聲紋卡" data-name-en="Voiceprint" data-say="分數、面板、傷害、再刷什麼最痛，一張看完" data-say-en="Score, stats, damage and what to farm next, all on one card" aria-label="聲紋卡：分數、面板、傷害、再刷什麼最痛，一張看完，點開放大" data-en-aria-label="Voiceprint: Score, stats, damage and what to farm next, all on one card. Open larger"><img src="img/app/cards/voice.webp" data-en-src="img/app/cards/en/voice.webp" width="720" height="1850" loading="lazy" alt="聲紋卡範例：分數、面板、傷害、再刷什麼最痛，一張看完" data-en-alt="Sample: Voiceprint. Score, stats, damage and what to farm next, all on one card"></button></li>
+    <li style="--i:1"><button type="button" data-card="motion" data-name="會動的海報" data-name-en="Animated poster" data-say="分數從 0 跳上去，存成影片或 GIF" data-say-en="The score counts up from 0. Save it as a video or GIF" aria-label="會動的海報：分數從 0 跳上去，存成影片或 GIF，點開放大" data-en-aria-label="Animated poster: The score counts up from 0. Save it as a video or GIF. Open larger"><picture><source srcset="img/app/cards/motion-still.webp" data-en-srcset="img/app/cards/en/motion-still.webp" media="(prefers-reduced-motion:reduce)"><img src="img/app/cards/motion.webp" data-en-src="img/app/cards/en/motion.webp" width="480" height="853" loading="lazy" alt="會動的海報範例：分數從 0 跳上去，存成影片或 GIF" data-en-alt="Sample: Animated poster. The score counts up from 0. Save it as a video or GIF"></picture></button></li>
+    <li style="--i:2"><button type="button" data-card="poster" data-name="動態海報" data-name-en="Poster" data-say="大張立繪，適合手機桌布" data-say-en="Full-size character art, good as a phone wallpaper" aria-label="動態海報：大張立繪，適合手機桌布，點開放大" data-en-aria-label="Poster: Full-size character art, good as a phone wallpaper. Open larger"><img src="img/app/cards/poster.webp" data-en-src="img/app/cards/en/poster.webp" width="720" height="1280" loading="lazy" alt="動態海報範例：大張立繪，適合手機桌布" data-en-alt="Sample: Poster. Full-size character art, good as a phone wallpaper"></button></li>
+    <li style="--i:3"><button type="button" data-card="banner" data-name="橫幅" data-name-en="Banner" data-say="橫的，貼 Discord 剛好" data-say-en="Wide, just right for Discord" aria-label="橫幅：橫的，貼 Discord 剛好，點開放大" data-en-aria-label="Banner: Wide, just right for Discord. Open larger"><img src="img/app/cards/banner.webp" data-en-src="img/app/cards/en/banner.webp" width="1100" height="584" loading="lazy" alt="橫幅範例：橫的，貼 Discord 剛好" data-en-alt="Sample: Banner. Wide, just right for Discord"></button></li>
+    <li style="--i:4"><button type="button" data-card="lucky" data-name="歐氣" data-name-en="Rarity" data-say="這套平均要開滿幾顆胚子" data-say-en="How many new Echoes a build like this takes on average" aria-label="歐氣：這套平均要開滿幾顆胚子，點開放大" data-en-aria-label="Rarity: How many new Echoes a build like this takes on average. Open larger"><img src="img/app/cards/lucky.webp" data-en-src="img/app/cards/en/lucky.webp" width="720" height="1420" loading="lazy" alt="歐氣範例：這套平均要開滿幾顆胚子" data-en-alt="Sample: Rarity. How many new Echoes a build like this takes on average"></button></li>
+    <li style="--i:5"><button type="button" data-card="single" data-name="單顆聲骸" data-name-en="One Echo" data-say="開到好的那顆，馬上炫耀" data-say-en="Rolled a great one? Show it off right away" aria-label="單顆聲骸：開到好的那顆，馬上炫耀，點開放大" data-en-aria-label="One Echo: Rolled a great one? Show it off right away. Open larger"><img src="img/app/cards/single.webp" data-en-src="img/app/cards/en/single.webp" width="720" height="900" loading="lazy" alt="單顆聲骸範例：開到好的那顆，馬上炫耀" data-en-alt="Sample: One Echo. Rolled a great one? Show it off right away"></button></li>
+    <li style="--i:6"><button type="button" data-card="wall" data-name="斜切牆" data-name-en="Slant wall" data-say="照分數排，前三名放最大" data-say-en="Sorted by score, with the top three largest" aria-label="斜切牆：照分數排，前三名放最大，點開放大" data-en-aria-label="Slant wall: Sorted by score, with the top three largest. Open larger"><img src="img/app/cards/wall.webp" data-en-src="img/app/cards/en/wall.webp" width="720" height="1678" loading="lazy" alt="斜切牆範例：照分數排，前三名放最大" data-en-alt="Sample: Slant wall. Sorted by score, with the top three largest"></button></li>
+    <li style="--i:7"><button type="button" data-card="group" data-name="大合照" data-name-en="Group photo" data-say="所有人站在一起" data-say-en="Everyone in one picture" aria-label="大合照：所有人站在一起，點開放大" data-en-aria-label="Group photo: Everyone in one picture. Open larger"><img src="img/app/cards/group.webp" data-en-src="img/app/cards/en/group.webp" width="720" height="1084" loading="lazy" alt="大合照範例：所有人站在一起" data-en-alt="Sample: Group photo. Everyone in one picture"></button></li>
+    <li style="--i:8"><button type="button" data-card="overview" data-name="總覽" data-name-en="Overview" data-say="每隻角色五顆聲骸的高低" data-say-en="The best and weakest of five Echoes for every character" aria-label="總覽：每隻角色五顆聲骸的高低，點開放大" data-en-aria-label="Overview: The best and weakest of five Echoes for every character. Open larger"><img src="img/app/cards/overview.webp" data-en-src="img/app/cards/en/overview.webp" width="720" height="1736" loading="lazy" alt="總覽範例：每隻角色五顆聲骸的高低" data-en-alt="Sample: Overview. The best and weakest of five Echoes for every character"></button></li>
+    <li style="--i:9"><button type="button" data-card="todo" data-name="先換清單" data-name-en="To replace" data-say="每隻角色下一步刷哪顆" data-say-en="Which Echo each character should farm next" aria-label="先換清單：每隻角色下一步刷哪顆，點開放大" data-en-aria-label="To replace: Which Echo each character should farm next. Open larger"><img src="img/app/cards/todo.webp" data-en-src="img/app/cards/en/todo.webp" width="720" height="2092" loading="lazy" alt="先換清單範例：每隻角色下一步刷哪顆" data-en-alt="Sample: To replace. Which Echo each character should farm next"></button></li>
+    <li style="--i:10"><button type="button" data-card="pull" data-name="斜切" data-name-en="Slant" data-say="每個五星花了幾抽" data-say-en="How many pulls each 5-star took" aria-label="斜切：每個五星花了幾抽，點開放大" data-en-aria-label="Slant: How many pulls each 5-star took. Open larger"><img src="img/app/cards/pull.webp" data-en-src="img/app/cards/en/pull.webp" width="720" height="2010" loading="lazy" alt="斜切範例：每個五星花了幾抽" data-en-alt="Sample: Slant. How many pulls each 5-star took"></button></li>
+    <li style="--i:11"><button type="button" data-card="history" data-name="歷程" data-name-en="Timeline" data-say="山越高，花越多抽" data-say-en="The higher the mountain, the more pulls it took" aria-label="歷程：山越高，花越多抽，點開放大" data-en-aria-label="Timeline: The higher the mountain, the more pulls it took. Open larger"><img src="img/app/cards/history.webp" data-en-src="img/app/cards/en/history.webp" width="720" height="1144" loading="lazy" alt="歷程範例：山越高，花越多抽" data-en-alt="Sample: Timeline. The higher the mountain, the more pulls it took"></button></li>
+    <li style="--i:12"><button type="button" data-card="luck" data-name="運氣" data-name-en="Luck" data-say="贏過多少人，用公開機率推算" data-say-en="How many players you beat, estimated from the published rates" aria-label="運氣：贏過多少人，用公開機率推算，點開放大" data-en-aria-label="Luck: How many players you beat, estimated from the published rates. Open larger"><img src="img/app/cards/luck.webp" data-en-src="img/app/cards/en/luck.webp" width="720" height="1328" loading="lazy" alt="運氣範例：贏過多少人，用公開機率推算" data-en-alt="Sample: Luck. How many players you beat, estimated from the published rates"></button></li>
+    <li style="--i:13"><button type="button" data-card="tune" data-name="手氣" data-name-en="Tuning luck" data-say="和官方機率比，你算歐還是非" data-say-en="Lucky or not, compared with the official rates" aria-label="手氣：和官方機率比，你算歐還是非，點開放大" data-en-aria-label="Tuning luck: Lucky or not, compared with the official rates. Open larger"><img src="img/app/cards/tune.webp" data-en-src="img/app/cards/en/tune.webp" width="720" height="1300" loading="lazy" alt="手氣範例：和官方機率比，你算歐還是非" data-en-alt="Sample: Tuning luck. Lucky or not, compared with the official rates"></button></li>
+    <li style="--i:14"><button type="button" data-card="mirror" data-name="詞條倒影" data-name-en="Stat reflection" data-say="哪種詞條特別愛找你" data-say-en="Which substats keep finding you" aria-label="詞條倒影：哪種詞條特別愛找你，點開放大" data-en-aria-label="Stat reflection: Which substats keep finding you. Open larger"><img src="img/app/cards/mirror.webp" data-en-src="img/app/cards/en/mirror.webp" width="720" height="1130" loading="lazy" alt="詞條倒影範例：哪種詞條特別愛找你" data-en-alt="Sample: Stat reflection. Which substats keep finding you"></button></li>
+    <li style="--i:15"><button type="button" data-card="ridge" data-name="數值山稜" data-name-en="Value ridge" data-say="每種詞條開到高檔還是低檔" data-say-en="Whether each substat rolls high or low" aria-label="數值山稜：每種詞條開到高檔還是低檔，點開放大" data-en-aria-label="Value ridge: Whether each substat rolls high or low. Open larger"><img src="img/app/cards/ridge.webp" data-en-src="img/app/cards/en/ridge.webp" width="720" height="1510" loading="lazy" alt="數值山稜範例：每種詞條開到高檔還是低檔" data-en-alt="Sample: Value ridge. Whether each substat rolls high or low"></button></li>
+    <li style="--i:16"><button type="button" data-card="medal" data-name="成就" data-name-en="Achievements" data-say="12 個成就，看你解到第幾個" data-say-en="12 achievements. See how many you have" aria-label="成就：12 個成就，看你解到第幾個，點開放大" data-en-aria-label="Achievements: 12 achievements. See how many you have. Open larger"><img src="img/app/cards/medal.webp" data-en-src="img/app/cards/en/medal.webp" width="720" height="1338" loading="lazy" alt="成就範例：12 個成就，看你解到第幾個" data-en-alt="Sample: Achievements. 12 achievements. See how many you have"></button></li>
+    <li style="--i:17"><button type="button" data-card="who" data-name="誰的手氣最好" data-name-en="Best luck" data-say="哪隻角色最歐" data-say-en="Which of your characters is the luckiest" aria-label="誰的手氣最好：哪隻角色最歐，點開放大" data-en-aria-label="Best luck: Which of your characters is the luckiest. Open larger"><img src="img/app/cards/who.webp" data-en-src="img/app/cards/en/who.webp" width="720" height="1096" loading="lazy" alt="誰的手氣最好範例：哪隻角色最歐" data-en-alt="Sample: Best luck. Which of your characters is the luckiest"></button></li>
   </ul></div>
-  <div class="now"><p><b id="ringName">聲紋卡</b><span id="ringSay">分數、面板、傷害、再刷什麼最痛，一張看完</span></p><button class="go" type="button" data-try="shareone">在示範裡做一張</button></div>
+  <div class="now"><p><b id="ringName">聲紋卡</b><span id="ringSay">分數、面板、傷害、再刷什麼最痛，一張看完</span></p><button class="go" type="button" data-try="shareone" data-en="Make one in the demo">在示範裡做一張</button></div>
 <!--/cards-->
 </section>
 
 <section class="band live3" id="live">
-  <div class="top"><h2>用電腦或 PS5 玩？<br>手機對準螢幕就好</h2><p>打開錄影模式，把手機對準電視或電腦上的聲骸，讀到就評分。在遊戲裡換一顆，手機上的分數會自己跟著換，不用按。</p></div>
-  <div id="room"><img src="img/app/live-poster.webp" width="1600" height="860" loading="lazy" alt="3D 示意：手機對準電視上的聲骸，手機畫面同時顯示分數和建議"></div>
-  <div class="ctl3"><p id="roomSay">在電視或電腦上玩也能用</p><button class="go" type="button" id="roomAim">手機對準螢幕</button><button class="go w" type="button" id="roomNext">換一顆聲骸</button></div>
-  <p class="fine">手機可以拖著走，畫面上的角色、暫停都能點，結果可以往下滑。客廳是 3D 示意；電視是遊戲實機截圖，手機是 App 的錄影模式畫面。相機畫面只在手機上辨識，不會錄成檔案，也不會上傳。</p>
+  <div class="top"><h2 data-en="Playing on PC or PS5?&lt;br&gt;Just point your phone">用電腦或 PS5 玩？<br>手機對準螢幕就好</h2><p data-en="Open Camera mode and point your phone at the Echo on your TV or monitor to score it. Pick another Echo in the game and the score follows by itself.">打開錄影模式，把手機對準電視或電腦上的聲骸，讀到就評分。在遊戲裡換一顆，手機上的分數會自己跟著換，不用按。</p></div>
+  <div id="room"><img src="img/app/live-poster.webp" data-en-src="img/app/en/live-poster.webp" width="1600" height="860" loading="lazy" alt="3D 示意：手機對準電視上的聲骸，手機畫面同時顯示分數和建議" data-en-alt="3D illustration: a phone pointed at an Echo on the TV, showing its score and advice"></div>
+  <div class="ctl3"><p id="roomSay" data-en="Works when you play on a TV or PC">在電視或電腦上玩也能用</p><button class="go" type="button" id="roomAim" data-en="Point the phone">手機對準螢幕</button><button class="go w" type="button" id="roomNext" data-en="Next Echo">換一顆聲骸</button></div>
+  <p class="fine" data-en="Drag the phone around, tap the character or pause button, and scroll the result. The living room is a 3D illustration; the TV shows real game screenshots and the phone shows the app's Camera mode. Camera images are read only on your phone. They are never saved or uploaded.">手機可以拖著走，畫面上的角色、暫停都能點，結果可以往下滑。客廳是 3D 示意；電視是遊戲實機截圖，手機是 App 的錄影模式畫面。相機畫面只在手機上辨識，不會錄成檔案，也不會上傳。</p>
 </section>
 
 <section class="band shotband" id="snap">
-  <h2>不想一直開著？<br>截一張圖也能算</h2>
+  <h2 data-en="Don't want it always on?&lt;br&gt;One screenshot will do">不想一直開著？<br>截一張圖也能算</h2>
   <div class="snap" id="snapBox">
     <div>
-      <button class="game1" type="button" id="snapGo" aria-label="按下截圖"><img src="img/app/app_immersive_off.webp" width="1376" height="757" loading="lazy" alt="遊戲裡的聲骸畫面截圖"><i></i></button>
-      <div class="ctl3"><button class="go" type="button" id="snapBtn">按一下截圖</button><p class="fine" id="snapSay">在遊戲裡打開聲骸，按手機的電源鍵和音量下。</p></div>
+      <button class="game1" type="button" id="snapGo" aria-label="按下截圖" data-en-aria-label="Take a screenshot"><img src="img/app/app_immersive_off.webp" data-en-src="img/app/en/app_immersive_off.webp" width="1376" height="757" loading="lazy" alt="遊戲裡的聲骸畫面截圖" data-en-alt="Screenshot of the Echo screen in the game"><i></i></button>
+      <div class="ctl3"><button class="go" type="button" id="snapBtn" data-en="Take a screenshot">按一下截圖</button><p class="fine" id="snapSay" data-en="Open an Echo in the game, then press Power and Volume Down on your phone.">在遊戲裡打開聲骸，按手機的電源鍵和音量下。</p></div>
       <ol class="tell">
-        <li><b>截圖</b>聲骸背包或強化畫面都行，主詞條和副詞條要看得到。</li>
-        <li><b>傳給 App</b>在相簿按「分享」選這個 App，或在 App 裡按「選擇圖片」。</li>
-        <li><b>看結果</b>分數、每條詞條加幾分、該不該繼續開，全部列出來。</li>
+        <li data-en="&lt;b&gt;Take a screenshot&lt;/b&gt;The Echo bag or the upgrade screen both work, as long as the main stat and substats are visible."><b data-en="Screenshot">截圖</b>聲骸背包或強化畫面都行，主詞條和副詞條要看得到。</li>
+        <li data-en="&lt;b&gt;Send it to the app&lt;/b&gt;Share it from your gallery to this app, or choose the picture inside the app."><b>傳給 App</b>在相簿按「分享」選這個 App，或在 App 裡按「選擇圖片」。</li>
+        <li data-en="&lt;b&gt;Read the result&lt;/b&gt;The score, the points from each stat and whether to keep tuning, all listed."><b>看結果</b>分數、每條詞條加幾分、該不該繼續開，全部列出來。</li>
       </ol>
-      <p class="also">角色的「屬性詳情」截圖也能丟進來，會告訴你面板還缺什麼。PS5 和電腦玩家可以直接拍螢幕。圖片只在手機上辨識，不會上傳。</p>
-      <button class="go w" type="button" data-try="photo">在示範裡試</button>
+      <p class="also" data-en="A screenshot of a character's Attribute Details works too, and tells you which stats are still short. PS5 and PC players can photograph the screen. Pictures are read only on your phone and never uploaded.">角色的「屬性詳情」截圖也能丟進來，會告訴你面板還缺什麼。PS5 和電腦玩家可以直接拍螢幕。圖片只在手機上辨識，不會上傳。</p>
+      <button class="go w" type="button" data-try="photo" data-en="Try it in the demo">在示範裡試</button>
     </div>
-    <div class="phone snapph"><div><img src="img/app/snap-result.webp" width="720" height="1411" loading="lazy" alt="App 截圖分析結果：解形煞 15.1 分，建議不要繼續"></div><p>還沒有圖片<br>先截一張試試</p></div>
+    <div class="phone snapph"><div><img src="img/app/snap-result.webp" data-en-src="img/app/en/snap-result.webp" width="720" height="1411" data-en-height="1699" loading="lazy" alt="App 截圖分析結果：解形煞 15.1 分，建議不要繼續" data-en-alt="Result of a screenshot in the app: 3.7 points, stop here"></div><p data-en="No picture yet&lt;br&gt;Take one to try">還沒有圖片<br>先截一張試試</p></div>
   </div>
 </section>
 
 <section class="band more" id="more">
-  <h2>每個功能，<br>都能先玩一遍</h2>
-  <p class="live"><b>App 持續優化中，介面和功能一切以手機實機為準。</b>配隊、抽卡分析和新版出圖從 2.6.0 版開始提供。</p>
+  <h2 data-en="Try every feature&lt;br&gt;before you install">每個功能，<br>都能先玩一遍</h2>
+  <p class="live" data-en="&lt;b&gt;The app keeps improving; the version on your phone is what counts.&lt;/b&gt; Teams, Convene stats and the new share images start with version 2.6.0. The English interface shown here is coming in the next version."><b>App 持續優化中，介面和功能一切以手機實機為準。</b>配隊、抽卡分析和新版出圖從 2.6.0 版開始提供。</p>
   <ul class="tries">
-    <li><button type="button" data-try="tour"><b>沉浸式怎麼用</b><span>從開始到關閉，三段動畫看完就會。</span><i>看示範</i></button></li>
-    <li><button type="button" data-try="photo"><b>PS5 拍照評分</b><span>在電視或電腦上玩也行，用手機拍下螢幕就能評分。</span><i>看示範</i></button></li>
-    <li><button type="button" data-try="manual"><b>手動評分</b><span>不想開擷取畫面，自己選詞條也能馬上算。</span><i>看示範</i></button></li>
-    <li><button type="button" data-try="log"><b>聲骸紀錄</b><span>看過的都留著：給誰換上、值得繼續開，還是當素材。</span><i>看示範</i></button></li>
-    <li><button type="button" data-try="fix"><b>頻整建議</b><span>哪顆值得洗、鎖哪兩條、平均要花幾個。</span><i>看示範</i></button></li>
-    <li><button type="button" data-try="luck"><b>開調統計</b><span>每一孔都記下來，看你的手氣比平均好還是差。</span><i>看示範</i></button></li>
-    <li><button type="button" data-try="teams"><b>配隊</b><span>點空格選人，缺誰、先練誰直接寫出來，還能記分數。</span><i>看示範</i></button></li>
-    <li><button type="button" data-try="gacha"><b>抽卡分析</b><span>墊了幾抽、會不會歪、手氣贏過多少人。紀錄只存在手機。</span><i>看示範</i></button></li>
-    <li><button type="button" data-try="star"><b>星聲計算</b><span>下池前先算手上的星聲夠抽幾次，還能模擬抽卡。</span><i>看示範</i></button></li>
-    <li><button type="button" data-try="rank"><b>查排行</b><span>看別人同一隻角色怎麼配，也知道自己在哪裡。</span><i>看示範</i></button></li>
-    <li><button type="button" data-try="guide"><b>角色攻略</b><span>套裝、主詞條、面板目標和隊友，一位一頁。</span><i>看示範</i></button></li>
-    <li><button type="button" data-try="share"><b>出圖分享</b><span>聲紋卡、斜切牆、大合照，抽卡和開調也能出圖，圖上不會有 UID。</span><i>看示範</i></button></li>
+    <li><button type="button" data-try="tour"><b data-en="How the overlay works">沉浸式怎麼用</b><span data-en="From start to stop in three short animations.">從開始到關閉，三段動畫看完就會。</span><i data-en="See demo">看示範</i></button></li>
+    <li><button type="button" data-try="photo"><b data-en="Score a photo from PS5">PS5 拍照評分</b><span data-en="Play on a TV or PC? Photograph the screen with your phone to get a score.">在電視或電腦上玩也行，用手機拍下螢幕就能評分。</span><i data-en="See demo">看示範</i></button></li>
+    <li><button type="button" data-try="manual"><b data-en="Manual scoring">手動評分</b><span data-en="Prefer no screen capture? Pick the stats yourself and get the score at once.">不想開擷取畫面，自己選詞條也能馬上算。</span><i data-en="See demo">看示範</i></button></li>
+    <li><button type="button" data-try="log"><b data-en="Echo records">聲骸紀錄</b><span data-en="Everything you have looked at is kept: who should wear it, keep tuning, or feed it.">看過的都留著：給誰換上、值得繼續開，還是當素材。</span><i data-en="See demo">看示範</i></button></li>
+    <li><button type="button" data-try="fix"><b data-en="Modify advice">頻整建議</b><span data-en="Which Echo is worth it, which two stats to lock and how many modifiers it takes on average.">哪顆值得洗、鎖哪兩條、平均要花幾個。</span><i data-en="See demo">看示範</i></button></li>
+    <li><button type="button" data-try="luck"><b data-en="Tuning stats">開調統計</b><span data-en="Every slot is recorded, so you can see if your luck is above or below average.">每一孔都記下來，看你的手氣比平均好還是差。</span><i data-en="See demo">看示範</i></button></li>
+    <li><button type="button" data-try="teams"><b data-en="Teams">配隊</b><span data-en="Tap a slot to pick someone. It shows who is missing and who to build first, and keeps your scores.">點空格選人，缺誰、先練誰直接寫出來，還能記分數。</span><i data-en="See demo">看示範</i></button></li>
+    <li><button type="button" data-try="gacha"><b data-en="Convene stats">抽卡分析</b><span data-en="Your pity, your 50/50 and how many players you beat. Records stay on your phone.">墊了幾抽、會不會歪、手氣贏過多少人。紀錄只存在手機。</span><i data-en="See demo">看示範</i></button></li>
+    <li><button type="button" data-try="star"><b data-en="Astrite planner">星聲計算</b><span data-en="See how many pulls your Astrite buys before a banner, and simulate them.">下池前先算手上的星聲夠抽幾次，還能模擬抽卡。</span><i data-en="See demo">看示範</i></button></li>
+    <li><button type="button" data-try="rank"><b data-en="Rankings">查排行</b><span data-en="See how others build the same character, and where you stand.">看別人同一隻角色怎麼配，也知道自己在哪裡。</span><i data-en="See demo">看示範</i></button></li>
+    <li><button type="button" data-try="guide"><b data-en="Character guides">角色攻略</b><span data-en="Sets, main stats, target stats and teammates, one page per character.">套裝、主詞條、面板目標和隊友，一位一頁。</span><i data-en="See demo">看示範</i></button></li>
+    <li><button type="button" data-try="share"><b data-en="Share images">出圖分享</b><span data-en="Voiceprint, Slant wall, Group photo, plus pulls and tuning luck. No UID on any of them.">聲紋卡、斜切牆、大合照，抽卡和開調也能出圖，圖上不會有 UID。</span><i data-en="See demo">看示範</i></button></li>
   </ul>
-  <p class="also">評分可以切換 WWUID 的 50 分制或 GAMEZH 的 125 分制。紀錄能備份，換手機不用重看一遍；雲端備份預設關閉，要不要傳由你決定。</p>
+  <p class="also" data-en="Scores can use the WWUID 50-point scale or the GAMEZH 125-point scale. Records can be backed up, so a new phone does not mean starting over. Cloud backup is off by default; uploading is your choice.">評分可以切換 WWUID 的 50 分制或 GAMEZH 的 125 分制。紀錄能備份，換手機不用重看一遍；雲端備份預設關閉，要不要傳由你決定。</p>
 </section>
 
 <section class="band safe" id="safe">
-  <h2>裝之前，你可能想問</h2>
+  <h2 data-en="Before you install">裝之前，你可能想問</h2>
   <dl class="qa">
-    <div><dt>會不會被鎖帳號？</dt><dd>App 只看螢幕畫面，不改遊戲檔案，也沒有自動操作。但它是玩家自製的第三方工具，官方沒有保證，請自己評估。不放心可以只用手動評分或網頁版。</dd></div>
-    <div><dt>我的畫面會被傳出去嗎？</dt><dd>辨識都在手機上完成，畫面不會自動上傳，只有你回報問題時自己附的圖片才會送出。每次啟動前，Android 會先問你同不同意分享畫面。不需要遊戲密碼。</dd></div>
-    <div><dt>算得準嗎？</dt><dd>分數依照角色的詞條權重計算，傷害是用你的配裝試算，適合拿來比較「換哪個比較好」。文字辨識偶爾會看錯，數字怪怪的可以再看一次，或改用手動輸入。</dd></div>
-    <div><dt>和網頁版差在哪？</dt><dd>網頁版適合一次看整隻角色，不用安裝。App 適合邊玩邊看，強化到一半就能決定要不要停。</dd></div>
-    <div><dt>要錢嗎？有廣告嗎？</dt><dd>免費，沒有廣告。主要功能不登入就能用。</dd></div>
-    <div><dt>iPhone 能用嗎？</dt><dd>目前只有 Android 版，iPhone 版還沒有時間表。可以先用<a href="echo.html">網頁版</a>。</dd></div>
+    <div><dt data-en="Can I get banned?">會不會被鎖帳號？</dt><dd data-en="The app only looks at the screen. It does not change game files or automate anything. Still, it is a fan-made third-party tool with no guarantee from the developer, so please decide for yourself. If you are unsure, use only manual scoring or the web version.">App 只看螢幕畫面，不改遊戲檔案，也沒有自動操作。但它是玩家自製的第三方工具，官方沒有保證，請自己評估。不放心可以只用手動評分或網頁版。</dd></div>
+    <div><dt data-en="Is my screen sent anywhere?">我的畫面會被傳出去嗎？</dt><dd data-en="Everything is read on your phone and nothing on screen is uploaded automatically. Only pictures you attach to a problem report are sent. Android asks for your consent to share the screen every time you start. Your game password is never needed.">辨識都在手機上完成，畫面不會自動上傳，只有你回報問題時自己附的圖片才會送出。每次啟動前，Android 會先問你同不同意分享畫面。不需要遊戲密碼。</dd></div>
+    <div><dt data-en="Is it accurate?">算得準嗎？</dt><dd data-en="Scores use each character's stat weights, and damage is estimated from your build, so it is best for comparing options. Text reading can slip now and then. If a number looks wrong, open the Echo again or enter it by hand.">分數依照角色的詞條權重計算，傷害是用你的配裝試算，適合拿來比較「換哪個比較好」。文字辨識偶爾會看錯，數字怪怪的可以再看一次，或改用手動輸入。</dd></div>
+    <div><dt data-en="How is it different from the web version?">和網頁版差在哪？</dt><dd data-en="The web version is good for checking a whole character at once, with nothing to install. The app is for while you play: you can decide to stop halfway through an upgrade.">網頁版適合一次看整隻角色，不用安裝。App 適合邊玩邊看，強化到一半就能決定要不要停。</dd></div>
+    <div><dt data-en="Does it cost anything? Any ads?">要錢嗎？有廣告嗎？</dt><dd data-en="It is free, with no ads. The main features work without signing in.">免費，沒有廣告。主要功能不登入就能用。</dd></div>
+    <div><dt data-en="Does it work on iPhone?">iPhone 能用嗎？</dt><dd data-en="Android only for now, with no date for an iPhone version. You can use the &lt;a href=&quot;echo.html&quot;&gt;web version&lt;/a&gt;.">目前只有 Android 版，iPhone 版還沒有時間表。可以先用<a href="echo.html" data-en="Web version">網頁版</a>。</dd></div>
   </dl>
-  <p><a href="privacy.html">閱讀完整隱私權政策</a></p>
+  <p><a href="privacy.html" data-en="Read the full privacy policy">閱讀完整隱私權政策</a></p>
 </section>
 
 <section class="band next" id="next">
-  <h2>接下來要做的事</h2>
+  <h2 data-en="What comes next">接下來要做的事</h2>
   <ol class="road">
-    <li><b>現在</b><h3>封閉測試</h3><p>找出不同手機上看錯字、標錯位置的情況，先把辨識做穩。</p></li>
-    <li><b>測試穩定後</b><h3>Google Play 上架</h3><p>不用等邀請就能安裝。沒有訂日期，準備好會在 Discord 公告。</p></li>
-    <li><b>跟著遊戲改版</b><h3>更新角色資料</h3><p>角色權重和傷害資料會在 App 裡自動更新，不用每次重裝。</p></li>
-    <li><b>你來決定</b><h3>下一個功能</h3><p>在 App 按「建議與回報」，或到 <a href="https://discord.gg/WWewHKwMwa">Discord</a> 說你最困擾的事。</p></li>
+    <li><b data-en="Now">現在</b><h3 data-en="Closed test">封閉測試</h3><p data-en="Finding misread text and misplaced labels on different phones, and making the reading reliable first.">找出不同手機上看錯字、標錯位置的情況，先把辨識做穩。</p></li>
+    <li><b data-en="Once testing is stable">測試穩定後</b><h3 data-en="Release on Google Play">Google Play 上架</h3><p data-en="Install without waiting for an invite. There is no date yet; we will announce it on Discord.">不用等邀請就能安裝。沒有訂日期，準備好會在 Discord 公告。</p></li>
+    <li><b data-en="With each game update">跟著遊戲改版</b><h3 data-en="New character data">更新角色資料</h3><p data-en="Character weights and damage data update inside the app, with no reinstall.">角色權重和傷害資料會在 App 裡自動更新，不用每次重裝。</p></li>
+    <li><b data-en="Up to you">你來決定</b><h3 data-en="The next feature">下一個功能</h3><p data-en="Tap &quot;Feedback&quot; in the app, or tell us on &lt;a href=&quot;https://discord.gg/WWewHKwMwa&quot;&gt;Discord&lt;/a&gt; what bothers you most.">在 App 按「建議與回報」，或到 <a href="https://discord.gg/WWewHKwMwa">Discord</a> 說你最困擾的事。</p></li>
   </ol>
 </section>
 
 <section class="band join" id="join">
   <div class="two">
     <div>
-      <h2>下一顆，<br>讓它先幫你看</h2>
-      <ol><li>填 Google Play 使用的帳號。</li><li>收到邀請信後，按「成為測試人員」。</li><li>從 Google Play 安裝，並保持參加至少 14 天。</li></ol>
-      <p>需要 Android 8.0 以上，介面是繁體中文。測試期間可能遇到小問題，回報會直接影響接下來怎麼改。</p>
+      <h2 data-en="Let it check&lt;br&gt;your next Echo">下一顆，<br>讓它先幫你看</h2>
+      <ol><li data-en="Enter the account you use on Google Play.">填 Google Play 使用的帳號。</li><li data-en="When the invite arrives, tap &quot;Become a tester&quot;.">收到邀請信後，按「成為測試人員」。</li><li data-en="Install from Google Play and stay in the test for at least 14 days.">從 Google Play 安裝，並保持參加至少 14 天。</li></ol>
+      <p data-en="Requires Android 8.0 or later. The current test version is in Traditional Chinese; the English interface shown on this page is coming in the next version. You may run into small problems during the test; your reports decide what we fix next.">需要 Android 8.0 以上，介面是繁體中文。測試期間可能遇到小問題，回報會直接影響接下來怎麼改。</p>
     </div>
     <div class="card">
-      <div id="ttState" role="status"><h3>確認報名狀態中</h3><p>等不及的話，可以到 <a href="https://discord.gg/WWewHKwMwa">Discord</a> 找我們。</p></div>
+      <div id="ttState" role="status"><h3 data-en="Checking sign-up status">確認報名狀態中</h3><p data-en="Can't wait? Find us on &lt;a href=&quot;https://discord.gg/WWewHKwMwa&quot;&gt;Discord&lt;/a&gt;.">等不及的話，可以到 <a href="https://discord.gg/WWewHKwMwa">Discord</a> 找我們。</p></div>
       <form id="testerForm" novalidate hidden>
-        <h3>報名 Android 測試</h3>
-        <label class="f" for="ttEmail">Google Play 使用的帳號</label>
+        <h3 data-en="Join the Android test">報名 Android 測試</h3>
+        <label class="f" for="ttEmail" data-en="Account used on Google Play">Google Play 使用的帳號</label>
         <input id="ttEmail" type="email" autocomplete="email" maxlength="254" required placeholder="name@gmail.com">
-        <label class="f" for="ttDevice">手機型號（選填）</label>
+        <label class="f" for="ttDevice" data-en="Phone model (optional)">手機型號（選填）</label>
         <input id="ttDevice" type="text" maxlength="60" autocomplete="off">
         <div class="hp" aria-hidden="true"><label>Website<input id="ttWeb" type="text" tabindex="-1" autocomplete="off"></label></div>
-        <label class="agree"><input type="checkbox" id="ttAgree"><span>我同意帳號只用於寄送測試邀請與聯絡，存放在 GAMEZH 的私人 Discord 頻道，測試結束後刪除。</span></label>
+        <label class="agree"><input type="checkbox" id="ttAgree"><span data-en="I agree that my account is used only to send the test invite and contact me. It is stored in GAMEZH's private Discord channel and deleted after the test ends.">我同意帳號只用於寄送測試邀請與聯絡，存放在 GAMEZH 的私人 Discord 頻道，測試結束後刪除。</span></label>
         <div id="ttCaptcha"></div>
-        <button class="go" id="ttSend" type="submit" disabled>送出報名</button>
+        <button class="go" id="ttSend" type="submit" disabled data-en="Sign up">送出報名</button>
         <p id="ttMsg" role="status"></p>
       </form>
     </div>
@@ -337,12 +348,12 @@ dialog button{width:100%;height:56px;border:0;background:var(--sun);color:var(--
 </section>
 </main>
 <footer>
-  <div><a href="./">GAMEZH 首頁</a><a href="echo.html">網頁版分析儀</a><a href="exe.html">電腦版軟體</a><a href="privacy.html">隱私權政策</a><a href="https://discord.gg/WWewHKwMwa">Discord</a></div>
-  <p>GAMEZH 是玩家自製的非官方工具。《鳴潮》與角色圖像的權利屬於庫洛遊戲。分享圖的 Android 機器人依據 Google 創作並分享的作品重製，按創用 CC 姓名標示 3.0 授權使用。</p>
+  <div><a href="./" data-en="GAMEZH home">GAMEZH 首頁</a><a href="echo.html" data-en="Web analyzer">網頁版分析儀</a><a href="exe.html" data-en="PC version">電腦版軟體</a><a href="privacy.html" data-en="Privacy policy">隱私權政策</a><a href="https://discord.gg/WWewHKwMwa">Discord</a></div>
+  <p data-en="GAMEZH is an unofficial, fan-made tool. Wuthering Waves and its character art belong to Kuro Games. The Android robot on the share image is reproduced from work created and shared by Google and used according to terms described in the Creative Commons 3.0 Attribution License.">GAMEZH 是玩家自製的非官方工具。《鳴潮》與角色圖像的權利屬於庫洛遊戲。分享圖的 Android 機器人依據 Google 創作並分享的作品重製，按創用 CC 姓名標示 3.0 授權使用。</p>
 </footer>
-<dialog id="full" aria-label="App 示範"><div></div><button type="button" id="shut">關閉示範，回到介紹</button></dialog>
-<dialog id="pic" aria-label="放大看圖"><div></div><p class="ctl"><button type="button" id="picPrev">上一張</button><button type="button" id="picShut">關閉</button><button type="button" id="picNext">下一張</button></p></dialog>
+<dialog id="full" aria-label="App 示範" data-en-aria-label="App demo"><div></div><button type="button" id="shut" data-en="Close the demo">關閉示範，回到介紹</button></dialog>
+<dialog id="pic" aria-label="放大看圖" data-en-aria-label="Larger image"><div></div><p class="ctl"><button type="button" id="picPrev" data-en="Previous">上一張</button><button type="button" id="picShut" data-en="Close">關閉</button><button type="button" id="picNext" data-en="Next">下一張</button></p></dialog>
 
-<script src="assets/ap.js?v=b0b215f9"></script>
+<script src="assets/ap.js?v=444fcd93"></script>
 </body>
 </html>

@@ -3,9 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>GAMEZH 手機版 App 隱私權政策</title>
-  <meta name="description" content="GAMEZH Android App 的隱私權政策：說明蒐集哪些資料、用途、傳輸對象、保存方式，以及如何要求刪除。">
+  <title data-en="GAMEZH Android App Privacy Policy">GAMEZH 手機版 App 隱私權政策</title>
+  <meta name="description" content="GAMEZH Android App 的隱私權政策：說明蒐集哪些資料、用途、傳輸對象、保存方式，以及如何要求刪除。" data-en-content="Privacy policy of the GAMEZH Android app: what data is collected, what it is used for, who receives it, how it is stored and how to have it deleted.">
   <link rel="canonical" href="https://992851qaz-bot.github.io/-/privacy.html">
+  <link rel="alternate" hreflang="zh-Hant" href="https://992851qaz-bot.github.io/-/privacy.html?lang=zh">
+  <link rel="alternate" hreflang="en" href="https://992851qaz-bot.github.io/-/privacy.html?lang=en">
+  <script src="assets/i18n.js?v=20261227a"></script>
   <link rel="icon" href="icons/favicon-48.png">
   <style>
     :root { color-scheme: dark; }
@@ -17,12 +20,13 @@
     a { color: #7cc7ff; overflow-wrap: anywhere; }
     ul { padding-left: 1.3em; margin: 8px 0; }
     li { margin: 4px 0; }
+    .bar { display: flex; justify-content: space-between; align-items: center; }
     .meta { color: #a3abba; margin: 0 0 20px; font-size: .92rem; }
   </style>
 </head>
 <body>
-<main>
-  <a href="./">← GAMEZH 首頁</a>
+<main data-only="zh">
+  <div class="bar"><a href="./">← GAMEZH 首頁</a><button class="lang-toggle" type="button" data-lang-toggle></button></div>
 
   <h1>GAMEZH 手機版 App 隱私權政策</h1>
   <p class="meta">適用：GAMEZH Android App（com.gamezh.echohud，2.6.3 版起）　最後更新：2026 年 12 月 26 日</p>
@@ -153,6 +157,140 @@
 
   <h2>十一、聯絡我們</h2>
   <p>對隱私有任何問題或要求，請到 GAMEZH Discord：<a href="https://discord.gg/WWewHKwMwa">https://discord.gg/WWewHKwMwa</a></p>
+</main>
+<!-- 英文版：和上面的中文逐段對應，改中文時要一起改 -->
+<main data-only="en" lang="en">
+  <div class="bar"><a href="./">← GAMEZH home</a><button class="lang-toggle" type="button" data-lang-toggle></button></div>
+
+  <h1>GAMEZH Android App Privacy Policy</h1>
+  <p class="meta">Applies to: GAMEZH Android app (com.gamezh.echohud, version 2.6.3 and later) · Last updated: December 26, 2026</p>
+
+  <p>This policy explains how the Android app from GAMEZH ("we", "us") collects, uses, transfers and stores your data. GAMEZH is a third-party tool made by a player and is not affiliated with Kuro Games. The PC program "GameZH HUD" (version 4.1.8 and later) uses the same service for "PC and phone sync" and "Friends", so those two parts of Section 2 and the retention periods in Section 6 apply to it as well.</p>
+
+  <h2>1. Data that stays on your phone</h2>
+  <h3>Game screen, screenshots and photos</h3>
+  <ul>
+    <li><b>Overlay</b>: after you agree and start it, the app checks the screen at intervals while the phone is held sideways. When an Echo appears, it reads the text and estimates a score. On Android 14 and later, the system lets you share a single app (the default) or the entire screen. If you choose a single app, our app can only see the app you picked. If you choose the entire screen, or use an older version of Android, the landscape screens of other apps are also checked while it runs. You can turn off "Auto read" in Settings so that the screen is captured only when you tap the floating button, and you can stop at any time.</li>
+    <li><b>Screenshot analysis</b>: only reads the pictures you choose or share to the app.</li>
+    <li><b>Photo analysis</b>: photos are taken with the system camera, kept temporarily inside the app, and deleted when you leave the page.</li>
+    <li><b>Echo screenshots (off by default)</b>: only after you turn this on in the tutorial or in Settings does the app crop the Echo information panel when it sees an Echo, compress it and store it in the app's private storage, so you can recognize the Echo in your records. The cropped area does not include the game UID in the corner of the screen. When the app cannot tell which slot an Echo is in, it also temporarily keeps the full game screen from that moment (up to 5 images, with the UID covered first) so you can compare and choose; the image is deleted once you choose or skip. These pictures are not uploaded and are not part of cloud backups. The app keeps at most the number you choose (100, 300 or 500), and you can clear them in Settings at any time.</li>
+  </ul>
+  <p>All text recognition happens on your phone. Apart from pictures you attach yourself under "Feedback", the app does not upload your screen, screenshots or photos. Apart from "Echo screenshots" that you turned on, it does not save screen images either.</p>
+  <h3>Game accounts and UID</h3>
+  <p>While the overlay runs, the app reads the UID in the bottom right corner of the game to tell which game account you are using and keep the data separate. This happens on your phone, and only the UID number and the account name you chose are stored. It is not read while "Hide UID" is on. The UID leaves your phone only when you use "PC and phone sync" or turn on friend sharing, and it is encrypted first.</p>
+  <h3>Records, settings and diagnostic information</h3>
+  <p>Echo stats and scores, custom builds, app settings, the UID you enter for rankings, and your UID and AUTH code after signing in are stored in the app's private storage. Diagnostic information is stored only on your phone and is never uploaded automatically; you can copy it yourself or choose to attach it under "Feedback". Recommended builds synced from the guide site, and the owned characters, Resonance Chains, weapons and stats read after you sign in, are also stored on your phone. Of these, your character data is uploaded only when you use cloud backup (see Section 2).</p>
+  <h3>Convene records</h3>
+  <p>After you use "Convene stats", the player ID and Convene records (banner, name, rarity, time) are stored on your phone and are not included in cloud backups. The link used for the query is discarded after use. It is not saved and is not written to the diagnostic log.</p>
+
+  <h2>2. Data sent to servers</h2>
+  <p>The app connects to our backend, which runs on Google Apps Script. The data below is sent only when you use the feature in question.</p>
+  <h3>Signing in with an AUTH code (optional)</h3>
+  <p>When you enter an AUTH code, the app sends it to the backend to check that it is valid, and the backend returns the Wuthering Waves UID linked to it. Signing in is used to get GAMEZH character weights and to identify your cloud backup. You can use the app's other features without signing in.</p>
+  <p>You request the code from our Discord bot. The bot receives your Discord account identifier when it handles the request; the backend stores the UID and the code.</p>
+  <h3>Cloud backup (optional)</h3>
+  <p>Data is uploaded only when you tap the button to upload a backup to the cloud, or turn on "Auto cloud backup" yourself (off by default, at most once a day). It includes:</p>
+  <ul>
+    <li>App settings (without the UID you enter for rankings)</li>
+    <li>Echo records, including stats, scores and times</li>
+    <li>Custom builds</li>
+    <li>Tuning records, including the stats rolled, values, times and characters</li>
+    <li>Your character data: owned characters, loadouts, Resonance Chains, weapons and stats</li>
+    <li>Your teams, usage settings, and the team scores and notes you write</li>
+    <li>Data that identifies the backup: for signed-in users, the UID and a hash calculated from the UID and code; for guests, the backup code</li>
+    <li>App version and backup time</li>
+  </ul>
+  <p>Backups do not contain the original AUTH code, screenshots, Echo screenshots, photos or Convene records. They are used only to restore your data.</p>
+  <h3>Sync with the PC version (optional)</h3>
+  <p>This starts only after you tap "Sync now". The app encrypts the following with AES-256 on your phone, stores it on our server at Cloudflare, and downloads the copy from your own PC version to merge:</p>
+  <ul>
+    <li>The name, UID, loadouts, weapons, Resonance Chains, stats and tuning records of each game account</li>
+    <li>Custom builds</li>
+    <li>Your friend list, the notes you give friends, friend codes, and your friend sharing settings</li>
+  </ul>
+  <p>The key is calculated on your device from your license code or backup code and is never sent to us, so the server cannot decrypt this content. Only devices signed in with the same license code or backup code can read it. After the first successful sync it runs automatically, and you can turn it off at any time. A backup is kept on your phone before merging.</p>
+
+  <h3>Friends (optional, off by default)</h3>
+  <p>Data is uploaded only after you tap "Agree and start sharing". It is encrypted with AES-256 on your phone first and then stored on our server at Cloudflare:</p>
+  <ul>
+    <li>Your nickname and account names</li>
+    <li>Game UID: when you start sharing, you decide whether to give the full UID or only the first two and last four digits</li>
+    <li>The accounts and characters you choose to share: Echoes, weapons, Resonance Chains and stats</li>
+  </ul>
+  <p>It does not include your AUTH code, Convene records or screenshots. The key is calculated from a randomly generated friend code, so the server cannot decrypt the content. The default is "Ask me first": someone who enters your friend code sees only your nickname until you agree to show your loadouts, and you can remove any person at any time. If you turn this setting off, anyone with your friend code becomes your mutual friend without your approval, so please give the code only to people you trust.</p>
+  <p>Friendship works both ways. When you send a friend request, friend sharing is turned on at the same time (this is explained first and needs your consent). The other person sees your nickname and the loadouts you share; once they agree, you can see theirs as well.</p>
+  <p>Rules: nicknames and account names must not contain insults, sexual content, impersonation or other people's personal data. You can tap "Report" in a friend's options or next to a request. The app then sends us that person's nickname, friend code and share ID together with the app version. We use the friend code to look at what they share, only to handle the report. If the report is justified, we remove their shared content.</p>
+  <p>In a friend link, the friend code comes after the "#" in the address. Browsers do not send that part to the website's server.</p>
+  <p><b>Friends on the web</b> (<a href="echo.html">echo.html</a>) uses the same service under the same rules: content is encrypted in the browser first, is uploaded only after you tap "Agree and start sharing", and can include only characters of the UID that the AUTH code belongs to. You need to enter the code before using it: our server at Cloudflare sends the code and your IP address to the verification server, and if it is valid the browser receives a pass that lasts 14 days. The code is not stored in the browser or at Cloudflare. To prevent abuse, the server counts daily use per account and per IP address using hash values that cannot be reversed. These are deleted after about a week.</p>
+  <p><b>Shared friend list</b>: after signing in with an AUTH code, the Android, PC and web versions share one friend list. It is linked to your UID, so the list remains when your code is renewed. It contains: your friends' friend codes, nicknames and notes, deletion records, your nickname and sharing settings, your friend code and the password used to change your share, and the UIDs of your game accounts. Our server at Cloudflare encrypts this list before storing it, and <b>the key is on the server</b>. This differs from the other content, which only your devices can decrypt. Loadouts are not part of this list. When you sign in on the Android or PC version, the code is also checked through this server and is not stored. The list is deleted automatically after six months without an update. To have it deleted earlier, contact us as described below.</p>
+
+  <h3>Downloading rankings and character data</h3>
+  <p>When you tap "View original" in the rankings, the app downloads that card from Kuro Games' official image host and covers the player name and UID before storing it on your phone.</p>
+  <p>When updating rankings, character weights or character data, the app only downloads. It does not send your UID or Echoes. Your rank is calculated on your phone.</p>
+  <p>We will never ask for your game password.</p>
+
+  <h3>Convene stats (optional)</h3>
+  <p>The app reads the clipboard only when you tap "Paste and read", and looks for the Convene record link in the text. You can also paste it into the input box yourself. The app sends the player ID, server code, query code and banner information in the link directly to Kuro Games' official server to get your Convene records. This data is not sent to our servers.</p>
+
+  <h3>Feedback (optional)</h3>
+  <p>Data is sent only when you tap "Send", and you can review everything beforehand. It includes: what you wrote, attached pictures (up to 3), contact details (only if you enter them), app version, phone brand and model, Android version, screen size, the selected character and scoring standard, and the diagnostic log if you choose to attach it (it may contain your Rover's nickname). Pictures are compressed again and do not contain information such as where they were taken. Screenshots may show your game UID; crop it out first if you mind.</p>
+  <p>The data is forwarded through our server at Cloudflare to our private Discord channel and is used only to handle problems and improve the app. The server does not store the content. It only uses a hash of your IP address to limit how often reports can be sent.</p>
+  <h3>Background updates and the guide site</h3>
+  <p>When you open the app on Wi-Fi (or after you tap to do so on mobile data), it automatically downloads character weights and the calculation engine for the damage table, and reads recommended builds from Kuro Games' official guide site. You can turn this off in Settings. The first time a weapon is shown, its picture is downloaded from the official guide site and stored on your phone. The first time a character is shown, their artwork is downloaded once from the official guide site if it is not on your phone yet. These steps only read public data and do not send your Echoes. You can also sign in to the guide site on the official web page opened inside the app. The app does not read your account name or password.</p>
+
+  <h2>3. Third-party services</h2>
+  <ul>
+    <li><b>Google ML Kit</b>: reads text on your phone. Images and results are not sent to Google. ML Kit sends Google device information (such as brand, model and system version), the app name and version, an installation identifier, performance data, usage events and error codes over HTTPS for diagnostics and usage analytics. See the <a href="https://developers.google.com/ml-kit/android-data-disclosure">ML Kit data disclosure</a>.</li>
+    <li><b>Google Apps Script</b>: our backend runs on Google's service, so Google processes the data in Section 2 on our behalf. See the <a href="https://policies.google.com/privacy?hl=en">Google Privacy Policy</a>.</li>
+    <li><b>GitHub Pages</b>: the app downloads character data from here. See the <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">GitHub Privacy Statement</a>.</li>
+    <li><b>jsDelivr</b>: used to download the calculation engine for the damage table.</li>
+    <li><b>Cloudflare</b>: stores the encrypted content of "Sync with the PC version" and "Friends" on our behalf, and handles the delivery of feedback and reports. To prevent abuse, the number of requests is limited by IP address. See the <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare Privacy Policy</a>.</li>
+    <li><b>Kuro Games' official guide site</b>: used to read recommended builds, weapon pictures and character artwork. When you sign in, the official web page handles your account.</li>
+    <li><b>Kuro Games' official servers</b>: when you use Convene stats, they receive the query data described above and return your Convene records.</li>
+    <li><b>Discord</b>: when you join our community, request a code from the bot or send feedback, Discord processes your data under the <a href="https://discord.com/privacy">Discord Privacy Policy</a>.</li>
+  </ul>
+  <p>When connecting, these services receive ordinary network information such as your IP address. The app has no ads and does not use Firebase Analytics, Crashlytics or AdMob.</p>
+
+  <h2>4. Sharing and selling</h2>
+  <p>We do not sell your personal data or use it for advertising. We do not give your data to anyone else, except for processing by the service providers above, queries to Kuro Games when you use Convene stats yourself, friend sharing that you turn on for people you approve, and cases required by law.</p>
+
+  <h2>5. Phone permissions</h2>
+  <ul>
+    <li><b>Internet and network state</b>: to check sign-ins, make cloud backups, download data and tell whether you are on mobile data.</li>
+    <li><b>Display over other apps</b>: to show scores and the floating button on top of the game.</li>
+    <li><b>Screen capture and foreground service</b>: to run the overlay. Android asks for your consent every time it starts.</li>
+    <li><b>Notifications</b>: to show a notification while the overlay is running.</li>
+    <li><b>Vibration</b>: a light vibration when reading is finished.</li>
+    <li><b>Camera</b>: used only when you open Camera mode. Images are read frame by frame on your phone and are neither saved nor uploaded.</li>
+  </ul>
+  <p>The app does not request permission for location, contacts, microphone or storage.</p>
+
+  <h2>6. Retention and deletion</h2>
+  <ul>
+    <li><b>Data on your phone</b>: clear the app's data in Android settings, or uninstall the app, to delete everything in its private storage. On Android 10 and later, the app keeps a backup file in the "Download/GAMEZH" folder (settings, Echo and tuning records, loadouts, custom builds, teams and notes, and Convene records with their player ID; no code or screenshots). It remains after uninstalling so that you can get your data back. You can turn this off under "Account &amp; backup" and delete the file yourself. The app does not use Android's automatic system backup.</li>
+    <li><b>Convene records</b>: tap "Delete this account's records" on the Convene stats page. Backup files made earlier may still contain these records and must be deleted separately.</li>
+    <li><b>Cloud backups</b>: tap "Delete cloud backups" in the app's account and cloud backup page to delete all backup versions for that identity. Uninstalling the app does not delete cloud backups, so please delete them in the app first. Otherwise they are kept indefinitely.</li>
+    <li><b>Sync data</b>: can be turned off or deleted under "Account &amp; backup". It is deleted automatically after six months without an update.</li>
+    <li><b>Friend sharing</b>: when you tap "Stop sharing" or delete a friend, the loadouts concerned are deleted from the server immediately. Deleting a friend leaves an encrypted "deleted" marker (containing only your nickname) so that the other person's app also removes you from their list. The server keeps only a number that cannot be traced back to you, to stop others from reusing the same friend code. After six months without an update, both the content and the number are deleted automatically. Friend requests that have not been answered are kept for 30 days.</li>
+    <li><b>Codes and linked UIDs</b>: kept until you ask for deletion, to confirm your right of use and prevent abuse.</li>
+    <li><b>Feedback</b>: kept in our Discord channel. You can ask us to delete it.</li>
+    <li><b>Requests for access, correction or deletion</b>: contact us through the Discord link below and give us the UID concerned. We may first need to confirm that the data is yours.</li>
+  </ul>
+
+  <h2>7. Data security</h2>
+  <p>All connections made by the app are encrypted with HTTPS. Sync content and the loadouts shared with friends are encrypted before they leave your phone; the shared friend list is encrypted by the server when stored. No method of transfer or storage can be guaranteed to be completely secure.</p>
+
+  <h2>8. Children's privacy</h2>
+  <p>The app is intended for users aged 13 and over, and we do not knowingly collect personal data from children under 13. If you find that a child has provided data, please contact us and we will delete it.</p>
+
+  <h2>9. Tester sign-up on the website</h2>
+  <p>When you sign up for the Android test on the GAMEZH website, we receive the Google Play account email and phone model (optional) that you enter. They are used only to send the test invite and to contact you. The data is stored in our private Discord channel and deleted after the test ends. The sign-up form uses Cloudflare to verify that you are human and to limit repeated submissions, which involves processing your IP address.</p>
+
+  <h2>10. Changes to this policy</h2>
+  <p>When this policy changes, we will update this page and the "last updated" date.</p>
+
+  <h2>11. Contact us</h2>
+  <p>For any privacy question or request, please use the GAMEZH Discord: <a href="https://discord.gg/WWewHKwMwa">https://discord.gg/WWewHKwMwa</a></p>
 </main>
 </body>
 </html>

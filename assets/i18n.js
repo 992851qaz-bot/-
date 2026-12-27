@@ -5,6 +5,7 @@
  *   <div data-only="zh">…</div> / data-only="en"  → 只在該語言顯示
  *   <button data-lang-toggle></button>             → 切換按鈕（文字自動填）
  * 語言決定順序：網址 ?lang=en|zh → 上次選擇（localStorage）→ 瀏覽器語言（非中文就用英文）
+ * <html data-lang-reload>：切換後整頁重新載入，給大量內容由 JS 產生的頁面用（app.html、friend.html）
  * 頁面上的 JS 可以用 GZ_I18N.t('中文', 'English') 取字串，並監聽 document 的 'gz:lang' 事件重畫動態內容。
  */
 (function () {
@@ -94,13 +95,15 @@
     var b = e.target.closest && e.target.closest('[data-lang-toggle]');
     if (!b) return;
     e.preventDefault();
-    set(lang === 'en' ? 'zh' : 'en', true);
+    var to = lang === 'en' ? 'zh' : 'en', reload = root.hasAttribute('data-lang-reload');
+    if (reload) ls(KEY, to); else set(to, true);
     // 網址上的 ?lang= 跟著更新，分享出去對方看到同一種語言
     try {
       var u = new URL(location.href);
-      u.searchParams.set('lang', lang);
+      u.searchParams.set('lang', to);
       history.replaceState(history.state, '', u.toString());
     } catch (err) {}
+    if (reload) location.reload();
   });
 
   function init() { set(lang, false); }
