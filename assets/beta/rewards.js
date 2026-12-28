@@ -270,11 +270,10 @@
   const TABS = [['', '成就', 'Achievements'], ['challenge', '挑戰抽獎', 'Challenge'], ['code', '兌換碼', 'Codes'], ['survey', '使用問卷', 'Survey']];
   const surveyDone = () => !!GZ.read('gamezh_beta_survey_' + GZ.uid(), 0);
   function page(tab) {
-    const cur = TABS.some((t) => t[0] === tab) ? tab : '', event = Date.now() < Date.parse('2027-01-01T00:00:00+08:00');
+    const cur = TABS.some((t) => t[0] === tab) ? tab : '';
     return `<div class="head"><h1>${T('成就與獎勵', 'Achievements and rewards')}</h1><p class="purse">${icon('coin')}<b class="num">${int(purse.points)}</b> ${T('積分', 'points')}</p></div>
       <nav class="b-tabs" style="margin:0 0 20px" aria-label="${T('獎勵分頁', 'Reward tabs')}">${TABS.map(([id, zh, en]) => `<a href="#/awards${id ? '/' + id : ''}"${id === cur ? ' aria-current="page"' : ''}>${T(zh, en)}</a>`).join('')}</nav>
-      ${cur === 'challenge' ? challenge() : cur === 'code' ? codes() : cur === 'survey' ? surveyPage() : GZ.plan.awards()}
-      ${event && (cur === 'challenge' || !cur) ? `<section class="gap"><a class="evt" href="lottery.html" target="_blank" rel="noopener">${icon('trophy')}<span><b>${T('HUD 抽獎活動進行中', 'HUD giveaway is on')}</b><small>${T('12/31 截止，在另一頁參加', 'Ends Dec 31, on a separate page')}</small></span>${icon('out')}</a></section>` : ''}`;
+      ${cur === 'challenge' ? challenge() : cur === 'code' ? codes() : cur === 'survey' ? surveyPage() : GZ.plan.awards()}`;
   }
   /* 首頁提醒：載入過 UID、還沒填、沒按過不再顯示的人才看得到 */
   const banner = () => (!uidOk() || surveyDone() || GZ.read('gzbeta_survey_hide', 0) ? '' : `<div class="svban"><span><b>${T('新版好用嗎？', 'How is the new version?')}</b> ${T('填問卷送 1000 積分，可以抽月卡', 'Answer a survey for 1000 points')}</span><a class="btn pri" href="#/awards/survey">${T('去填', 'Open')}</a><button type="button" class="ib" data-act="rw-hide" aria-label="${T('不再顯示', 'Hide')}">${icon('close')}</button></div>`);
