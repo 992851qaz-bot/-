@@ -31,7 +31,9 @@
 | `assets/beta/rewards.js` | 任務積分、挑戰抽獎、兌換碼、使用問卷 |
 | `assets/beta/friends.js` | 好友的資料、加密與連線。格式和手機版 `Friends.kt`、電腦版 `friends.py` 相同，要改就一起改。要用授權碼解鎖，由 `GameZH_sync` 驗證並發 14 天通行證 |
 | `assets/beta/friends-page.js` | 好友的畫面，含和好友比傷害（用 `assets/damage/` 的引擎） |
-| `assets/beta/tools.js` | 錯誤回報、詞條模擬、DPS 循環、編隊 |
+| `assets/beta/tools.js` | 錯誤回報、詞條模擬、DPS 循環 |
+| `assets/beta/teams.js` | 編隊：隊伍一次看完、點角色再點格子、複製與貼上名單。別人的名單存在計畫的 `guest`（鏈數與專武），不帶入自己的分數 |
+| `assets/beta/roster.js` | 名單文字與智能配對的規則，和電腦版 `roster_text.py`、`matrix.smart_pair` 相同，要改一起改；`roster.json`、`teams.json` 由電腦版 `tools/make_roster_data.py` 產生，更新後把 `teams.js` 裡的 `?v=` 加 1 |
 | `assets/beta/pages.js` | 我的角色、排行、聲骸庫、更多 |
 | `assets/beta/app.js` | 換頁、辨識流程、修改試算、Ctrl K 搜尋 |
 | `assets/beta/app.css` | 樣式 |

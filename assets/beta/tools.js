@@ -1,4 +1,4 @@
-/* 工具：錯誤回報、詞條模擬、DPS 循環、編隊 */
+/* 工具：錯誤回報、詞條模擬、DPS 循環（編隊在 teams.js） */
 (function () {
   'use strict';
   const { T, rank, ui } = GZ;
@@ -177,103 +177,15 @@
     });
   }
 
-  /* ================= 編隊：和舊版的矩陣編隊共用同一份專案資料 ================= */
-  const projKey = () => 'ww_matrix_projects_v2_' + (GZ.uid() || 'local_user');
-  const isEmpty = (p) => !p.teams.some((t) => Array.isArray(t) && t.some(Boolean));
-  function book() {
-    const s = GZ.read(projKey(), null), now = new Date().toISOString();
-    const st = s && s.projects && Object.keys(s.projects).length ? s : { activeId: 'proj_default', projects: { proj_default: { id: 'proj_default', name: T('我的編隊', 'My teams'), seasonId: '', createdAt: now, updatedAt: '1970-01-01T00:00:00.000Z', teams: [[null, null, null], [null, null, null], [null, null, null]], manualScores: [], teamNotes: [], roles: [] } }, syncStatus: 'synced', syncTimer: null };
-    if (!st.projects[st.activeId]) st.activeId = Object.keys(st.projects)[0];
-    const p = st.projects[st.activeId]; p.roles = Array.isArray(p.roles) ? p.roles : []; p.teams = Array.isArray(p.teams) ? p.teams : [];
-    let next = p.roles.reduce((n, r) => Math.max(n, +String(r.id).replace(/\D/g, '') || 0), 0) + 1;
-    const own = new Map(GZ.roster(GZ.uid()).map((h) => [h.global.role, h]));
-    for (const [role, h] of own) { const ev = ui.evaluateZh(h), hit = p.roles.find((r) => r.role === role), v = { score: Math.round(ev.pct * 10) / 10, chainCount: ev.chain }; if (hit) Object.assign(hit, v); else p.roles.push({ id: 'r' + next++, role, type: grad_getRoleType(role), custom: false, ...v }); }
-    for (const role of g_weightNames) if (!p.roles.some((r) => r.role === role)) p.roles.push({ id: 'r' + next++, role, score: 0, type: grad_getRoleType(role), custom: true });
-    const roleOf = (slot) => (slot ? p.roles.find((r) => r.id === (slot.id || slot)) || p.roles.find((r) => r.role === (slot.role || slot)) || null : null);
-    return { st, p, own, roleOf };
-  }
-  /* 存檔一律用 GAME ZH 分數（和舊版共用），畫面照目前的評分標準顯示 */
-  const pctOf = (own, r) => (own.has(r.role) ? evaluate(own.get(r.role)).pct : isWw() ? 0 : r.score || 0);
-  const keep = ({ st, p }) => { p.updatedAt = new Date().toISOString(); st.syncStatus = 'pending'; if (!GZ.write(projKey(), st)) toast(T('瀏覽器儲存空間已滿', 'Browser storage is full'), 'bad'); };
-  const TYPE = { dps: ['主輸出', 'Main DPS'], sub: ['副輸出／輔助', 'Sub / support'], healer: ['治療', 'Healer'] };
-  const maxUse = (r) => (r.type === 'healer' || grad_isDoubleHealer(r.role) ? 2 : 1);
-  async function offline(action, query, body) {
-    const url = getOfflineApiUrl(), full = body ? url : url + (url.includes('?') ? '&' : '?') + new URLSearchParams({ action, ...query });
-    const json = await (await fetch(full, body ? { method: 'POST', body: JSON.stringify({ action, ...body }) } : undefined)).json();
-    if (json.result !== 'success') throw new Error(json.error || json.message || 'API error');
-    return json.data;
-  }
-  const names = (s) => String(s || '').split(/[,，、]/).map((x) => x.trim()).filter(Boolean);
-  function teams() {
-    const b = book(), { st, p, own, roleOf } = b, seasons = GZ.resource('seasons', () => offline('matrixGetSeasons', {}).then((d) => { GZ.write('ww_matrix_seasons_cache', d); return d; }).catch(() => GZ.read('ww_matrix_seasons_cache', []))) || GZ.read('ww_matrix_seasons_cache', []) || [];
-    const season = seasons.find((s) => s.seasonId === p.seasonId), hot = season ? new Set([...names(season.buff2Roles), ...names(season.buff3Roles), ...names(season.buff4Roles)]) : new Set();
-    const used = {}; p.teams.flat().forEach((s) => { const r = roleOf(s); if (r) used[r.id] = (used[r.id] || 0) + 1; });
-    const slot = (s, t, i) => { const r = roleOf(s); return r ? `<button type="button" class="slot" data-act="team-pick" data-t="${t}" data-i="${i}">${avatar(r.role)}<span><b>${esc(roleName(r.role))}</b><small>${pctOf(own, r) ? totalText(pctOf(own, r)) : T('還沒有紀錄', 'No record')}${hot.has(r.role) ? `　<em>${T('賽季加成', 'Season buff')}</em>` : ''}</small></span></button>` : `<button type="button" class="slot none2" data-act="team-pick" data-t="${t}" data-i="${i}">${T('選角色', 'Add')}</button>`; };
-    const over = p.roles.filter((r) => used[r.id] > maxUse(r));
-    return `<div class="head"><div><h1>${T('編隊', 'Teams')}</h1><p class="b-mut">${T('和舊版的矩陣編隊共用同一份資料。治療角色可以上兩隊，其他角色一隊。', 'Shares its plans with the old version. Healers can join two teams, others one.')}</p></div></div>
-      <div class="filters"><select id="tm-plan" aria-label="${T('計畫', 'Plan')}">${Object.values(st.projects).map((x) => opt(x.id, st.activeId, x.name)).join('')}</select><select id="tm-season" aria-label="${T('賽季', 'Season')}">${opt('', p.seasonId || '', T('不指定賽季', 'No season'))}${p.seasonId && !season ? opt(p.seasonId, p.seasonId) : ''}${seasons.map((s) => opt(s.seasonId, p.seasonId, `${s.seasonId} ${s.theme || ''}`)).join('')}</select>
-        <button type="button" class="btn" data-act="team-new">${T('新計畫', 'New plan')}</button><button type="button" class="btn" data-act="team-rename">${T('改名', 'Rename')}</button><button type="button" class="btn" data-act="team-drop">${T('刪除計畫', 'Delete plan')}</button></div>
-      ${season ? `<p class="sub" style="margin-bottom:14px">${esc(season.seasonDate || '')}${season.resistance ? `　${T('敵方抗性', 'Enemy RES')}：${esc(season.resistance)}` : ''}${hot.size ? `　${T('加成角色', 'Buffed')}：${esc([...hot].join('、'))}` : ''}</p>` : ''}
-      <div class="b-row" style="margin-bottom:16px"><button type="button" class="btn pri" data-act="team-auto">${T('依分數自動編隊', 'Fill by score')}</button><button type="button" class="btn" data-act="team-add">${T('加一隊', 'Add team')}</button><span class="b-grow"></span><button type="button" class="btn" data-act="team-pull">${T('從雲端載入', 'Load from cloud')}</button><button type="button" class="btn" data-act="team-push">${T('存到雲端', 'Save to cloud')}</button></div>
-      ${over.length ? `<p class="b-chip warn" style="margin-bottom:12px">${icon('warn')}${T(`${over.map((r) => r.role).join('、')}用在太多隊`, `${over.map((r) => roleName(r.role)).join(', ')} used in too many teams`)}</p>` : ''}
-      <ol class="teams">${p.teams.map((t, i) => { const rs = [0, 1, 2].map((k) => roleOf(t[k])).filter(Boolean), note = (Array.isArray(p.teamNotes) ? p.teamNotes[i] : (p.teamNotes || {})[i]) || ''; return `<li><header><h2>${T(`第 ${i + 1} 隊`, `Team ${i + 1}`)}</h2><span class="b-mut">${rs.length ? T('平均 ', 'Average ') + totalText(rs.reduce((n, r) => n + pctOf(own, r), 0) / rs.length) : ''}</span><button type="button" class="ib" data-act="team-del" data-t="${i}" aria-label="${T(`刪除第 ${i + 1} 隊`, `Delete team ${i + 1}`)}">${icon('trash')}</button></header><div class="slots3">${[0, 1, 2].map((k) => slot(t[k], i, k)).join('')}</div><input class="in" id="tm-note-${i}" data-note="${i}" value="${esc(typeof note === 'string' ? note : '')}" placeholder="${T('備註', 'Note')}" aria-label="${T(`第 ${i + 1} 隊備註`, `Team ${i + 1} note`)}"></li>`; }).join('')}</ol>
-      ${own.size ? '' : `<p class="b-mut gap">${T('載入 UID 後，會自動帶入你角色的分數。', 'Load your UID to bring in your scores.')}</p>`}`;
-  }
-  async function pickRole(t, i) {
-    const b = book(), { p, own, roleOf } = b, used = {}; p.teams.flat().forEach((s) => { const r = roleOf(s); if (r) used[r.id] = (used[r.id] || 0) + 1; });
-    const cell = (r) => `<button type="button" class="btn" data-value="${esc(r.id)}" data-n="${esc((r.role + ' ' + lookupRoleEN(r.role)).toLowerCase())}">${avatar(r.role, 'b-av b-s')}<span>${esc(roleName(r.role))}<small class="b-mut" style="display:block">${pctOf(own, r) ? totalText(pctOf(own, r)) : T('無紀錄', 'No record')}${used[r.id] ? T(`・已用 ${used[r.id]} 隊`, ` · used ${used[r.id]}`) : ''}</small></span></button>`;
-    const sorted = [...p.roles].sort((a, c) => pctOf(own, c) - pctOf(own, a));
-    const box = dialog(T('選角色', 'Choose character'), `<input class="in" type="search" id="tm-find" placeholder="${T('搜尋角色', 'Search')}" aria-label="${T('搜尋角色', 'Search')}" style="margin-bottom:14px">${Object.entries(TYPE).map(([k, n]) => `<section><h3 style="margin:10px 0 8px">${T(...n)}</h3><div class="opts">${sorted.filter((r) => r.type === k && (own.has(r.role) || r.custom)).map(cell).join('')}</div></section>`).join('')}<div class="b-row end" style="margin-top:16px"><button type="button" class="btn" data-value="-">${T('清空這格', 'Clear slot')}</button></div>`);
-    $('#tm-find', box.el).oninput = (e) => { const q = e.target.value.trim().toLowerCase(); box.el.querySelectorAll('[data-n]').forEach((x) => { x.hidden = !x.dataset.n.includes(q); }); };
-    const v = await box;
-    if (!v) return;
-    const team = [0, 1, 2].map((k) => p.teams[t][k] || null);
-    if (v !== '-') { const same = team.findIndex((s) => { const r = roleOf(s); return r && r.id === v; }); if (same >= 0) team[same] = team[i]; }
-    team[i] = v === '-' ? null : v; p.teams[t] = team; keep(b); GZ.hooks.refresh();
-  }
-  function autoTeams() {
-    const b = book(), { p, own } = b, season = (GZ.read('ww_matrix_seasons_cache', []) || []).find((s) => s.seasonId === p.seasonId), hot = season ? [...names(season.buff2Roles), ...names(season.buff3Roles), ...names(season.buff4Roles)] : [];
-    const left = {}, pool = p.roles.filter((r) => own.has(r.role)).sort((a, c) => (pctOf(own, c) + (hot.includes(c.role) ? 10 : 0)) - (pctOf(own, a) + (hot.includes(a.role) ? 10 : 0)));
-    pool.forEach((r) => { left[r.id] = maxUse(r); });
-    const take = (team, type) => { const r = pool.find((x) => left[x.id] && !team.includes(x.id) && (!type || x.type === type)); if (r) { left[r.id]--; team.push(r.id); } };
-    const count = Math.max(1, p.teams.length), out = Array.from({ length: count }, () => []);
-    for (const type of ['dps', 'healer', 'sub']) out.forEach((t) => take(t, type));
-    out.forEach((t) => { while (t.length < 3) { const n = t.length; take(t); if (t.length === n) break; } });
-    p.teams = out.map((t) => [t[0] || null, t[1] || null, t[2] || null]); keep(b);
-  }
-  const teamActs = {
-    'team-pick': (x) => { pickRole(+x.dataset.t, +x.dataset.i); },
-    'team-add': () => { const b = book(); b.p.teams.push([null, null, null]); keep(b); },
-    async 'team-del'(x) { const b = book(), t = b.p.teams[+x.dataset.t]; if (t.some(Boolean) && !await confirmBox(T('刪除這一隊？', 'Delete this team?'), T('這一隊的角色和備註會移除。', 'Its characters and note are removed.'), T('刪除', 'Delete'), true)) return; b.p.teams.splice(+x.dataset.t, 1); if (Array.isArray(b.p.teamNotes)) b.p.teamNotes.splice(+x.dataset.t, 1); keep(b); GZ.hooks.refresh(); },
-    async 'team-auto'() { const b = book(); if (!b.own.size) return toast(T('先載入 UID，才有角色可以編', 'Load your UID first'), 'bad'); if (!isEmpty(b.p) && !await confirmBox(T('重新自動編隊？', 'Refill all teams?'), T('目前排好的隊伍會被換掉。', 'Your current teams are replaced.'), T('重新編隊', 'Refill'))) return; autoTeams(); GZ.hooks.refresh(); },
-    async 'team-new'() { const name = await ask(T('新計畫', 'New plan'), T(`計畫 ${new Date().getMonth() + 1}/${new Date().getDate()}`, 'Plan')); if (!name) return; const b = book(), id = 'proj_' + Date.now(), now = new Date().toISOString(); b.st.projects[id] = { id, name, seasonId: b.p.seasonId || '', createdAt: now, updatedAt: now, teams: [[null, null, null], [null, null, null], [null, null, null]], manualScores: [], teamNotes: [], roles: b.p.roles }; b.st.activeId = id; GZ.write(projKey(), b.st); GZ.hooks.refresh(); },
-    async 'team-rename'() { const b = book(), name = await ask(T('改名', 'Rename'), b.p.name); if (name) { b.p.name = name; keep(b); GZ.hooks.refresh(); } },
-    async 'team-drop'() { const b = book(); if (!await confirmBox(T(`刪除「${b.p.name}」？`, `Delete “${b.p.name}”?`), T('只刪除這台裝置上的計畫；存過雲端的可以再載回來。', 'Removes it from this device only. Cloud copies can be loaded again.'), T('刪除', 'Delete'), true)) return; delete b.st.projects[b.p.id]; GZ.write(projKey(), b.st); GZ.hooks.refresh(); },
-    async 'team-pull'() {
-      const uid = GZ.uid(); if (!uid) return toast(T('先載入 UID', 'Load your UID first'), 'bad');
-      try { const list = await offline('offlineList', { role: 'matrix_project', uid }), b = book(); let n = 0; for (const x of list || []) { if (!x.id || !x.payload || !Array.isArray(x.payload.teams)) continue; const mine = b.st.projects[x.id]; if (!mine || Date.parse(x.payload.updatedAt || x.updatedAt || 0) > Date.parse(mine.updatedAt || 0)) { b.st.projects[x.id] = { ...x.payload, id: x.id, name: String(x.payload.name || x.id) }; n++; } } GZ.write(projKey(), b.st); GZ.hooks.refresh(); toast(n ? T(`載入 ${n} 份計畫`, `${n} plans loaded`) : T('雲端沒有更新的計畫', 'Nothing newer in the cloud'), 'ok'); } catch (e) { toast(T('載入失敗：', 'Load failed: ') + e.message, 'bad'); }
-    },
-    async 'team-push'() {
-      const uid = GZ.uid(), b = book(), { p, roleOf } = b; if (!uid) return toast(T('先載入 UID', 'Load your UID first'), 'bad');
-      const rich = p.teams.map((t) => t.map((s) => { const r = roleOf(s); return r ? { id: r.id, role: r.role, name: r.role, score: r.score || 0, chainCount: r.chainCount || 0, type: r.type || '' } : null; }));
-      const meta = { name: p.name, seasonId: p.seasonId || '', createdAt: p.createdAt || p.updatedAt, updatedAt: p.updatedAt }, body = { id: p.id, uid, role: 'matrix_project', source: 'web_matrix', payload: { id: p.id, ...meta, teams: rich, manualScores: p.manualScores || [], teamNotes: p.teamNotes || [], teamBuffs: p.teamBuffs || [], roles: p.roles }, meta };
-      try { try { await offline('offlineUpdate', null, body); } catch (e) { await offline('offlineCreate', null, body); } b.st.syncStatus = 'synced'; GZ.write(projKey(), b.st); toast(T('已存到雲端', 'Saved to cloud'), 'ok'); } catch (e) { toast(T('存到雲端失敗，這台裝置上的還在：', 'Cloud save failed, local copy kept: ') + e.message, 'bad'); }
-    },
-  };
-  async function ask(title, value) { const box = dialog(title, `<form method="dialog"><input class="in" id="ask-name" maxlength="40" value="${esc(value)}" aria-label="${esc(title)}"><div class="b-row end" style="margin-top:16px"><button type="button" class="btn" data-close>${T('取消', 'Cancel')}</button><button class="btn pri" value="ok">${T('確定', 'OK')}</button></div></form>`, { cls: 'small' }), input = $('#ask-name', box.el); input.select(); return (await box) === 'ok' ? input.value.trim() : ''; }
-
   function change(e) {
     const { id, value, dataset, checked } = e.target;
     if (id === 'sim-role') { sim.role = value; sim.rolls = 0; } else if (id === 'sim-cost') { sim.cost = value; sim.rolls = 0; } else if (id === 'sim-goal') { sim.goal = +value; sim.rolls = 0; }
     else if (dataset.mate) { dpsSet.mates[dataset.mate] = { ...dpsSet.mates[dataset.mate], [dataset.f]: value }; GZ.write(DPS_KEY, dpsSet); }
     else if (/^dps-(enemy|resist|time)$/.test(id)) { const k = id.slice(4), lim = { enemy: [1, 120], resist: [-100, 100], time: [1, 180] }[k]; dpsSet[k] = Math.max(lim[0], Math.min(lim[1], +value || lim[0])); GZ.write(DPS_KEY, dpsSet); }
     else if (id === 'dps-active') { dpsSet.active = value; GZ.write(DPS_KEY, dpsSet); }
-    else if (id === 'tm-plan') { const b = book(); b.st.activeId = value; GZ.write(projKey(), b.st); }
-    else if (id === 'tm-season') { const b = book(); b.p.seasonId = value; keep(b); }
-    else if (dataset.note) { const b = book(); b.p.teamNotes = Array.isArray(b.p.teamNotes) ? b.p.teamNotes : Object.values(b.p.teamNotes || {}); b.p.teamNotes[dataset.note] = value; keep(b); return false; }
-    else return null;
+    else return GZ.teams.change(e.target);
     return true;
   }
-  GZ.tools = { feedback, simulator, dps, teams, change, computeDps, dpsSet, loadDb, sim, resetSim,
-    acts: { ...GZ.plan.acts, ...simActs, ...teamActs, ...GZ.media.acts, ...GZ.rewards.acts, ...GZ.guide.acts, 'dps-retry': () => GZ.dropResource('dpsdb'), 'dps-src': (b, item) => { dpsSources(item, b.dataset.key); return false; }, 'dps-rot': (b, item) => { dpsEdit(item); return false; } } };
+  GZ.tools = { feedback, simulator, dps, teams: GZ.teams.page, change, computeDps, dpsSet, loadDb, sim, resetSim,
+    acts: { ...GZ.plan.acts, ...simActs, ...GZ.teams.acts, ...GZ.media.acts, ...GZ.rewards.acts, ...GZ.guide.acts, 'dps-retry': () => GZ.dropResource('dpsdb'), 'dps-src': (b, item) => { dpsSources(item, b.dataset.key); return false; }, 'dps-rot': (b, item) => { dpsEdit(item); return false; } } };
 })();
