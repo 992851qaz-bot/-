@@ -78,7 +78,7 @@
   };
   const teamHtml = (b, hot) => b.p.teams.map((t, i) => {
     const rs = t.map(b.roleOf).filter(Boolean), sum = rs.reduce((n, r) => n + pctOf(b, r), 0), note = typeof b.p.teamNotes[i] === 'string' ? b.p.teamNotes[i] : '';
-    return `<li><header><h2>T${i + 1}</h2><span class="b-mut">${sum ? T('平均 ', 'Avg ') + totalText(sum / rs.length) : ''}</span><button type="button" class="ib" data-act="tm-menu" data-t="${i}" aria-label="${T(`第 ${i + 1} 隊：備註、順序、刪除`, `Team ${i + 1}: note, order, delete`)}">${icon('edit')}</button></header><div class="tm3">${t.map((s, k) => cell(b, s, i, k, hot)).join('')}</div>${note ? `<p class="tm-note">${esc(note)}</p>` : ''}</li>`;
+    return `<li><header><h2>T${i + 1}</h2><span class="b-mut">${sum ? T('平均 ', 'Avg ') + totalText(sum / rs.length) : ''}</span>${rs.length ? `<a class="tm-mv" href="#/moves?team=${encodeURIComponent(t.map((s) => { const r = b.roleOf(s); return r ? r.role : ''; }).join('/'))}">${T('排軸', 'Rotation')}</a>` : ''}<button type="button" class="ib" data-act="tm-menu" data-t="${i}" aria-label="${T(`第 ${i + 1} 隊：備註、順序、刪除`, `Team ${i + 1}: note, order, delete`)}">${icon('edit')}</button></header><div class="tm3">${t.map((s, k) => cell(b, s, i, k, hot)).join('')}</div>${note ? `<p class="tm-note">${esc(note)}</p>` : ''}</li>`;
   });
   function benchHtml(b, hot) {
     const used = usage(b), q = view.find.trim().toLowerCase(), order = { dps: 0, sub: 1, healer: 2 }, invest = (r) => { const c = codeOf(b, r.role); return c ? c.chain * 10 + Math.min(c.weapon, 1) * 15 : -1; };

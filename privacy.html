@@ -29,7 +29,7 @@
   <div class="bar"><a href="./">← GAMEZH 首頁</a><button class="lang-toggle" type="button" data-lang-toggle></button></div>
 
   <h1>GAMEZH 手機版 App 隱私權政策</h1>
-  <p class="meta">適用：GAMEZH Android App（com.gamezh.echohud，2.6.3 版起）　最後更新：2026 年 12 月 28 日</p>
+  <p class="meta">適用：GAMEZH Android App（com.gamezh.echohud，2.6.3 版起）　最後更新：2026 年 12 月 31 日</p>
 
   <p>本政策說明 GAMEZH（以下稱「我們」）的 Android App 如何蒐集、使用、傳輸及保存你的資料。GAMEZH 是玩家自製的第三方工具，與庫洛遊戲沒有關聯。電腦版「GameZH HUD」（4.1.8 版起）的「電腦手機互通」和「好友」使用同一套服務，第二節這兩項與第六節的保存期限同樣適用。</p>
 
@@ -97,6 +97,12 @@
   <p>加好友連結的好友碼放在網址的「#」後面，瀏覽器不會把這一段傳給網站伺服器。</p>
   <p><b>網頁版的好友</b>（<a href="echo.html">echo.html</a>）使用同一套服務，規則和上面相同：內容先在瀏覽器裡加密，只有你按下「同意並開始分享」後才會上傳，而且只能分享 AUTH 驗證碼所屬 UID 的角色。使用前要輸入驗證碼：我們在 Cloudflare 的伺服器會把驗證碼和你的 IP 位址送到驗證伺服器核對，通過後發給瀏覽器一張 14 天有效的通行證。驗證碼不會存在瀏覽器或 Cloudflare。為了防止濫用，伺服器會用無法反推的雜湊值計算每個帳號與 IP 每天的使用次數，約一週後刪除。</p>
   <p><b>共用的好友名單</b>：登入 AUTH 驗證碼後，手機版、電腦版和網頁版會共用同一份好友名單（在 Discord 機器人使用好友功能時也是同一份），以你的 UID 與申請驗證碼的 Discord 帳號對應，所以驗證碼更新後名單還在。共用的內容是：好友的好友碼、暱稱與備註、刪除紀錄、你的暱稱與分享設定、你的好友碼和修改分享用的密碼、你的遊戲帳號 UID。這份名單由我們在 Cloudflare 的伺服器加密後保存，<b>金鑰在伺服器</b>，和好友配裝這類只有你和好友的裝置能解開的內容不同；配裝不在這份名單裡。手機版與電腦版登入時，驗證碼也會先經過這個伺服器核對，不會保存。半年沒有更新會自動刪除，想提早刪除請用下方的聯絡方式告訴我們。</p>
+
+  <h3>載入互通資料到網頁（選用）</h3>
+  <p>只有你在網頁登入 AUTH 驗證碼並按「載入電腦、手機的角色」時，瀏覽器才會下載你自己的互通資料並在瀏覽器裡解開，只取角色、聲骸、武器與共鳴鏈，存在這個瀏覽器。登入時伺服器會發給瀏覽器一把只能讀取的憑證，保存 14 天，不能修改或刪除互通資料。這些角色不會自動上傳到排行。</p>
+  <h3>排軸（選用）</h3>
+  <p>登入 AUTH 驗證碼後，你排的連招與電腦版配隊頁的隊伍會存到我們在 Cloudflare 的伺服器，讓電腦版和網頁版共用。這些內容以你的帳號代號對應，沒有另外加密，我們看得到；400 天沒有使用會自動刪除。</p>
+  <p>按「上傳到共享排軸」後，標題、三位角色、動作、備註與你填的署名會公開，任何人都看得到；選「只產生分享碼」時，拿到分享碼的人才看得到。你的 UID 與 Discord 帳號不會顯示。你可以隨時取消分享，取消後就會刪除。分享過的連招標題也會列在好友看得到的內容裡。請勿上傳別人的作品，或包含辱罵、色情、廣告與個人資料的內容；被多人檢舉時會自動收起來。</p>
 
   <h3>下載排行與角色資料</h3>
   <p>你在排行點「看原圖」時，App 會從庫洛官方圖床下載該圖卡，蓋掉玩家名稱與 UID 後才存在手機。</p>
@@ -171,7 +177,7 @@
   <div class="bar"><a href="./">← GAMEZH home</a><button class="lang-toggle" type="button" data-lang-toggle></button></div>
 
   <h1>GAMEZH Android App Privacy Policy</h1>
-  <p class="meta">Applies to: GAMEZH Android app (com.gamezh.echohud, version 2.6.3 and later) · Last updated: December 28, 2026</p>
+  <p class="meta">Applies to: GAMEZH Android app (com.gamezh.echohud, version 2.6.3 and later) · Last updated: December 31, 2026</p>
 
   <p>This policy explains how the Android app from GAMEZH ("we", "us") collects, uses, transfers and stores your data. GAMEZH is a third-party tool made by a player and is not affiliated with Kuro Games. The PC program "GameZH HUD" (version 4.1.8 and later) uses the same service for "PC and phone sync" and "Friends", so those two parts of Section 2 and the retention periods in Section 6 apply to it as well.</p>
 
@@ -239,6 +245,12 @@
   <p>In a friend link, the friend code comes after the "#" in the address. Browsers do not send that part to the website's server.</p>
   <p><b>Friends on the web</b> (<a href="echo.html">echo.html</a>) uses the same service under the same rules: content is encrypted in the browser first, is uploaded only after you tap "Agree and start sharing", and can include only characters of the UID that the AUTH code belongs to. You need to enter the code before using it: our server at Cloudflare sends the code and your IP address to the verification server, and if it is valid the browser receives a pass that lasts 14 days. The code is not stored in the browser or at Cloudflare. To prevent abuse, the server counts daily use per account and per IP address using hash values that cannot be reversed. These are deleted after about a week.</p>
   <p><b>Shared friend list</b>: after signing in with an AUTH code, the Android, PC and web versions share one friend list (the Discord bot uses the same list when you use its friends feature). It is linked to your UID and the Discord account that requested the code, so the list remains when your code is renewed. It contains: your friends' friend codes, nicknames and notes, deletion records, your nickname and sharing settings, your friend code and the password used to change your share, and the UIDs of your game accounts. Our server at Cloudflare encrypts this list before storing it, and <b>the key is on the server</b>. This differs from content such as shared loadouts, which only your and your friends' devices can decrypt. Loadouts are not part of this list. When you sign in on the Android or PC version, the code is also checked through this server and is not stored. The list is deleted automatically after six months without an update. To have it deleted earlier, contact us as described below.</p>
+
+  <h3>Loading synced data on the website (optional)</h3>
+  <p>Only when you sign in with an AUTH code on the website and press "Load from my apps" does your browser download your own synced data and decrypt it in the browser. It takes only characters, echoes, weapons and resonance chain, and keeps them in that browser. The server gives the browser a read-only credential kept for 14 days; it cannot change or delete synced data. These characters are not uploaded to the ranking automatically.</p>
+  <h3>Rotations (optional)</h3>
+  <p>After you sign in with an AUTH code, the rotations you make and the teams on the Windows app's team page are stored on our Cloudflare server so the Windows app and website can share them. They are linked to a code derived from your account and are not separately encrypted, so we can see them. They are deleted after 400 days without use.</p>
+  <p>If you publish a rotation, its title, three characters, actions, notes and the name you sign with become public. With "Code only", only people who have the code can see it. Your UID and Discord account are never shown. You can stop sharing at any time, which deletes it. Titles of shared rotations also appear in what your friends can see. Do not upload other people's work, or insults, sexual content, ads or personal data. Rotations reported by several people are hidden automatically.</p>
 
   <h3>Downloading rankings and character data</h3>
   <p>When you tap "View original" in the rankings, the app downloads that card from Kuro Games' official image host and covers the player name and UID before storing it on your phone.</p>

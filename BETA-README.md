@@ -33,6 +33,7 @@
 | `assets/beta/friends-page.js` | 好友的畫面，含和好友比傷害（用 `assets/damage/` 的引擎） |
 | `assets/beta/tools.js` | 錯誤回報、詞條模擬、DPS 循環 |
 | `assets/beta/teams.js` | 編隊：隊伍一次看完、點角色再點格子、複製與貼上名單。別人的名單存在計畫的 `guest`（鏈數與專武），不帶入自己的分數 |
+| `assets/beta/moves.js` | 排軸：編輯、和電腦版互通、共享排軸、分享碼、好友分享的，以及「載入電腦、手機的角色」按鈕。角色名用電腦版寫法（漂泊者光、秧秧玄翎），和好友卡片不同；規則同電腦版 `rotation.py`、`rotation_cloud.py` 與 `GameZH_sync/src/moves.js` |
 | `assets/beta/roster.js` | 名單文字與智能配對的規則，和電腦版 `roster_text.py`、`matrix.smart_pair` 相同，要改一起改；`roster.json`、`teams.json` 由電腦版 `tools/make_roster_data.py` 產生，更新後把 `teams.js` 裡的 `?v=` 加 1 |
 | `assets/beta/pages.js` | 我的角色、排行、聲骸庫、更多 |
 | `assets/beta/app.js` | 換頁、辨識流程、修改試算、Ctrl K 搜尋 |

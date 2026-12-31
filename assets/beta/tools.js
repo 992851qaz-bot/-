@@ -187,5 +187,5 @@
     return true;
   }
   GZ.tools = { feedback, simulator, dps, teams: GZ.teams.page, change, computeDps, dpsSet, loadDb, sim, resetSim,
-    acts: { ...GZ.plan.acts, ...simActs, ...GZ.teams.acts, ...GZ.media.acts, ...GZ.rewards.acts, ...GZ.guide.acts, 'dps-retry': () => GZ.dropResource('dpsdb'), 'dps-src': (b, item) => { dpsSources(item, b.dataset.key); return false; }, 'dps-rot': (b, item) => { dpsEdit(item); return false; } } };
+    acts: { ...GZ.plan.acts, ...simActs, ...GZ.teams.acts, ...GZ.moves.acts, ...GZ.media.acts, ...GZ.rewards.acts, ...GZ.guide.acts, 'dps-retry': () => GZ.dropResource('dpsdb'), 'dps-src': (b, item) => { dpsSources(item, b.dataset.key); return false; }, 'dps-rot': (b, item) => { dpsEdit(item); return false; } } };
 })();

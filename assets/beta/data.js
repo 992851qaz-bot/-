@@ -172,7 +172,7 @@
   }
   const inCloud = (h) => ['success', 'duplicate'].includes(h.uploadStatus); // duplicate：雲端已經有同一筆
   /* 資料沒問題卻還沒上傳成功的（斷線、逾時、關太快），可以直接補傳 */
-  const canUpload = (h) => !isLocal(h) && !inCloud(h) && h.uploadStatus !== 'demo' && /^\d{9}$/.test(String(h.global.uid || '')) && g_weightNames.includes(h.global.role) && h.echoes.length > 0 && h.echoes.every((e) => e.main1 && (e.subs || []).length) && !hasErrors(h.echoes);
+  const canUpload = (h) => !isLocal(h) && !inCloud(h) && !['demo', 'app'].includes(h.uploadStatus) && /^\d{9}$/.test(String(h.global.uid || '')) && g_weightNames.includes(h.global.role) && h.echoes.length > 0 && h.echoes.every((e) => e.main1 && (e.subs || []).length) && !hasErrors(h.echoes);
   /* 目前 UID 的紀錄有幾筆在雲端、幾筆只在這台裝置 */
   function cloud() { const list = history().filter((h) => String(h.global.uid || '') === GZ.uid()), up = list.filter(inCloud).length; return { up, local: list.length - up }; }
   function dailyBackup() {

@@ -28,7 +28,7 @@
   sysLight.addEventListener('change', () => { paintTheme(); if (ready) GZ.hooks.refresh(); });
 
   /* ---- 路由 ---- */
-  const NAV = [['', 'users', '我的角色', 'Roster'], ['plan', 'target', '養成', 'Planner'], ['rank', 'trophy', '排行', 'Ranking'], ['library', 'grid', '聲骸庫', 'Library'], ['friends', 'pals', '好友', 'Friends'], ['teams', 'team', '編隊', 'Teams'], ['sim', 'dice', '模擬', 'Simulator'], ['awards', 'medal', '成就獎勵', 'Rewards'], ['more', 'more', '備份設定', 'Settings']];
+  const NAV = [['', 'users', '我的角色', 'Roster'], ['plan', 'target', '養成', 'Planner'], ['rank', 'trophy', '排行', 'Ranking'], ['library', 'grid', '聲骸庫', 'Library'], ['friends', 'pals', '好友', 'Friends'], ['teams', 'team', '編隊', 'Teams'], ['moves', 'clock', '排軸', 'Rotations'], ['sim', 'dice', '模擬', 'Simulator'], ['awards', 'medal', '成就獎勵', 'Rewards'], ['more', 'more', '備份設定', 'Settings']];
   /* 直接開到角色的某個分頁：用正在看的角色，沒有的話用分數最高的 */
   const TOOL_TABS = [['report', 'check', '診斷建議', 'Report'], ['compare', 'bars', '和大家比', 'Compare'], ['damage', 'bolt', '傷害表', 'Damage'], ['dps', 'clock', 'DPS 循環', 'DPS'], ['share', 'image', '圖片／GIF', 'Images and GIF']];
   let lastId = '';
@@ -55,7 +55,7 @@
     if (r.page === 'c' && r.tab === 'damage' && shown === r.key && $('#damage')) return strip(r); // 傷害表自己管理畫面
     const focus = document.activeElement && document.activeElement.id, caret = focus && document.activeElement.selectionStart;
     const slid = shown === r.key ? [...main.querySelectorAll('.deck > .b-echoes')].map((x) => x.scrollLeft) : [];
-    main.innerHTML = jobBar() + (r.page === 'c' ? (item ? GZ.character(item, r.tab) : `<div class="empty"><p>${T('找不到這筆紀錄，可能已經被移除。', 'Record not found.')}</p><a class="btn" href="#/">${T('回到我的角色', 'Back to roster')}</a></div>`) : r.page === 'rank' ? pages.ranking(r.query) : r.page === 'library' ? pages.library(r.query) : r.page === 'awards' ? GZ.rewards.page(r.id) : r.page === 'guide' ? GZ.guide.page() : r.page === 'plan' ? GZ.plan.page() : r.page === 'teams' ? GZ.tools.teams() : r.page === 'sim' ? GZ.tools.simulator() : r.page === 'friends' ? GZ.friendPage.page(r.id, r.query) : r.page === 'more' ? pages.more() : pages.home());
+    main.innerHTML = jobBar() + (r.page === 'c' ? (item ? GZ.character(item, r.tab) : `<div class="empty"><p>${T('找不到這筆紀錄，可能已經被移除。', 'Record not found.')}</p><a class="btn" href="#/">${T('回到我的角色', 'Back to roster')}</a></div>`) : r.page === 'rank' ? pages.ranking(r.query) : r.page === 'library' ? pages.library(r.query) : r.page === 'awards' ? GZ.rewards.page(r.id) : r.page === 'guide' ? GZ.guide.page() : r.page === 'plan' ? GZ.plan.page() : r.page === 'moves' ? GZ.moves.page(r.id, r.query) : r.page === 'teams' ? GZ.tools.teams() : r.page === 'sim' ? GZ.tools.simulator() : r.page === 'friends' ? GZ.friendPage.page(r.id, r.query) : r.page === 'more' ? pages.more() : pages.home());
     if (r.page === 'rank' && rank.info === null && !rank.loading && !rank.error && GZ.autoRank()) setTimeout(loadRank, 50);
     if (slid.some(Boolean)) main.querySelectorAll('.deck > .b-echoes').forEach((x, i) => { if (slid[i]) x.scrollLeft = slid[i]; });
     strip(r);

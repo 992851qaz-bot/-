@@ -57,7 +57,7 @@
     return steps;
   }
 
-  const STATUS = { success: ['已存到雲端', 'Saved to cloud'], duplicate: ['已存到雲端', 'Saved to cloud'], uploading: ['上傳中', 'Uploading'], pending: ['尚未上傳', 'Not uploaded'], wait_fix: ['有欄位要修正', 'Needs a fix'], error: ['上傳失敗', 'Upload failed'], custom_local: ['本機試算稿', 'Local draft'], demo: ['範例資料', 'Sample data'] };
+  const STATUS = { success: ['已存到雲端', 'Saved to cloud'], duplicate: ['已存到雲端', 'Saved to cloud'], uploading: ['上傳中', 'Uploading'], pending: ['尚未上傳', 'Not uploaded'], wait_fix: ['有欄位要修正', 'Needs a fix'], error: ['上傳失敗', 'Upload failed'], custom_local: ['本機試算稿', 'Local draft'], demo: ['範例資料', 'Sample data'], app: ['從電腦、手機載入', 'From your apps'] };
   function header(item, ev, tab) {
     const g = item.global, gr = grade(ev.pct), st = STATUS[item.uploadStatus], builds = ev.builds;
     const retry = ['pending', 'wait_fix', 'error'].includes(item.uploadStatus);

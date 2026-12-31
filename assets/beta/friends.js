@@ -48,16 +48,16 @@
     if (before && before.uid && before.uid !== body.uid && (state().me.code || state().list.length)) { S = { me: {}, list: [], guests: [], inbox: [], old: [], gone: {}, pulled: 0 }; write(KEY + '_' + before.uid, read(KEY, {})); }
     const kept = read(KEY + '_' + body.uid, null); // 換回之前用過的帳號：名單還在
     if (kept && !state().me.code) { S = null; write(KEY, kept); localStorage.removeItem(KEY + '_' + body.uid); }
-    write(PASS, { pass: body.pass, uid: body.uid, exp: body.exp }); save();
+    write(PASS, { pass: body.pass, uid: body.uid, exp: body.exp, ...(body.view && /^[0-9a-f]{64}\.[0-9a-f]{64}$/.test(body.view.at) && /^[0-9a-f]{64}$/.test(body.view.key) ? { view: { at: body.view.at, key: body.view.key } } : {}) }); save();
     return body.uid;
   }
 
   /* ---- 連線 ---- */
   const busy = (status) => (status === 429 ? T('太頻繁了，請過一分鐘再試', 'Too many requests, try again in a minute') : T('好友服務忙碌中，請過一分鐘再試', 'The friend service is busy, try again in a minute'));
-  async function http(method, path, { data, who } = {}) {
+  async function http(method, path, { data, who, view } = {}) {
     const p = pass(), stop = new AbortController(), timer = setTimeout(() => stop.abort(), 25e3);
     try {
-      const r = await fetch(URL_ + path, { method, body: data, signal: stop.signal, headers: { ...(data ? { 'content-type': 'text/plain' } : {}), ...(p ? { 'x-pass': p.pass } : {}), ...(who ? { authorization: 'Bearer ' + who } : {}) } });
+      const r = await fetch(URL_ + path, { method, body: data, signal: stop.signal, headers: { ...(data ? { 'content-type': 'text/plain' } : {}), ...(p ? { 'x-pass': p.pass } : {}), ...(who ? { authorization: 'Bearer ' + who } : {}), ...(view ? { 'x-view': view } : {}) } });
       return { status: r.status, body: (await r.json().catch(() => null)) || {} };
     } catch (e) { throw oops('連不上好友服務，請檢查網路再試', 'Could not reach the friend service'); } finally { clearTimeout(timer); }
   }
@@ -127,8 +127,45 @@
   function flip(name) { const { me } = state(), key = `${me.tag}|${name}`, left = (me.hide || []).filter((x) => x !== name && x !== key); return set({ hide: (shown(name) ? [...left, key] : left).sort() }); }
   /* 給好友看的全部內容。加欄位前先想清楚：這裡有的，好友就看得到 */
   function card() {
-    const { me } = state(), uid = (pass() || {}).uid || '', off = (me.off || []).includes(me.tag);
-    return { v: 2, name: me.name || '', accts: [{ tag: me.tag, name: '主帳', uid: me.mask ? maskUid(uid) : uid, roles: off ? [] : myRoles().filter((r) => shown(r.name)).map(({ web, ...r }) => r) }] };
+    const { me } = state(), uid = (pass() || {}).uid || '', off = (me.off || []).includes(me.tag); const mv = GZ.moves ? GZ.moves.shared() : [];
+    return { v: 2, name: me.name || '', accts: [{ tag: me.tag, name: '主帳', uid: me.mask ? maskUid(uid) : uid, roles: off ? [] : myRoles().filter((r) => shown(r.name)).map(({ web, ...r }) => r) }], ...(mv.length ? { moves: mv } : {}) };
+  }
+  /* ---- 電腦、手機互通的角色：只能讀。解密金鑰只解得開自己的這一格，也改不了 App 的資料 ---- */
+  async function readApp(side) {
+    const { view } = pass(), { status, body } = await http('GET', '/v1/web/data/' + side, { view: view.at });
+    if (status === 404) return null;
+    if (status !== 200) { if (body.error === 'need_view' || body.error === 'need_pass') lock(); throw new FriendError(body.error === 'account_limit' ? T('今天讀取太多次了，明天再試', 'Daily limit reached') : status === 401 ? T('授權到期了，請重新輸入授權碼', 'Your access expired, enter a code again') : busy(status), status); }
+    try {
+      const blob = Uint8Array.from(atob(body.data), (c) => c.charCodeAt(0)), key = await crypto.subtle.importKey('raw', Uint8Array.from(view.key.match(/../g), (x) => parseInt(x, 16)), 'AES-GCM', false, ['decrypt']);
+      const packed = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: blob.subarray(0, 12), additionalData: enc.encode(side) }, key, blob.subarray(12));
+      return JSON.parse(new TextDecoder().decode(await pipe(packed, new DecompressionStream('gzip'), 4e7)));
+    } catch (e) { throw oops('互通資料讀不出來，請在 App 再互通一次', 'Could not read the synced data, sync again in the app'); }
+  }
+  /* App 的存檔 → [{uid, role, weapon, chain, echoes, at}] */
+  function appRoles(bundle) {
+    const out = [], accts = Array.isArray(bundle.accounts) ? bundle.accounts : [], me = pass().uid, files = bundle.files || {};
+    const sets = [{ uid: String((accts.find((a) => a && !a.files) || {}).uid || me), files }, ...accts.filter((a) => a && a.files && typeof a.files === 'object').map((a) => ({ uid: String(a.uid || ''), files: a.files }))];
+    for (const { uid, files: f } of sets) {
+      if (!/^[1-9]\d{8}$/.test(uid)) continue;
+      const panels = f['character_panels.json'] || {};
+      for (const [name, group] of Object.entries(f['character_echoes.json'] || {}).slice(0, 150)) {
+        if (!group || typeof group !== 'object') continue;
+        const p = panels[name] || {}, slots = {}, el = String(p.element || '');
+        for (const n of '12345') { const e = group[n]; if (e && Array.isArray(e.substats)) slots[n] = { cost: e.cost, main: Array.isArray(e.main_stats) ? e.main_stats : [], set: e.sonata_name, subs: e.substats.map((s) => [s && s.name, s && s.val]) }; }
+        const r = cleanRole({ name: name === '漂泊者' && el ? '漂泊者·' + el : name, slots, weapon: (p.weapon || {}).name, chain: p.chain });
+        if (r) out.push({ uid, role: r.role, weapon: r.weapon, chain: r.chain, echoes: Object.values(r.slots), at: Date.parse(String(p.updated_at || bundle.created || '').replace(' ', 'T')) || 0 });
+      }
+    }
+    return out;
+  }
+  /* 載入成網頁的紀錄；同一位角色兩邊都有時留比較新的。之前從 App 載入的整批換掉，網頁自己分析的不動。回傳幾位 */
+  async function fromApps() {
+    const best = new Map(), old = GZ.history(); let any = false;
+    for (const side of ['pc', 'phone']) { const b = await readApp(side); if (!b) continue; any = true; for (const r of appRoles(b)) { const k = r.uid + '|' + r.role, had = best.get(k); if (!had || r.at > had.at) best.set(k, r); } }
+    if (!any || !best.size) return 0;
+    const used = new Set(), items = [...best.values()].map((r) => { let id = r.at || Date.now() - 864e5; while (used.has(id)) id++; used.add(id); return { id, dbId: null, ts: new Date(r.at || Date.now()).toLocaleString(), url: '', global: { uid: r.uid, player: '', role: r.role, weapon: r.weapon }, chains: Array.from({ length: 6 }, (_, i) => i < r.chain), uploadStatus: 'app', hasUnsavedNote: false, echoes: r.echoes }; });
+    if (!write('ww_history', [...items, ...old.filter((h) => h.uploadStatus !== 'app' && !used.has(+h.id))])) throw oops('瀏覽器儲存空間已滿', 'Browser storage is full');
+    return items.filter((x) => x.global.uid === pass().uid).length || items.length;
   }
   const asks = () => state().me.ask !== false;
   const mark = async () => hex(await sha(JSON.stringify([card(), asks(), state().guests.map((g) => g.code).sort()]))).slice(0, 16);
@@ -158,8 +195,9 @@
       const roles = new Map(); for (const r of (Array.isArray(a.roles) ? a.roles : []).slice(0, 100)) { const x = cleanRole(r); if (x && !roles.has(x.role)) roles.set(x.role, x); else if (!x) left++; }
       accts.push({ tag: a.tag, name: tidy(a.name) || T(`帳號 ${accts.length + 1}`, `Account ${accts.length + 1}`), uid: /^([1-9]\d{8}|[1-9]\d\*{3}\d{4})$/.test(a.uid) ? a.uid : '', roles: [...roles.values()] });
     }
-    return { name: tidy(raw && raw.name) || T('好友', 'Friend'), accts, ...(raw && raw.ask === 1 ? { ask: 1 } : {}), ...(left ? { left } : {}) };
+    return { name: tidy(raw && raw.name) || T('好友', 'Friend'), accts, ...(raw && raw.ask === 1 ? { ask: 1 } : {}), ...(left ? { left } : {}), ...(raw && Array.isArray(raw.moves) ? { moves: cleanMoves(raw.moves) } : {}) };
   }
+  const cleanMoves = (rows) => rows.slice(0, 30).filter((m) => m && /^[A-HJ-NP-Z2-9]{8}$/.test(m.code) && Array.isArray(m.team)).map((m) => ({ code: m.code, name: [...word(m.name)].join('') || T('未命名', 'Untitled'), team: [0, 1, 2].map((i) => word(m.team[i]).slice(0, 12)) }));
 
   /* ---- 我分享的 ---- */
   async function store(rows) { // [[碼, write, 內容或 null＝刪掉]]
@@ -421,5 +459,5 @@
     return Object.entries(out).sort();
   }
   const supported = () => !!(crypto.subtle && window.CompressionStream && window.DecompressionStream);
-  GZ.friends = { FriendError, sync, state, pass, had, lock, unlock, add, apply, remove, answer, pull, kick, late, wait, start, stop, renew, set, report, get, nameOf, waiting, asks, myRoles, shown, flip, mineOf, maskUid, tidy, findCode, pairs, supported, save, _: { meet, forSync, shareEcho, seal, unseal, place, mate, card, clean, webRole, appRole } };
+  GZ.friends = { FriendError, sync, state, pass, had, lock, unlock, add, apply, remove, answer, pull, kick, late, wait, start, stop, renew, set, report, get, nameOf, waiting, asks, http, fromApps, myRoles, shown, flip, mineOf, maskUid, tidy, findCode, pairs, supported, save, _: { meet, forSync, shareEcho, seal, unseal, place, mate, card, clean, webRole, appRole } };
 })();
