@@ -139,7 +139,7 @@
     el.innerHTML = `<header><h2>${esc(title)}</h2><button type="button" class="ib" data-close aria-label="${T('關閉', 'Close')}">${icon('close')}</button></header><div class="dlg-body">${body}</div>`;
     document.body.append(el);
     let popped = false;
-    const done = new Promise((resolve) => el.addEventListener('close', () => { removeEventListener('popstate', pop); el.remove(); const end = () => { stack.splice(stack.indexOf(el), 1); resolve(el.returnValue); }; /* 等「返回」完成再繼續，之後的跳轉才不會被蓋掉 */ if (!popped && history.state && history.state.dlg) { addEventListener('popstate', end, { once: true }); history.back(); } else end(); }, { once: true }));
+    const done = new Promise((resolve) => el.addEventListener('close', () => { removeEventListener('popstate', pop); el.remove(); let over = false; const end = () => { if (over) return; over = true; removeEventListener('popstate', end); stack.splice(stack.indexOf(el), 1); resolve(el.returnValue); }; /* 等「返回」完成再繼續，之後的跳轉才不會被蓋掉 */ if (!popped && history.state && history.state.dlg) { addEventListener('popstate', end, { once: true }); setTimeout(end, 800); /* 有些 App 內建瀏覽器不發 popstate，不能一直等 */ history.back(); } else end(); }, { once: true }));
     stack.push(el);
     const pop = () => { if (stack[stack.length - 1] !== el) return; popped = true; el.close(''); }; // 視窗疊視窗時，返回只關最上面那個
     history.pushState({ dlg: 1 }, '');
