@@ -217,6 +217,26 @@
 
     footer { border-top: 1px solid var(--line); padding: 32px 0 calc(32px + var(--safe-b)); color: var(--dim); font-size: 13px; }
 
+    /* 新功能預告：連招提示（正式推出後刪這段、#rotaTeaser 和 img/rotation-*.webp） */
+    .teaser { position: relative; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,460px); align-items: center; gap: 24px; margin: -40px 0 44px; padding: 26px 28px;
+      border: 1px solid var(--mark); background: #0d1220; text-align: left; overflow: hidden; }
+    .teaser-char { position: absolute; top: 0; right: 390px; height: 100%; width: 300px; object-fit: cover; object-position: 50% 20%;
+      -webkit-mask-image: linear-gradient(90deg, transparent, #000 35%, #000 65%, transparent); mask-image: linear-gradient(90deg, transparent, #000 35%, #000 65%, transparent); }
+    .teaser-txt { position: relative; display: grid; gap: 10px; justify-items: start; }
+    .teaser-tag { padding: 5px 12px; background: #d9342f; color: #fff; font-size: 14px; font-weight: 700; line-height: 1.4; }
+    .teaser h2 { font: 900 clamp(26px, 3.1vw, 36px)/1.25 var(--sans); }
+    .teaser h2 span { display: block; color: var(--mark); }
+    .teaser-sub { font-size: 15px; color: var(--text); }
+    .teaser-when { margin-top: 4px; padding: 7px 14px; background: var(--mark); color: #14110a; font-size: 17px; font-weight: 800; line-height: 1.45; }
+    .teaser-when span { display: inline-block; }
+    .teaser-panel { position: relative; width: 100%; border-radius: 12px; }
+    @media (max-width: 960px) {
+      .teaser { grid-template-columns: minmax(0,1fr); gap: 16px; padding: 18px 16px 16px; margin: -16px 0 32px; }
+      .teaser-char { right: -40px; height: 230px; width: 220px; opacity: .55; }
+      html[lang="en"] .teaser-char { opacity: .3; }
+      .teaser-panel { max-width: 460px; }
+    }
+
     /* 首頁 hero 裡的小膠囊 */
     .news { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 26px; }
     .ev-pill { display: inline-flex; align-items: center; gap: 10px; padding: 7px 8px 7px 14px; border: 1px solid var(--line-2);
@@ -456,6 +476,16 @@
   <main>
     <section class="hero" id="home">
       <div class="wrap hero-in">
+        <section class="teaser" id="rotaTeaser" aria-labelledby="rotaTitle">
+          <img class="teaser-char" src="img/rotation-char.webp" width="640" height="714" alt="">
+          <div class="teaser-txt">
+            <span class="teaser-tag" data-en="Coming soon">新功能預告</span>
+            <h2 id="rotaTitle" data-en="Forget rotations.&lt;span&gt;Follow the overlay.&lt;/span&gt;">打軸不用背了<span>懸浮直接提示</span></h2>
+            <p class="teaser-sub" data-en="Screen recognition · Custom rotations">螢幕辨識・自訂編軸</p>
+            <p class="teaser-when" data-en="PC testing first &lt;span&gt;(in development, stay tuned)&lt;/span&gt;">電腦版優先測試<span>（開發中敬請期待）</span></p>
+          </div>
+          <img class="teaser-panel" src="img/rotation-panel.webp" width="920" height="358" alt="技能連招提示畫面：聲骸、技能 E、普攻、普攻、解放 R、切換，並標出下一步" data-en-alt="Rotation overlay: Echo, Skill E, basic attack, basic attack, Liberation R, swap, with the next step highlighted">
+        </section>
         <div data-en="Wuthering Waves toolbox · FAN-MADE" class="eyebrow center">鳴潮玩家工具箱 · FAN-MADE</div>
         <h1 data-en="Build Echoes&lt;span&gt;without the guesswork.&lt;/span&gt;">養聲骸，<span>少走冤枉路。</span></h1>
         <p data-en="&lt;b&gt;Check a whole character on the web&lt;/b&gt;, or &lt;b&gt;score Echoes live on PC while you play&lt;/b&gt;. Fan-made and free." class="lead"><b>網頁上幫整隻角色做健檢</b>，或在<b>電腦上邊玩邊幫聲骸打分</b>。玩家自製，全部免費。</p>
