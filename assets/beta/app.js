@@ -147,8 +147,9 @@
   GZ.submit = submit;
   const openUid = (uid) => withJob(T(`正在讀取 UID ${uid} 的紀錄…`, `Loading UID ${uid}…`), async () => {
     const n = await GZ.syncUid(uid);
+    GZ.names.load([uid], true);
     if (!n) { GZ.guide.open(T(`UID ${uid} 還沒有分析過的紀錄。先照下面的步驟貼一張角色圖，之後就能用 UID 載入。`, `No records for UID ${uid} yet. Paste a character image first.`)); return; }
-    setUid(uid); location.hash = '#/';
+    setUid(uid); rank.mine().catch(() => {}); location.hash = '#/';
     toast(T(`已載入 ${n} 筆紀錄`, `${n} records loaded`), 'ok');
   });
 
@@ -206,7 +207,7 @@
   async function send(item) {
     if (sending.has(item.id)) return; sending.add(item.id);
     item.uploadStatus = 'uploading'; GZ.save(item); GZ.hooks.refresh();
-    try { await GZ.upload(item); const n = GZ.rewards.uploaded(item); GZ.hooks.refresh(); toast(T('已存到雲端', 'Saved to the cloud') + (n ? T(`，獲得 ${n} 積分`, `, +${n} points`) : ''), 'ok'); } catch (e) { toast(T('已存在這台裝置，但上傳失敗：', 'Saved here, but upload failed: ') + e.message, 'bad'); }
+    try { await GZ.upload(item); rank.mine(item).catch(() => {}); const n = GZ.rewards.uploaded(item); GZ.hooks.refresh(); toast(T('已存到雲端', 'Saved to the cloud') + (n ? T(`，獲得 ${n} 積分`, `, +${n} points`) : ''), 'ok'); } catch (e) { toast(T('已存在這台裝置，但上傳失敗：', 'Saved here, but upload failed: ') + e.message, 'bad'); }
     finally { sending.delete(item.id); GZ.hooks.refresh(); }
   }
 
@@ -215,7 +216,7 @@
   async function resend() {
     const list = GZ.history().filter((h) => GZ.canUpload(h) && String(h.global.uid) !== BLOCKED).slice(0, 20); if (resending || sending.size || !list.length) return;
     resending = true; let ok = 0;
-    for (const item of list) { try { await GZ.upload(item); GZ.rewards.uploaded(item); ok++; } catch (e) { break; } } // 一筆失敗多半是連線問題，下次再試
+    for (const item of list) { try { await GZ.upload(item); rank.mine(item).catch(() => {}); GZ.rewards.uploaded(item); ok++; } catch (e) { break; } } // 一筆失敗多半是連線問題，下次再試
     resending = false; GZ.hooks.refresh();
     if (ok) toast(T(`已把先前沒傳成功的 ${ok} 筆補傳到雲端`, `Uploaded ${ok} earlier records`), 'ok');
   }
@@ -331,7 +332,7 @@
   }
   const current = () => find(route().id);
   const acts = {
-    palette, all: allTools, feedback: () => GZ.tools.feedback(current(), errors), 'rank-load': () => loadRank(!!rank.info), reload: () => boot(),
+    palette, all: allTools, feedback: () => GZ.tools.feedback(current(), errors), 'rank-load': () => loadRank(!!rank.info), reload: () => boot(), 'name-set': () => { GZ.names.edit(); return false; },
     orig: () => { const it = current(); if (it) GZ.viewImage(it.url, T(`${it.global.role}的原圖`, `${roleName(it.global.role)}: original image`), it); },
     'rank-orig': (b) => pages.rankImage(b.dataset.key),
     'deck-view': (b) => { GZ.write('gzbeta_deck', JSON.stringify(b.dataset.v)); render(); },

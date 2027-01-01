@@ -48,16 +48,16 @@
     if (before && before.uid && before.uid !== body.uid && (state().me.code || state().list.length)) { S = { me: {}, list: [], guests: [], inbox: [], old: [], gone: {}, pulled: 0 }; write(KEY + '_' + before.uid, read(KEY, {})); }
     const kept = read(KEY + '_' + body.uid, null); // 換回之前用過的帳號：名單還在
     if (kept && !state().me.code) { S = null; write(KEY, kept); localStorage.removeItem(KEY + '_' + body.uid); }
-    write(PASS, { pass: body.pass, uid: body.uid, exp: body.exp, ...(body.view && /^[0-9a-f]{64}\.[0-9a-f]{64}$/.test(body.view.at) && /^[0-9a-f]{64}$/.test(body.view.key) ? { view: { at: body.view.at, key: body.view.key } } : {}) }); save();
+    write(PASS, { pass: body.pass, uid: body.uid, exp: body.exp, ...(body.view && /^[0-9a-f]{64}\.[0-9a-f]{64}$/.test(body.view.at) && /^[0-9a-f]{64}$/.test(body.view.key) ? { view: { at: body.view.at, key: body.view.key } } : {}), ...(/^\d{9}\.[0-9a-f]{64}$/.test(body.me) ? { me: body.me } : {}) }); save();
     return body.uid;
   }
 
   /* ---- 連線 ---- */
   const busy = (status) => (status === 429 ? T('太頻繁了，請過一分鐘再試', 'Too many requests, try again in a minute') : T('好友服務忙碌中，請過一分鐘再試', 'The friend service is busy, try again in a minute'));
-  async function http(method, path, { data, who, view } = {}) {
+  async function http(method, path, { data, who, view, me } = {}) {
     const p = pass(), stop = new AbortController(), timer = setTimeout(() => stop.abort(), 25e3);
     try {
-      const r = await fetch(URL_ + path, { method, body: data, signal: stop.signal, headers: { ...(data ? { 'content-type': 'text/plain' } : {}), ...(p ? { 'x-pass': p.pass } : {}), ...(who ? { authorization: 'Bearer ' + who } : {}), ...(view ? { 'x-view': view } : {}) } });
+      const r = await fetch(URL_ + path, { method, body: data, signal: stop.signal, headers: { ...(data ? { 'content-type': 'text/plain' } : {}), ...(p ? { 'x-pass': p.pass } : {}), ...(who ? { authorization: 'Bearer ' + who } : {}), ...(view ? { 'x-view': view } : {}), ...(me ? { 'x-me': me } : {}) } });
       return { status: r.status, body: (await r.json().catch(() => null)) || {} };
     } catch (e) { throw oops('連不上好友服務，請檢查網路再試', 'Could not reach the friend service'); } finally { clearTimeout(timer); }
   }

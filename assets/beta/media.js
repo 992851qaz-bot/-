@@ -93,7 +93,7 @@
     return p;
   }
   const custom = (ev) => (ev.build && ev.build.isCustom ? T('（自訂權重）', ' (custom weights)') : '');
-  const whoText = (g) => [set.name && g.player, set.uid && g.uid && 'UID ' + g.uid].filter(Boolean).join('　');
+  const whoText = (g) => [set.name && GZ.names.of(g), set.uid && g.uid && 'UID ' + g.uid].filter(Boolean).join('　');
   const chainText = (n) => T(`${n} 鏈`, `S${n}`);
   const cardArt = async (item) => { const [face, ...sets] = await Promise.all([first(ui.roleUrls(item.global.role)), ...item.echoes.map((e) => first(ui.setUrls(splitCost(e).set)))]); return { face, sets }; };
 
@@ -147,7 +147,7 @@
     ok: () => team().length > 0, why: () => T('先載入 UID，才有角色可以排', 'Load your UID first'),
     draw(p, item, art, t) {
       const { col } = p, list = team(), g = list[0].h.global, avg = list.reduce((n, x) => n + x.ev.pct, 0) / list.length;
-      p.text(set.name && g.player ? T(`${g.player} 的角色`, `${g.player}’s characters`) : T('我的角色', 'My characters'), 40, 96, 54, col.t, { w: 800, max: 900 });
+      p.text(set.name && GZ.names.of(g) ? T(`${GZ.names.of(g)} 的角色`, `${GZ.names.of(g)}’s characters`) : T('我的角色', 'My characters'), 40, 96, 54, col.t, { w: 800, max: 900 });
       p.text([set.uid && g.uid && 'UID ' + g.uid, T(`${list.length} 個角色`, `${list.length} characters`), new Date().toLocaleDateString()].filter(Boolean).join('　'), 42, 146, 26, col.t2);
       p.text(T('平均', 'Average'), 1560, 60, 24, col.t2, { a: 'right' }); p.score(avg * part(t, 0, .7), 1560, 146, 80);
       const cw = (1520 - 16 * (COL - 1)) / COL;

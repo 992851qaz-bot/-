@@ -249,3 +249,6 @@ main:has(.tm) { max-width: 1560px; padding-top: 14px; } .tmx { display: grid; gr
 .mv-poster { max-height: min(50vh, 760px); overflow: auto; border-radius: var(--r); background: var(--p2); } .mv-poster img { display: block; width: 100%; height: auto; }
 .mv-track > li > div { align-items: flex-start; } .mv-step > small.mv-buff { white-space: normal; overflow: visible; text-overflow: clip; } .mv-axis { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 10px 0 0; font-weight: 700; } .mv-buff { color: var(--ac); } .mv-step u { display: grid; gap: 2px; margin-top: 3px; text-decoration: none; } .mv-step u s { height: 3px; border-radius: 2px; } .mv-step u .on.k0 { background: #e9b44c; } .mv-step u .on.k1 { background: #5ec8a7; } .mv-step u .on.k2 { background: #8ab4f8; } .mv-step u .on.k3 { background: #d98cd0; }
 .mv-sec { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; } .mv-tool .mv-sec .in { width: 74px; } .mv-ck { display: flex; gap: 8px; align-items: center; min-height: 40px; }
+
+/* 自己取的名字；括號裡是圖片辨識到的 */
+.nm-was { color: var(--t3); font-weight: 400; font-size: .8em; } .nm-set, .rk-at button { color: var(--ac); min-height: 44px; font-size: 13px; } .nm-view { font-size: 18px; font-weight: 700; overflow-wrap: anywhere; } .rk-at { margin: -6px 0 12px; }

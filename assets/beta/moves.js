@@ -266,8 +266,8 @@
     else if (v === 'off' && await confirmBox(T('取消分享？', 'Stop sharing?'), T('分享碼會失效，你自己的那份還在。', 'The code stops working. Your own copy stays.'), T('取消分享', 'Stop'), true)) { try { await call('DELETE', '/v1/board/' + code); toast(T('已取消分享', 'Stopped'), 'ok'); st.rows = null; st.asked = 0; sync().catch(() => {}); draw(); } catch (e) { toast(e.message, 'bad'); } }
   }
   /* 沒登入就先問授權碼；回傳登入了沒有 */
-  async function login(why) {
-    if (F.pass()) return true;
+  async function login(why, need) {
+    if (F.pass() && (!need || F.pass()[need])) return true;
     if (!F.supported()) { toast(T('這個瀏覽器太舊，請先更新', 'Please update your browser'), 'bad'); return false; }
     let ok = false;
     await dialog(T('登入授權碼', 'Log in'), `<p>${why || T('登入後，排軸和電腦版是同一份，也能分享給大家。', 'Your rotations stay in sync with the Windows app and can be shared.')}</p><form class="fr-start"><label class="fld"><span>${T('授權碼', 'Authorization code')}</span><input class="in" autofocus maxlength="200" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="AUTH-XXXX-XXXX-XXXX"></label><p class="b-bad" role="alert"></p><p class="b-mut">${T('在 <a href="https://discord.gg/WWewHKwMwa" target="_blank" rel="noopener">GAMEZH Discord</a> 輸入 <b>/授權碼</b> 就能拿到。', 'Send <b>/授權碼</b> in the <a href="https://discord.gg/WWewHKwMwa" target="_blank" rel="noopener">GAMEZH Discord</a> to get one.')}</p><div class="b-row end"><button class="btn pri">${T('登入', 'Log in')}</button></div></form>`, { cls: 'small', onOpen: (el) => el.querySelector('form').addEventListener('submit', async (e) => {

@@ -100,6 +100,8 @@
 
   <h3>載入互通資料到網頁（選用）</h3>
   <p>只有你在網頁登入 AUTH 驗證碼並按「載入電腦、手機的角色」時，瀏覽器才會下載你自己的互通資料並在瀏覽器裡解開，只取角色、聲骸、武器與共鳴鏈，存在這個瀏覽器。登入時伺服器會發給瀏覽器一把只能讀取的憑證，保存 14 天，不能修改或刪除互通資料。這些角色不會自動上傳到排行。</p>
+  <h3>排行上的名字（選用）</h3>
+  <p>只有你在網頁登入 AUTH 驗證碼，並在「設定名字」按下「公開並儲存」後，你取的名字才會和你的遊戲帳號 UID 一起存到我們在 Cloudflare 的伺服器，並<b>公開</b>顯示在網頁的全服排行，任何人都看得到；圖片辨識到的名字會接在後面。伺服器另外保存由你的帳號算出的代號，只用來確認之後是同一個人在修改，不會公開。你可以隨時按「改回辨識的名字」，名字會立即從伺服器刪除；沒有刪除就會一直保留。請勿冒充他人，或使用辱罵、色情與含個人資料的名字，我們會把這類名字收起來。</p>
   <h3>排軸（選用）</h3>
   <p>登入 AUTH 驗證碼後，你排的連招與電腦版配隊頁的隊伍會存到我們在 Cloudflare 的伺服器，讓電腦版和網頁版共用。這些內容以你的帳號代號對應，沒有另外加密，我們看得到；400 天沒有使用會自動刪除。</p>
   <p>按「上傳到共享排軸」後，標題、三位角色、動作、備註與你填的署名會公開，任何人都看得到；選「只產生分享碼」時，拿到分享碼的人才看得到。你的 UID 與 Discord 帳號不會顯示。你可以隨時取消分享，取消後就會刪除。分享過的連招標題也會列在好友看得到的內容裡。請勿上傳別人的作品，或包含辱罵、色情、廣告與個人資料的內容；被多人檢舉時會自動收起來。</p>
@@ -251,6 +253,8 @@
 
   <h3>Loading synced data on the website (optional)</h3>
   <p>Only when you sign in with an AUTH code on the website and press "Load from my apps" does your browser download your own synced data and decrypt it in the browser. It takes only characters, echoes, weapons and resonance chain, and keeps them in that browser. The server gives the browser a read-only credential kept for 14 days; it cannot change or delete synced data. These characters are not uploaded to the ranking automatically.</p>
+  <h3>Your name in the ranking (optional)</h3>
+  <p>Only when you sign in with an AUTH code on the website and press "Save publicly" under "Set your name" is the name you chose stored on our Cloudflare server together with your game UID and shown <b>publicly</b> in the website's server ranking, where anyone can see it. The name read from your image follows it. The server also keeps an identifier derived from your account, used only to confirm that later changes come from the same person; it is never public. Press "Remove" at any time to delete the name from the server immediately; otherwise it is kept. Do not impersonate others or use abusive, sexual or personal information as a name; we hide such names.</p>
   <h3>Rotations (optional)</h3>
   <p>After you sign in with an AUTH code, the rotations you make and the teams on the Windows app's team page are stored on our Cloudflare server so the Windows app and website can share them. They are linked to a code derived from your account and are not separately encrypted, so we can see them. They are deleted after 400 days without use.</p>
   <p>If you publish a rotation, its title, three characters, actions, notes and the name you sign with become public. With "Code only", only people who have the code can see it. Your UID and Discord account are never shown. You can stop sharing at any time, which deletes it. Titles of shared rotations also appear in what your friends can see. Do not upload other people's work, or insults, sexual content, ads or personal data. Rotations reported by several people are hidden automatically.</p>

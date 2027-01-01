@@ -4,7 +4,7 @@
   'use strict';
   /* 這個函式會轉成文字放進 Worker，不能用外面的變數 */
   function body() {
-    const KEEP = 12 * 36e5, SCHEMA = 3, IMG = 'https://wutheringwaves-dc.kurogames-global.com/back/', W = 7; // 每顆聲骸 7 格：Cost／主詞條／5 條副詞條
+    const KEEP = 12 * 36e5, SCHEMA = 4, IMG = 'https://wutheringwaves-dc.kurogames-global.com/back/', W = 7; // 每顆聲骸 7 格：Cost／主詞條／5 條副詞條
     /* 舊紀錄讀錯的角色名 → 正確角色（都對過原圖）。只影響這裡的顯示，不改雲端資料 */
     const FIX = { 圭寢三自: '清宵', 圭寢訪三: '清宵', 震窗疚三: '清宵', 秧秧玄彩: '秧秧玄翎', 棋秧玄鐘: '秧秧玄翎', 卡提希恕: '卡提希婭', 景燃噁吮: '景燃', 琳祭品到: '琳奈', 路西: '露西', 圳帕: '露帕', 達妮妃: '達妮婭', 陸茸斯: '陸赫斯', 重重: '穗穗', 穗生: '穗穗', 尤話: '尤諾', 西格利卡: '西格莉卡', 蕾具卡: '麗貝卡', 匡寧: '莫寧' };
     let meta = null, job = null, alias = {}, custom = { map: {}, name: '' };
@@ -42,7 +42,7 @@
             if (quoted) { if (c === 92) { if (at + 1 >= buf.length) break; at++; } else if (c === 34) quoted = false; continue; }
             if (c === 34) quoted = true;
             else if (c === 123) { if (!depth++) start = at; }
-            else if (c === 125) { if (!--depth) { const d = JSON.parse(buf.slice(start, at + 1)); start = -1; count++; d.role = FIX[d.role] || d.role; latest.set((d.uid || '') + '|' + (d.role || ''), d); const pic = String(d.url || d.imageUrl || ''); d.img = pic.startsWith(IMG) ? pic.slice(IMG.length) : ''; d.imageUrl = d.url = d.notes = undefined; /* 原圖只留網址後半，省空間 */ } }
+            else if (c === 125) { if (!--depth) { const d = JSON.parse(buf.slice(start, at + 1)); start = -1; count++; d.role = FIX[d.role] || d.role; const who = (d.uid || '') + '|' + (d.role || ''), had = latest.get(who); d.at = Date.parse(d.ts) || 0; if (!had || d.at >= had.at) latest.set(who, d); /* 清單不是照時間排的，要看上傳時間 */ const pic = String(d.url || d.imageUrl || ''); d.img = pic.startsWith(IMG) ? pic.slice(IMG.length) : ''; d.imageUrl = d.url = d.notes = undefined; /* 原圖只留網址後半，省空間 */ } }
             else if (c === 93 && !depth) { tail = buf.slice(at + 1); state = 2; break; }
           }
           if (state === 1) { const cut = start >= 0 ? start : at; buf = buf.slice(cut); at -= cut; if (start >= 0) start = 0; }
@@ -115,6 +115,33 @@
       return roles.get(role);
     }
     const builds = (role) => rank_weights[role] || [];
+    /* 自己剛上傳（或剛從雲端載入）的比存著的新：只換那幾筆，不用重新下載全服。回傳有沒有換到 */
+    async function mine(list) {
+      if (job) await job.catch(() => {});
+      if (!meta) return false;
+      const ids = new Map(meta.dict.map((v, i) => [v, i])), id = (v) => { v = String(v == null ? '' : v); let n = ids.get(v); if (n === undefined) { ids.set(v, n = meta.dict.length); meta.dict.push(v); } return n; };
+      const changed = [];
+      for (const d of list) {
+        let g = await group(d.role);
+        if (!builds(d.role).length || !d.echoes.length) continue;
+        let i = g ? g.uid.indexOf(d.uid) : -1;
+        if (i >= 0 && !d.fresh && g.ts[i] >= d.ts) continue;
+        if (i < 0) {
+          const old = g || { n: 0, e: new Uint32Array(0), weapon: new Uint32Array(0), chain: new Uint8Array(0), ts: new Float64Array(0), uid: [], player: [], img: [], size: [] }, n = old.n + 1;
+          const grow = (from, to) => { to.set(from); return to; };
+          g = { n, e: grow(old.e, new Uint32Array(n * 5 * W)), weapon: grow(old.weapon, new Uint32Array(n)), chain: grow(old.chain, new Uint8Array(n)), ts: grow(old.ts, new Float64Array(n)), uid: [...old.uid, d.uid], player: [...old.player, ''], img: [...old.img, ''], size: [...old.size, 0] };
+          i = old.n; roles.set(d.role, g); meta.counts[d.role] = n; meta.total++;
+        }
+        g.weapon[i] = id(d.weapon); g.chain[i] = d.chain; g.ts[i] = d.ts; g.player[i] = d.player; g.img[i] = d.url.startsWith(IMG) ? d.url.slice(IMG.length) : ''; g.size[i] = Math.min(5, d.echoes.length);
+        g.e.fill(0, i * 5 * W, (i + 1) * 5 * W);
+        d.echoes.slice(0, 5).forEach((x, k) => { const o = (i * 5 + k) * W, subs = safeSplit(x.s, ','); g.e[o] = id(x.c); g.e[o + 1] = id(x.m); for (let s = 0; s < 5; s++) g.e[o + 2 + s] = s === 4 ? id(subs.slice(4).join(',')) : id(subs[s] || ''); });
+        changed.push(d.role);
+      }
+      if (!changed.length) return false;
+      for (const k of scored.keys()) if (changed.includes(k.split('|')[1])) scored.delete(k);
+      await kv('readwrite', (s) => { s.put(meta, 'meta'); for (const r of changed) s.put(roles.get(r), 'r:' + r); }).catch(() => {});
+      return true;
+    }
     /* 這個角色所有人的分數（由高到低），以及全體統計 */
     async function table(role, build = 0, mode = 'zh') {
       const key = mode + '|' + role + '|' + build;
@@ -156,6 +183,7 @@
     }
     const methods = {
       ensure: ({ url, force }) => ensure(url, force),
+      async mine({ list }) { return { changed: await mine(list), info: info() }; },
       alias: ({ map }) => { alias = map; scored.clear(); },
       custom: ({ map, name }) => { custom = { map, name }; addCustom(); for (const k of scored.keys()) if (k.startsWith('zh')) scored.delete(k); },
       wwuid: ({ data }) => { WW = data; for (const k of scored.keys()) if (k.startsWith('ww')) scored.delete(k); },
@@ -191,11 +219,11 @@
         for (let i = 0; i < t.g.n; i++) if (!uid || t.g.uid[i] !== uid) { others++; if (t.score[i] > score) above++; }
         return { rank: above + 1, total: others + 1 };
       },
-      async page({ role, build, offset, limit, find, weapon, mode }) {
+      async page({ role, build, offset, limit, find, weapon, mode, also = [] }) {
         const t = await table(role, build, mode);
         if (!t) return { rows: [], total: 0 };
-        const needle = String(find || '').trim().toLowerCase(), hits = [];
-        t.order.forEach((i, rank) => { if ((!needle || t.g.player[i].toLowerCase().includes(needle) || t.g.uid[i] === needle) && (!weapon || canon(meta.dict[t.g.weapon[i]]) === weapon)) hits.push([i, rank]); });
+        const needle = String(find || '').trim().toLowerCase(), named = new Set(also), hits = [];
+        t.order.forEach((i, rank) => { if ((!needle || t.g.player[i].toLowerCase().includes(needle) || t.g.uid[i] === needle || named.has(t.g.uid[i])) && (!weapon || canon(meta.dict[t.g.weapon[i]]) === weapon)) hits.push([i, rank]); });
         return { total: hits.length, rows: hits.slice(offset, offset + limit).map(([i, rank]) => ({ ...unpack(role, i), url: t.g.img && t.g.img[i] ? IMG + t.g.img[i] : '', rank: rank + 1, score: t.score[i], pct: t.pct[i] })) };
       },
     };
@@ -213,7 +241,7 @@
     worker = new Worker(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })));
     worker.onmessage = ({ data }) => {
       if (data.event === 'progress') { rank.progress = data; if (GZ.hooks.rankProgress) GZ.hooks.rankProgress(data); return; }
-      if (data.event === 'ready') { rank.info = data.info; if (GZ.hooks.rankReady) GZ.hooks.rankReady(); return; }
+      if (data.event === 'ready') { rank.info = data.info; rank.mine().catch(() => {}); if (GZ.hooks.rankReady) GZ.hooks.rankReady(); return; }
       const job = waiting.get(data.id);
       waiting.delete(data.id);
       if (data.error) job.reject(new Error(data.error)); else job.resolve(data.result);
@@ -230,10 +258,21 @@
     if (rank.info && !force) return Promise.resolve(rank.info);
     rank.loading = true; rank.error = '';
     return (job = ask('ensure', { url: GZ.api('getRankInitData'), force })
-      .then((info) => (rank.info = info), (e) => { rank.error = e.message; throw e; })
+      .then(async (info) => { rank.info = info; await rank.mine().catch(() => {}); return info; }, (e) => { rank.error = e.message; throw e; })
       .finally(() => { job = null; rank.loading = false; rank.progress = null; }));
   };
   rank.ask = ask;
+  /* 這個 UID 在雲端的最新紀錄併進存著的排行；fresh＝剛上傳成功的那筆，一定換上 */
+  rank.mine = async (fresh) => {
+    const uid = fresh ? String(fresh.global.uid) : GZ.uid(), best = new Map();
+    if (!rank.info || !/^\d{9}$/.test(uid)) return;
+    for (const h of fresh ? [fresh] : GZ.history()) if (String(h.global.uid) === uid && (fresh || h.uploadStatus === 'success') && !GZ.isLocal(h)) { const had = best.get(h.global.role); if (!had || GZ.timeOf(h) > GZ.timeOf(had)) best.set(h.global.role, h); }
+    const list = [...best.values()].map((h) => ({ uid, role: h.global.role, player: String(h.global.player || ''), weapon: h.global.weapon, chain: h.chains.filter(Boolean).length, url: String(h.url || ''), ts: fresh ? Date.now() : GZ.timeOf(h), fresh: !!fresh,
+      echoes: h.echoes.map((e) => ({ c: String(e.cost || ''), m: e.main2 ? `${e.main1},${e.main2}` : String(e.main1 || ''), s: (e.subs || []).map((s) => s.name + s.val).join(',') })) }));
+    if (!list.length) return;
+    const got = await ask('mine', { list });
+    if (got.changed) { rank.info = got.info; GZ.clearRankCache(); GZ.hooks.refresh(); }
+  };
   rank.alias = (map) => ask('alias', { map });
   rank.wwuid = (data) => ask('wwuid', { data });
   rank.custom = (map, name) => ask('custom', { map, name });
