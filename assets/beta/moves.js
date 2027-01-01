@@ -146,7 +146,9 @@
   }
 
   /* ---------- 畫面 ---------- */
-  const st = { tab: 'mine', q: '', team: null, rows: null, more: false, page: 0, asked: 0, say: '', edit: null, sel: -1, who: 0, undo: [], woke: false };
+  const st = { tab: '', q: '', team: null, rows: null, more: false, page: 0, asked: 0, say: '', edit: null, sel: -1, who: 0, undo: [], woke: false };
+  /* 玩家還沒選過分頁時：沒登入或自己還沒有排軸就先看共享的；互通抓到自己的就換過去，之後固定不再跳 */
+  const tabNow = () => st.tab || (F.pass() && book().items.length ? (st.tab = 'mine') : 'board');
   const faces = (team) => `<span class="mv-faces">${team.map((n) => face(n)).join('')}</span>`;
   const btn = (name, zh, en, cls = '', more = '') => `<button type="button" class="btn ${cls}" data-act="${name}"${more}>${T(zh, en)}</button>`;
   function page(id, query) {
@@ -154,10 +156,10 @@
     if (query.code && codeIn('GZR' + query.code)) { const c = codeIn('GZR' + query.code); history.replaceState(null, '', '#/moves'); setTimeout(() => open(c), 0); }
     if (query.team) { const team = query.team.split('/').map((n) => (n ? appRole(n) : null)); history.replaceState(null, '', '#/moves'); setTimeout(() => forTeam(team), 0); }
     if (st.edit) return editor();
-    const tab = (k, zh, en) => `<button type="button" data-act="mv-tab" data-k="${k}" aria-pressed="${st.tab === k}">${T(zh, en)}</button>`;
+    const now = tabNow(), tab = (k, zh, en) => `<button type="button" data-act="mv-tab" data-k="${k}" aria-pressed="${now === k}">${T(zh, en)}</button>`;
     return `<div class="mv"><div class="head"><h1>${T('排軸', 'Rotations')}</h1>${btn('mv-new', '排一套新的', 'New rotation', 'pri')}${btn('mv-paste', '貼上文字或分享碼', 'Paste text or code')}</div>
       <div class="seg2 mv-tabs" role="group" aria-label="${T('來源', 'Source')}">${tab('mine', '我的', 'Mine')}${tab('board', '共享排軸', 'Shared')}${tab('friends', '好友', 'Friends')}</div>
-      ${st.tab === 'mine' ? mine() : st.tab === 'friends' ? pals() : board()}</div>`;
+      ${now === 'mine' ? mine() : now === 'friends' ? pals() : board()}</div>`;
   }
   const line = (x, more, end) => `<li class="mv-row">${faces(x.team)}<div><b data-raw>${esc(x.name)}</b><p class="b-mut" data-raw>${more}</p></div>${end}</li>`;
   const sharedText = (s) => (s ? `　${s.open ? T('已公開', 'Public') : T('只有分享碼', 'Code only')} ${showCode(s.code)}` : '');
@@ -229,7 +231,7 @@
     if (have) return start(have);
     start({ team, name: team.filter(Boolean).map(show).join('／'), steps: [] });
   }
-  function save(silent) { if (!st.edit.steps.length) { toast(T('還沒有加動作', 'Add some actions first')); return null; } st.edit = put(st.edit); soon(); if (!silent) toast(F.pass() ? T('已儲存，電腦版也會更新', 'Saved and synced') : T('已存在這台裝置', 'Saved on this device'), 'ok'); draw(); return st.edit; }
+  function save(silent) { if (!st.edit.steps.length) { toast(T('還沒有加動作', 'Add some actions first')); return null; } st.edit = put(st.edit); st.tab = 'mine'; soon(); if (!silent) toast(F.pass() ? T('已儲存，電腦版也會更新', 'Saved and synced') : T('已存在這台裝置', 'Saved on this device'), 'ok'); draw(); return st.edit; }
   const copy = async (text, said) => { try { await Promise.race([navigator.clipboard.writeText(text), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 4000))]); toast(said, 'ok'); } catch (e) { dialog(T('請自己複製', 'Copy this'), `<textarea class="in" readonly>${esc(text)}</textarea>`, { cls: 'small' }); } };
   const linkOf = (code) => `${new URL('echo.html', location.href).href}#/moves?code=${code}`;
   /* 攻略圖：圖片服務用分享碼畫，和電腦版、DC 機器人是同一張 */
@@ -257,7 +259,7 @@
     let got; try { got = await call('GET', '/v1/board/' + code); } catch (e) { return toast(e.message, 'bad'); }
     const own = !!got.mine, x = clean({ ...got.item, id: newId(), source: own ? got.item.source : `共享排軸／${tidy(got.author, 12) || '匿名'}／${showCode(code)}` });
     const v = await dialog(x.name, `<div class="mv">${faces(x.team)}<p class="b-mut" data-raw>${esc(tidy(got.author, 12))}　${showCode(code)}</p>${axis(x)}${track(x)}</div><div class="b-row end">${own ? `<button type="button" class="btn danger" data-value="off">${T('取消分享', 'Stop sharing')}</button>` : `<button type="button" class="btn" data-value="bad">${T('檢舉', 'Report')}</button>`}<button type="button" class="btn" data-value="link">${T('複製連結', 'Copy link')}</button><button type="button" class="btn" data-value="pic">${T('攻略圖', 'Guide image')}</button><button type="button" class="btn pri" data-value="use">${T('存到我的排軸', 'Save to mine')}</button></div>`);
-    if (v === 'use') { const saved = put(x); call('POST', `/v1/board/${code}/use`, {}).catch(() => {}); soon(); start(saved); toast(T('已存到我的排軸，可以直接改', 'Saved, edit it as you like'), 'ok'); }
+    if (v === 'use') { const saved = put(x); st.tab = 'mine'; call('POST', `/v1/board/${code}/use`, {}).catch(() => {}); soon(); start(saved); toast(T('已存到我的排軸，可以直接改', 'Saved, edit it as you like'), 'ok'); }
     else if (v === 'pic') poster(code, x.name);
     else if (v === 'link') copy(linkOf(code), T('已複製連結', 'Link copied'));
     else if (v === 'bad') { if (await login() && await confirmBox(T('檢舉這份排軸？', 'Report this rotation?'), T('名稱不當、廣告或亂填的內容才需要檢舉。', 'For offensive names, ads or junk.'), T('檢舉', 'Report'), true)) call('POST', `/v1/board/${code}/report`, {}).then(() => toast(T('已送出，謝謝', 'Sent, thank you'), 'ok'), (e) => toast(e.message, 'bad')); }
@@ -335,7 +337,7 @@
     'mv-new': () => { start({ team: [], steps: [] }); return false; }, 'mv-paste': () => { paste(); return false; }, 'mv-login': () => { login(); return false; },
     'mv-edit': (b) => { const x = book().items.find((y) => y.id === b.dataset.id); if (x) start(x); return false; },
     'mv-drop': (b) => { const x = book().items.find((y) => y.id === b.dataset.id), s = book().shared[b.dataset.id]; if (x) confirmBox(T(`刪除「${x.name}」？`, `Delete “${x.name}”?`), s ? T('電腦版的也會一起刪掉。已經分享出去的那份還在，要一起拿掉請先取消分享。', 'Also removed from the Windows app. The shared copy stays until you stop sharing.') : T('電腦版的也會一起刪掉。', 'Also removed from the Windows app.'), T('刪除', 'Delete'), true).then((yes) => { if (yes) { drop(x.id); soon(); draw(); } }); return false; },
-    'mv-share': (b) => { share(b.dataset.id); return false; }, 'mv-see': (b) => { open(b.dataset.code); return false; }, 'mv-more': () => { load(st.page + 1); return false; },
+    'mv-share': (b) => { share(b.dataset.id); return false; }, 'mv-see': (b) => { st.tab = tabNow(); open(b.dataset.code); return false; }, 'mv-more': () => { st.tab = 'board'; load(st.page + 1); return false; },
     'mv-team': (b) => { forTeam(b.dataset.team.split('/').map((n) => n || null)); return false; }, 'mv-team-off': () => { st.team = null; load(0); },
     'mv-back': () => { (dirty() ? dialog(T('還沒有儲存', 'Unsaved changes'), `<p>${T('要先存起來嗎？', 'Save before leaving?')}</p><div class="b-row end"><button type="button" class="btn" data-value="no">${T('不存', 'Discard')}</button><button type="button" class="btn pri" data-value="yes">${T('儲存', 'Save')}</button></div>`, { cls: 'small' }) : Promise.resolve('no')).then((v) => { if (!v) return; if (v === 'yes') save(); st.edit = null; draw(); }); return false; },
     'mv-save': () => { save(); return false; }, 'mv-undo': () => { const old = st.undo.pop(); if (old) { st.edit = JSON.parse(old); st.sel = Math.min(st.sel, st.edit.steps.length - 1); } },
@@ -349,8 +351,8 @@
     'mv-app': () => { fromApp(); return false; },
   };
   let typing = 0;
-  addEventListener('input', (e) => { if (e.isComposing) return; if (e.target.id === 'mv-q') { st.q = e.target.value; clearTimeout(typing); typing = setTimeout(() => { const c = codeIn(st.q); if (c) { st.q = ''; load(0); open(c); } else load(0); }, 350); } else if (e.target.id === 'mv-name' && st.edit) st.edit.name = tidy(e.target.value, 20) || T('我的連招', 'My rotation'); });
-  addEventListener('compositionend', (e) => { if (e.target.id === 'mv-q') { st.q = e.target.value; load(0); } else if (e.target.id === 'mv-name' && st.edit) st.edit.name = tidy(e.target.value, 20); });
+  addEventListener('input', (e) => { if (e.isComposing) return; if (e.target.id === 'mv-q') { st.q = e.target.value; st.tab = 'board'; clearTimeout(typing); typing = setTimeout(() => { const c = codeIn(st.q); if (c) { st.q = ''; load(0); open(c); } else load(0); }, 350); } else if (e.target.id === 'mv-name' && st.edit) st.edit.name = tidy(e.target.value, 20) || T('我的連招', 'My rotation'); });
+  addEventListener('compositionend', (e) => { if (e.target.id === 'mv-q') { st.q = e.target.value; st.tab = 'board'; load(0); } else if (e.target.id === 'mv-name' && st.edit) st.edit.name = tidy(e.target.value, 20); });
   addEventListener('change', (e) => { if (e.target.id === 'mv-sec' && st.edit && st.edit.steps[st.sel]) { const v = e.target.value; change((x) => { const s = x.steps[st.sel], t = v === '' ? {} : timing({ sec: +v }); if (t.sec == null) delete s.sec; else s.sec = t.sec; }); return; } if (e.target.id === 'mv-note' && st.edit && st.edit.steps[st.sel]) change((x) => { x.steps[st.sel].note = tidy(e.target.value.replace(/[()（）]/g, ''), 12); }); });
   addEventListener('submit', (e) => { if (e.target.dataset.form !== 'mv-quick') return; e.preventDefault(); const el = $('#mv-fast'), got = quick(el.value, st.who); if (!got.steps.length) return toast(T('看不懂，例如 2eqr1a3z', 'Try 2eqr1a3z')); el.value = ''; st.who = got.who; insert(got.steps); });
   let drag = -1; const near = (e) => e.target.closest && e.target.closest('.mv-step[draggable]'), clear = () => document.querySelectorAll('.mv-step.drop').forEach((x) => x.classList.remove('drop'));
