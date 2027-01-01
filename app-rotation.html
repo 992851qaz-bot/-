@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-lang-reload><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title data-en="Rotation overlay and buff timers on Android | GAMEZH">手機版懸浮排軸與 buff 倒數｜GAMEZH</title><script src="assets/i18n.js?v=20261227b"></script><link rel="icon" href="icons/favicon-48.png"><meta name="robots" content="noindex">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#12141c;color:#eeeae0;font:16px/1.6 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:auto;padding:24px 16px 56px}
+h1,h2{font-family:"Noto Serif TC","Source Han Serif TC","PMingLiU",serif;line-height:1.2;margin:0}
+h1{font-size:32px}h2{font-size:26px;margin-top:52px}p{margin:8px 0 16px;color:#bdb9ae;max-width:44em}
+.stage{position:relative;aspect-ratio:2340/1080;background:#000;overflow:hidden;border-radius:10px}
+.stage:fullscreen{border-radius:0;width:100vw;height:100vh;display:grid;place-items:center}
+.stage svg{display:block;width:100%;height:100%}
+.bar{display:flex;flex-wrap:wrap;gap:4px 22px;align-items:center;margin:12px 0}
+.set{display:flex;flex-wrap:wrap;gap:0 4px}
+button{font:inherit;color:#bdb9ae;background:none;border:0;border-bottom:2px solid transparent;min-height:44px;padding:0 10px;cursor:pointer}
+button[aria-pressed=true]{color:#f0d79b;border-color:#f0d79b}button:hover{color:#fff}button:focus-visible,g:focus-visible{outline:2px solid #f0d79b;outline-offset:2px}
+.say{min-height:3.2em}.soon{color:#f0d79b;margin:0 0 6px;font-size:15px}.fine{font-size:14.5px;margin-top:40px}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:18px 36px;margin:20px 0 0}dt{font-weight:700;color:#f0d79b}dd{margin:2px 0 0;color:#cfcbc0}
+text{font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;font-weight:700;paint-order:stroke;stroke:#05080e;stroke-opacity:.8;stroke-width:8px;stroke-linejoin:round;user-select:none}
+.serif{font-family:"Noto Serif TC","PMingLiU",serif}
+@keyframes in{from{opacity:0}}.fade{animation:in .18s}
+@keyframes glow{50%{opacity:.35}}.glow{animation:glow 1.1s infinite}
+@media(prefers-reduced-motion:reduce){.fade,.glow{animation:none}}
+.embed .full{display:none}.embed main{padding:0;max-width:none}.top{display:flex;gap:16px;align-items:center;justify-content:space-between;margin-bottom:22px}.top a{color:#f0d79b}
+html[lang=en] h1,html[lang=en] h2{font-family:Georgia,"Times New Roman",serif}
+@media(max-width:700px){#fight{aspect-ratio:1300/860}#fight:fullscreen{aspect-ratio:auto}#pick:not(:fullscreen){aspect-ratio:auto;overflow-x:auto}#pick:not(:fullscreen) svg{width:760px;height:auto}h1{font-size:28px}h2{font-size:23px;margin-top:40px}}
+</style><script>if(/[?&]embed\b/.test(location.search))document.documentElement.classList.add('embed')</script></head><body><main>
+<div class="top full"><a href="app.html" data-en="Back to the Android app">回手機版介紹</a><button class="lang-toggle" type="button" data-lang-toggle></button></div>
+<p class="soon full" data-en="Coming in the next app update">手機版下一版推出</p><h1 class="full" data-en="Your next move, and how long your buffs last">下一步按什麼、buff 剩幾秒，都在畫面上</h1>
+<p class="full" data-en="When a fight starts, the app shows your team's rotation and moves on by itself as you use skills.">進戰鬥就顯示你這隊的排軸，放完技能自己往下走。</p>
+<div class="stage" id="fight"><svg viewBox="0 0 2340 1080" role="img" aria-label="戰鬥畫面上的排軸提示與增益倒數" data-en-aria-label="Rotation steps and buff timers on a battle screenshot"></svg></div>
+<div class="bar"><div class="set" id="style"></div><div class="set" id="size"></div><div class="set" id="tone"></div>
+<div class="set"><button id="prev" data-en="Back">上一步</button><button id="play" aria-pressed="true" data-en="Autoplay">自動播放</button><button id="next" data-en="Next">下一步</button><button id="ult" aria-pressed="true" data-en="Teammate Liberation">隊友解放倒數</button><button id="buff" aria-pressed="true" data-en="Buff timers">增益倒數</button><button data-full="fight" data-en="Full screen">全螢幕</button></div></div>
+<p class="say" id="say"></p>
+
+<h2 data-en="Buff timers, bottom left">左下角是 buff 倒數</h2>
+<dl>
+<div><dt data-en="How many seconds are left">還剩幾秒</dt><dd data-en="Each icon is a buff on your active character. Under 3 seconds the number turns gold, so you know when to refresh it.">圖示是場上角色身上的 buff，旁邊是剩餘秒數。剩不到 3 秒會變金色，提醒你該補了。</dd></div>
+<div><dt data-en="Works from your first fight">第一場就能用</dt><dd data-en="Common buffs start with durations measured by other players. After a few fights, the app replaces them with your own.">常見的 buff 先用大家量到的秒數。打幾場之後，會換成從你自己畫面量到的。</dd></div>
+<div><dt data-en="New buff? It learns by watching">沒看過的也會學</dt><dd data-en="It shows a percentage first, then seconds once it has watched the icon run down.">先顯示剩下幾成，看它退過一段之後，就改成秒數。</dd></div>
+<div><dt data-en="Teammate Liberation">隊友的解放</dt><dd data-en="Shown next to each teammate: seconds left, or ready.">寫在隊友頭像旁邊：還要幾秒，或已經好了。</dd></div>
+</dl>
+
+<h2 data-en="Picking a team: tap one, see who fits">選隊畫面：點一位，就標出隊友</h2>
+<p data-en="Tap a portrait to try it; tap again to clear. Suggestions come from shared rotations and only include characters you own.">直接點頭像試試，再點一次取消。推薦來自共享排軸，只標你擁有的角色。</p>
+<div class="stage" id="pick"><svg viewBox="0 0 2340 1080" aria-label="選角畫面上的隊友提示" data-en-aria-label="Teammate hints on the team selection screen"></svg></div>
+<div class="bar"><div class="set" id="try"></div><div class="set"><button data-full="pick" data-en="Full screen">全螢幕</button></div></div>
+
+<h2 data-en="How it differs from the PC version">手機和電腦版不同的地方</h2>
+<dl>
+<div><dt data-en="Basic attacks are not ticked off one by one">普攻和長按不會一下一下打勾</dt><dd data-en="A phone cannot see where you tap, only cooldowns on Skill, Liberation and Echo, plus character swaps. So it shows one short segment and moves on when the last skill in it is used.">手機讀不到你點了哪裡，只看得到技能、解放、聲骸的冷卻和換人。所以一次顯示一小段，放出這段最後的技能就跳下一段。</dd></div>
+<div><dt data-en="It shows, it never presses">只顯示，不代按</dt><dd data-en="The overlay ignores touch, so your taps still reach the game. You pick the team yourself.">提示不吃觸控，點下去還是點到遊戲。選隊也要你自己點。</dd></div>
+<div><dt data-en="It uses more battery in fights">戰鬥中會比較耗電</dt><dd data-en="It keeps watching the skill buttons. It stops outside fights and below 15% battery, and you can turn it off.">要一直看技能鈕那一小塊。沒進戰鬥、電量低於 15% 就停，也可以整個關掉。</dd></div>
+<div><dt data-en="Hints hide while you scroll the list">滑動名單時先收起來</dt><dd data-en="They come back once the list stops, so nobody else gets marked. If a good teammate is further down, it says so.">停下來才重新標，不會標到別人身上。推薦的人在下面，會寫「往下滑還有誰」。</dd></div>
+</dl>
+<p class="fine" data-en="Real game screenshots (Chinese version) with the overlay redrawn for this demo; timers are examples. The app keeps improving, so what you see on your phone is what counts. Fan-made, not affiliated with Kuro Games.">遊戲畫面是實機截圖，提示為網頁示範重繪，秒數是示範用的。App 持續優化中，介面和功能一切以手機實機為準。本工具不是庫洛遊戲官方產品。</p>
+</main>
+<script src="assets/rot.js?v=2"></script></body></html>

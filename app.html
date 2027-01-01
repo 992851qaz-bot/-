@@ -26,10 +26,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
-<link rel="preload" href="assets/fonts/wdxl-app.woff2?v=9" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/wdxl-app.woff2?v=10" as="font" type="font/woff2" crossorigin>
 <style>
 /* WDXL Lubrifont TC（SIL OFL 1.1），只含本頁用到的字；改文案後要重新產生 */
-@font-face{font-family:"WDXL Lubrifont TC";src:url(assets/fonts/wdxl-app.woff2?v=9) format("woff2");font-display:swap}
+@font-face{font-family:"WDXL Lubrifont TC";src:url(assets/fonts/wdxl-app.woff2?v=10) format("woff2");font-display:swap}
 :root{color-scheme:light;--ink:#1c0a0e;--red:#ff4d2e;--ice:#a5dcff;--lilac:#cdb8ff;--sun:#ffd53d;--pale:#fff4ee;--big:"WDXL Lubrifont TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;--pad:max(5vw,18px)}
 *{box-sizing:border-box;min-width:0;margin:0}
 html{scroll-behavior:smooth;overflow-x:clip}[hidden]{display:none!important}main{overflow-x:clip}
@@ -166,6 +166,7 @@ dialog button{width:100%;height:56px;border:0;background:var(--sun);color:var(--
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}body,.phone iframe,.game1 img,.snapph>div,.go,.shot .over,.shot::after{transition:none}}
  .lang-toggle.lang-toggle{min-height:44px;border:2px solid var(--ink);border-radius:99px;font-family:inherit}.lang-toggle.lang-toggle:hover{border-color:var(--ink);background:var(--ink);color:#fff}
 @media(max-width:800px){nav{padding-right:var(--pad)}}
+.rota{background:#12141c;color:#eeeae0}.rota .intro{max-width:34em;margin:24px 0 30px;color:#cfcbc0}.rota a{color:#f0d79b}.rota iframe{display:block;width:100%;height:1900px;border:0}
 /* 英文字比較長：標題小一點、導覽列晚一點才全部顯示 */
 html[data-lang=en] body{line-height:1.6}[data-lang=en] h2{font-size:clamp(38px,4.9vw,72px)}[data-lang=en] h1{font-size:min(7.6vw,13vh,116px)}
 [data-lang=en] nav{gap:20px;padding-right:calc(var(--pad) + 150px)}[data-lang=en] nav a,[data-lang=en] nav button{white-space:nowrap}
@@ -176,7 +177,7 @@ html[data-lang=en] body{line-height:1.6}[data-lang=en] h2{font-size:clamp(38px,4
 <body>
 <nav aria-label="主選單" data-en-aria-label="Main menu">
   <a class="me" href="./"><img src="icons/icon-192.png" alt="">GAMEZH</a>
-  <a href="#story" data-en="Features">功能</a><a href="#game" data-en="In game">遊戲畫面</a><a href="#cards" data-en="Images">生圖</a><a href="#live" data-en="Camera">錄影</a><a href="#snap" data-en="Screenshot">截圖</a><a href="#safe" data-en="FAQ">常見疑問</a><a href="#next" data-en="Roadmap">未來方向</a><a href="echo.html" data-en="Web version">網頁版</a>
+  <a href="#story" data-en="Features">功能</a><a href="#game" data-en="In game">遊戲畫面</a><a href="#rotation" data-en="Rotation">排軸</a><a href="#cards" data-en="Images">生圖</a><a href="#live" data-en="Camera">錄影</a><a href="#snap" data-en="Screenshot">截圖</a><a href="#safe" data-en="FAQ">常見疑問</a><a href="#next" data-en="Roadmap">未來方向</a><a href="echo.html" data-en="Web version">網頁版</a>
   <button class="lang-toggle" type="button" data-lang-toggle></button>
   <a class="sign" href="#join" data-en="Join the test">報名試用</a>
 </nav>
@@ -226,6 +227,13 @@ html[data-lang=en] body{line-height:1.6}[data-lang=en] h2{font-size:clamp(38px,4
     <li data-en="&lt;b&gt;Follow the answer&lt;/b&gt;The score, the useful stats and whether to keep tuning, with the reason."><b>照著答案做</b>分數、有效詞條、要不要繼續開，連理由都寫出來。</li>
   </ol>
   <div class="real"><img src="img/app/app_realtest.webp?v=3" data-en-src="img/app/en/app_realtest.webp" width="1600" height="900" loading="lazy" alt="手機真機實測：驚蟄獵手 28.5 分、B 級，離 A 還差 1.5" data-en-alt="Tested on a real phone: Electro Predator, 28.5 points, grade B, 1.5 short of A"><div><h3 data-en="Tested on a real phone">真機實測</h3><p data-en="A real result from a phone: 28.5 points, 1.5 short of grade A. The image was enhanced for clarity, with a title and an enlarged score added. The phone was running the Chinese version.">在手機上實際跑出來的結果：28.5 分，離 A 級還差 1.5。圖片經過高清修復，並加上標題和放大的分數。</p></div></div>
+</section>
+
+<section class="band rota" id="rotation">
+  <h2 data-en="Your next move,&lt;br&gt;and your buff timers">下一步按什麼，<br>buff 還剩幾秒</h2>
+  <p class="intro" data-en="In a fight, the app shows your team's rotation in the middle and buff timers at the bottom left. Try moving it around.">進戰鬥後，排軸寫在畫面中間，buff 倒數在左下角。下面可以換位置、換大小，自己試試看。</p>
+  <iframe id="rotaDemo" data-src="app-rotation.html?embed=1" title="手機版排軸與 buff 倒數示範" data-en-title="Android rotation and buff timer demo" loading="lazy" allow="fullscreen" scrolling="no"></iframe>
+  <p class="intro" data-en="Coming in the next app update. &lt;a href=&quot;exe.html#rotation&quot;&gt;See the PC version&lt;/a&gt; or &lt;a href=&quot;echo.html#/moves&quot;&gt;build a rotation on the web&lt;/a&gt;.">手機版下一版推出。也可以<a href="exe.html#rotation">看電腦版</a>，或先<a href="echo.html#/moves">在網頁排軸</a>。</p>
 </section>
 
 <section class="band cards" id="cards">
@@ -356,5 +364,8 @@ html[data-lang=en] body{line-height:1.6}[data-lang=en] h2{font-size:clamp(38px,4
 <dialog id="pic" aria-label="放大看圖" data-en-aria-label="Larger image"><div></div><p class="ctl"><button type="button" id="picPrev" data-en="Previous">上一張</button><button type="button" id="picShut" data-en="Close">關閉</button><button type="button" id="picNext" data-en="Next">下一張</button></p></dialog>
 
 <script src="assets/ap.js?v=444fcd93"></script>
+<script>
+(function(){var f=document.getElementById('rotaDemo');function fit(){try{var m=f.contentDocument.querySelector('main');if(!m)return;f.style.height=m.offsetHeight+'px';new ResizeObserver(function(){if(!f.contentDocument.fullscreenElement)f.style.height=m.offsetHeight+'px'}).observe(m)}catch(e){}}f.addEventListener('load',fit);f.src=f.dataset.src+'&lang='+(document.documentElement.dataset.lang||'zh')})();
+</script>
 </body>
 </html>

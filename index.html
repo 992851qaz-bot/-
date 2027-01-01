@@ -217,25 +217,17 @@
 
     footer { border-top: 1px solid var(--line); padding: 32px 0 calc(32px + var(--safe-b)); color: var(--dim); font-size: 13px; }
 
-    /* 新功能預告：連招提示（正式推出後刪這段、#rotaTeaser 和 img/rotation-*.webp） */
-    .teaser { position: relative; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,460px); align-items: center; gap: 24px; margin: -40px 0 44px; padding: 26px 28px;
-      border: 1px solid var(--mark); background: #0d1220; text-align: left; overflow: hidden; }
-    .teaser-char { position: absolute; top: 0; right: 390px; height: 100%; width: 300px; object-fit: cover; object-position: 50% 20%;
-      -webkit-mask-image: linear-gradient(90deg, transparent, #000 35%, #000 65%, transparent); mask-image: linear-gradient(90deg, transparent, #000 35%, #000 65%, transparent); }
-    .teaser-txt { position: relative; display: grid; gap: 10px; justify-items: start; }
-    .teaser-tag { padding: 5px 12px; background: #d9342f; color: #fff; font-size: 14px; font-weight: 700; line-height: 1.4; }
-    .teaser h2 { font: 900 clamp(26px, 3.1vw, 36px)/1.25 var(--sans); }
-    .teaser h2 span { display: block; color: var(--mark); }
-    .teaser-sub { font-size: 15px; color: var(--text); }
-    .teaser-when { margin-top: 4px; padding: 7px 14px; background: var(--mark); color: #14110a; font-size: 17px; font-weight: 800; line-height: 1.45; }
-    .teaser-when span { display: inline-block; }
-    .teaser-panel { position: relative; width: 100%; border-radius: 12px; }
-    @media (max-width: 960px) {
-      .teaser { grid-template-columns: minmax(0,1fr); gap: 16px; padding: 18px 16px 16px; margin: -16px 0 32px; }
-      .teaser-char { right: -40px; height: 230px; width: 220px; opacity: .55; }
-      html[lang="en"] .teaser-char { opacity: .3; }
-      .teaser-panel { max-width: 460px; }
-    }
+    /* 排軸與 buff 倒數：首頁入口 */
+    .teaser { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.25fr); align-items: center; gap: 32px; margin: -40px 0 44px; padding: 26px 28px; border: 1px solid var(--line-2); background: #0d1220; text-align: left; }
+    .teaser-txt { display: grid; gap: 12px; justify-items: start; }
+    .teaser h2 { font: 900 clamp(26px, 3.1vw, 36px)/1.3 var(--sans); }
+    .teaser h2 span { display: block; color: var(--gold); }
+    .teaser-sub { color: var(--text); }
+    .teaser-go { display: flex; flex-wrap: wrap; gap: 10px; }
+    .teaser-note { font-size: 14px; color: var(--muted); }
+    .teaser-note a { color: var(--gold); text-decoration: underline; text-underline-offset: 3px; }
+    .teaser-panel, .teaser-panel video { display: block; width: 100%; height: auto; }
+    @media (max-width: 960px) { .teaser { grid-template-columns: minmax(0,1fr); gap: 18px; padding: 18px 16px; margin: -16px 0 32px; } .teaser-panel { order: -1; } }
 
     /* 首頁 hero 裡的小膠囊 */
     .news { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 26px; }
@@ -477,14 +469,13 @@
     <section class="hero" id="home">
       <div class="wrap hero-in">
         <section class="teaser" id="rotaTeaser" aria-labelledby="rotaTitle">
-          <img class="teaser-char" src="img/rotation-char.webp" width="640" height="714" alt="">
           <div class="teaser-txt">
-            <span class="teaser-tag" data-en="Coming soon">新功能預告</span>
-            <h2 id="rotaTitle" data-en="Forget rotations.&lt;span&gt;Follow the overlay.&lt;/span&gt;">打軸不用背了<span>懸浮直接提示</span></h2>
-            <p class="teaser-sub" data-en="Screen recognition · Custom rotations">螢幕辨識・自訂編軸</p>
-            <p class="teaser-when" data-en="PC testing first &lt;span&gt;(in development, stay tuned)&lt;/span&gt;">電腦版優先測試<span>（開發中敬請期待）</span></p>
+            <h2 id="rotaTitle" data-en="Your next move,&lt;span&gt;and how long buffs last&lt;/span&gt;">下一步按什麼<span>buff 還剩幾秒</span></h2>
+            <p class="teaser-sub" data-en="Shown on the game as you fight. The steps move on by themselves.">打的時候直接寫在遊戲畫面上，放完技能自己往下走。</p>
+            <div class="teaser-go"><a class="btn gold" href="exe.html#rotation" data-en="PC demo">電腦版演示</a><a class="btn" href="app.html#rotation" data-en="Android demo">手機版演示</a></div>
+            <p class="teaser-note" data-en="Now in testing. You can already &lt;a href=&quot;echo.html#/moves&quot;&gt;build a rotation on the web&lt;/a&gt;.">懸浮提示還在測試版。<a href="echo.html#/moves">網頁排軸</a>現在就能用。</p>
           </div>
-          <img class="teaser-panel" src="img/rotation-panel.webp" width="920" height="358" alt="技能連招提示畫面：聲骸、技能 E、普攻、普攻、解放 R、切換，並標出下一步" data-en-alt="Rotation overlay: Echo, Skill E, basic attack, basic attack, Liberation R, swap, with the next step highlighted">
+          <a class="teaser-panel" href="exe.html#rotation" aria-label="看電腦版演示" data-en-aria-label="See the PC demo"><video src="img/rotation/pc-play.mp4" poster="img/rotation/pc-play.webp" width="1120" height="630" muted loop playsinline preload="none" data-autoplay></video></a>
         </section>
         <div data-en="Wuthering Waves toolbox · FAN-MADE" class="eyebrow center">鳴潮玩家工具箱 · FAN-MADE</div>
         <h1 data-en="Build Echoes&lt;span&gt;without the guesswork.&lt;/span&gt;">養聲骸，<span>少走冤枉路。</span></h1>
@@ -603,6 +594,7 @@
           <ul class="checks">
             <li data-en="&lt;span&gt;&lt;b&gt;Immersive mode&lt;/b&gt;: scores live in the game, no window in the way.&lt;/span&gt;"><span><b>沉浸模式</b>：分數直接長在遊戲裡，沒有視窗擋畫面。</span></li>
             <li data-en="&lt;span&gt;&lt;b&gt;Keep or stop&lt;/b&gt;: see the ending early and stop in time.&lt;/span&gt;"><span><b>強化建議</b>：還沒開滿就算好結局，歪了叫你停。</span></li>
+            <li data-en="&lt;span&gt;&lt;b&gt;Rotation and buff timers&lt;/b&gt; (test version): your next move and seconds left, on screen.&lt;/span&gt;"><span><b>排軸與 buff 倒數</b>（測試版）：下一步和剩餘秒數，直接寫在畫面上。</span></li>
             <li data-en="&lt;span&gt;&lt;b&gt;Damage table&lt;/b&gt;: key sequences, weapons and what to build next.&lt;/span&gt;"><span><b>傷害表</b>：關鍵鏈、換武器、下一步練什麼。</span></li>
             <li data-en="&lt;span&gt;&lt;b&gt;And more&lt;/b&gt;: pull analysis, teams, rankings and share cards.&lt;/span&gt;"><span><b>還有更多</b>：抽卡分析、矩陣編隊、全服排行、分享圖。</span></li>
           </ul>
