@@ -84,6 +84,16 @@
   <p>你在 Discord 使用「好友」時，機器人會依你填的 UID 和你的 Discord 帳號，讀取並更新下方所說的「共用的好友名單」，不需要先按「驗證本人」；加好友、同意、刪除、改備註與改分享設定，都會同步到手機版、電腦版和網頁版。只有你按「同意並產生」之後，機器人才會替你產生好友碼並分享：暱稱、你選擇公開的角色配裝（來自你傳到 Discord 的角色圖），以及你自己開啟時的喚取統計（總數、五星數、平均與最近的五星，不含完整紀錄；驗證過本人時也會用互通的紀錄來算）。預設要你同意才看得到、UID 遮住中間、不分享喚取統計。</p>
   <p>這些內容由機器人加密後上傳，<b>加密前機器人看得到</b>；好友碼存在共用的好友名單裡，金鑰在伺服器。你按「貼到頻道」時，暱稱、公開的角色和好友碼會顯示在那個頻道，看得到的人都能向你申請。按「停止分享」會刪除已上傳的配裝。</p>
 
+  <h3>Discord 機器人的聊天頻道（選用）</h3>
+  <p>機器人只會讀取管理員指定為「聊天頻道」的頻道，其他頻道的聊天不讀。它用關鍵字判斷訊息是不是查詢，不會把訊息交給 AI。</p>
+  <ul>
+    <li>一般聊天不會保存。看起來是查詢的訊息會暫時交給背景程式處理，處理完就刪除。</li>
+    <li>為了讓按鈕認得是誰查的，會記下機器人那則回覆的編號，以及你的 Discord 帳號識別碼與名稱。看起來像問題回報的訊息會暫存文字，方便先幫你填好；無法確定是不是遊戲截圖的圖片會暫存網址，等你確認後再分析。以上資料超過 7 天會陸續清除。</li>
+    <li>你按下送出的問題回報會保存，並傳到我們的私人 Discord 頻道，內容包含你寫的文字、Discord 名稱與帳號識別碼；從聊天頻道回報時，也會附上原訊息的連結。</li>
+  </ul>
+  <h3>Discord 機器人分析官方角色圖</h3>
+  <p>你在 Discord 分析遊戲官方 Discord 產生的角色圖（網址開頭為 wutheringwaves-dc.kurogames-global.com）時，如果圖上的 UID 是你自己在機器人綁定的，讀清楚後會直接存到網頁版的紀錄，不會再另外詢問。存的內容包含 UID、玩家名稱、角色、武器、共鳴鏈、聲骸與圖片網址。別人的圖只分析，不會自動保存。</p>
+
   <h3>好友（選用，預設關閉）</h3>
   <p>只有你按下「同意並開始分享」後才會上傳，內容先在手機上以 AES-256 加密，再存到我們在 Cloudflare 的伺服器：</p>
   <ul>
@@ -233,6 +243,16 @@
   <p>After the first successful sync it runs automatically, and you can turn it off at any time. A backup is kept on your phone before merging.</p>
   <h3>"Verify it is you" in the Discord bot (optional)</h3>
   <p>Only after you choose "Verify it is you" in our Discord bot and complete it does the bot read your sync data, to show your characters, Convene records and friends on Discord. The bot stores, in encrypted form, a key that can decrypt your sync data, together with your Discord account identifier. It can also obtain the key described above from the sync server. The bot uses only character loadouts, Convene records and your friend list (friend codes, names, your notes and which accounts you chose to view), does not change this sync data, and does not save what it reads to the bot's database. It uses the friend codes in the list to read what your friends share with you and shows it to you. Only you can see this, and it covers no more than you can see in the app. A friend is no longer shown after they stop sharing, or after you remove them in the app and sync. Characters and accounts you have hidden are not shown. Only you can see your Convene records; characters appear in the channel where you run the query, like other queries. "Unlink" immediately deletes the key stored by the bot and stops the reading.</p>
+  <h3>Discord bot chat channels (optional)</h3>
+  <p>The bot only reads channels that an administrator has set as a "chat channel". It does not read chat in other channels. It uses keywords to tell whether a message is a query, and does not send messages to any AI.</p>
+  <ul>
+    <li>Ordinary chat is not stored. A message that looks like a query is handed to a background task and deleted once it has been handled.</li>
+    <li>So that buttons know who asked, we record the ID of the bot's reply together with your Discord account ID and name. If a message looks like a problem report, its text is kept for a while so the form can be filled in for you. If we cannot tell whether an image is a game screenshot, its link is kept until you confirm. This data is cleared progressively after 7 days.</li>
+    <li>Problem reports you submit are stored and sent to our private Discord channel, with the text you wrote, your Discord name and account ID. Reports started from a chat channel also include a link to the original message.</li>
+  </ul>
+  <h3>Official character cards analysed by the Discord bot</h3>
+  <p>When you analyse a character card made by the game's official Discord bot (links starting with wutheringwaves-dc.kurogames-global.com) and the UID on it is one you have linked in our bot, the result is saved to the web version's records as soon as it is read clearly, without asking again. This includes the UID, player name, character, weapon, resonance chain, echoes and the image link. Cards that belong to other people are only analysed and are not saved automatically.</p>
+
   <h3>Friends in the Discord bot (optional)</h3>
   <p>When you use Friends on Discord, the bot uses the UID you entered and your Discord account to read and update the "Shared friend list" described in the friends section. "Verify it is you" is not required. Adding, approving or removing friends and changing notes or sharing settings also applies to the Android, PC and web versions. Only after you choose "Agree and create" does the bot create a friend code and share: your nickname, the character loadouts you choose to show (from the character images you sent on Discord), and, only if you turn it on, Convene statistics (totals, number of 5-stars, averages and recent 5-stars, not the full records; if you have verified, synced records are also used to calculate them). By default, your approval is required, the middle of your UID is hidden and Convene statistics are not shared.</p>
   <p>The bot encrypts this content before uploading it, but <b>the bot can see it before encryption</b>. Your friend code is kept in the shared friend list, whose key is on the server. When you choose to post your card in a channel, your nickname, shown characters and friend code appear there, and anyone who can see it can send you a request. "Stop sharing" deletes the uploaded loadouts.</p>
