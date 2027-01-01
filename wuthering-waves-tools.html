@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<!-- 給英文搜尋用的介紹頁：內容直接寫在 HTML，不轉址。en.html 那幾頁只負責分享縮圖，打開會轉走，Google 收錄不到 -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wuthering Waves Tools: Free Echo Score Calculator | GAMEZH</title>
+<meta name="description" content="Free Wuthering Waves tools: score all five Echoes from one character image, find which to replace, compare server ranks and plan builds. No install needed.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://992851qaz-bot.github.io/-/wuthering-waves-tools.html">
+<link rel="alternate" hreflang="en" href="https://992851qaz-bot.github.io/-/wuthering-waves-tools.html">
+<link rel="alternate" hreflang="zh-Hant" href="https://992851qaz-bot.github.io/-/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="GAMEZH">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://992851qaz-bot.github.io/-/wuthering-waves-tools.html">
+<meta property="og:title" content="Wuthering Waves Tools: Free Echo Score Calculator">
+<meta property="og:description" content="Score all five Echoes from one character image and see which to replace first. Free and fan-made.">
+<meta property="og:image" content="https://992851qaz-bot.github.io/-/img/en/og-home.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0b0e17">
+<link rel="icon" type="image/png" sizes="48x48" href="icons/favicon-48.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"GAMEZH Wuthering Waves Echo Analyzer","url":"https://992851qaz-bot.github.io/-/wuthering-waves-tools.html","image":"https://992851qaz-bot.github.io/-/img/en/og-echo.jpg","description":"Free fan-made Wuthering Waves Echo score calculator. Paste a character image link to score five Echoes, find the weakest one and compare server ranks.","applicationCategory":"GameApplication","operatingSystem":"Web","inLanguage":["en","zh-Hant"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+<style>
+:root{--bg:#0b0e17;--panel:#131a2e;--line:rgba(232,214,170,.2);--gold:#e3cd9a;--text:#f1eee6;--muted:#b0b3c1}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+a{color:var(--gold)}img{display:block;max-width:100%;height:auto}
+.w{max-width:1040px;margin:0 auto;padding:0 20px}
+header{border-bottom:1px solid var(--line)}header .w{display:flex;align-items:center;gap:10px;min-height:64px}
+header a{display:flex;align-items:center;gap:10px;color:var(--text);text-decoration:none;font-weight:700;letter-spacing:.1em}
+header a:last-child{margin-left:auto;font-weight:400;letter-spacing:0;color:var(--gold)}
+h1,h2{line-height:1.2;text-wrap:balance}h1{font-size:clamp(32px,6vw,54px);margin:56px 0 16px}h2{font-size:clamp(24px,4vw,32px);margin:0 0 12px}h3{margin:0 0 4px;font-size:18px}
+p{margin:0 0 14px;color:var(--muted);max-width:64ch}section{padding:48px 0;border-top:1px solid var(--line)}
+.lead{font-size:18px}.b{display:flex;flex-wrap:wrap;gap:12px;margin:24px 0 40px}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;border:1px solid var(--gold);text-decoration:none;font-weight:600}.btn.p{background:var(--gold);color:#1a1508}
+.shot{border:1px solid var(--line);margin:24px 0 0;width:100%}
+.v{aspect-ratio:16/9;width:100%;border:1px solid var(--line);display:block}
+ol,ul{padding-left:22px;color:var(--muted);max-width:64ch}li{margin:0 0 8px}li b{color:var(--text)}
+.g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:20px}.g>div{padding:22px;border:1px solid var(--line);background:var(--panel)}.g p:last-child{margin:0}
+footer{border-top:1px solid var(--line);padding:28px 0 40px;font-size:14px}
+@media(max-width:700px){.g{grid-template-columns:minmax(0,1fr)}h1{margin-top:36px}}
+</style>
+</head>
+<body>
+<header><div class="w"><a href="./?lang=en"><img src="icons/logo.png" width="34" height="34" alt="">GAMEZH</a><a href="./?lang=zh" lang="zh-Hant" hreflang="zh-Hant">中文</a></div></header>
+<main class="w">
+  <h1>Free Wuthering Waves tools for building Echoes</h1>
+  <p class="lead">Paste one character image and get a score for all five Echoes, plus the one to replace first. It runs in your browser on PC or phone.</p>
+  <div class="b"><a class="btn p" href="echo.html?lang=en">Score my Echoes</a><a class="btn" href="./?lang=en">See every tool</a></div>
+
+  <section id="echo-score">
+    <h2>Echo score calculator</h2>
+    <p>The Echo Analyzer reads your stats from the image, so you don't type substats by hand.</p>
+    <ol>
+      <li>Get your character card from the official Wuthering Waves Discord bot.</li>
+      <li>Copy the image link.</li>
+      <li>Paste it into the <a href="echo.html?lang=en">Echo Analyzer</a>.</li>
+    </ol>
+    <ul>
+      <li><b>Echo scores and crit value:</b> each of the five Echoes is graded for that character.</li>
+      <li><b>Weakest Echo:</b> see which slot to farm next.</li>
+      <li><b>Leaderboards:</b> compare your build with other players who use the tool.</li>
+      <li><b>Substat simulator and planner:</b> try rolls and set a goal before you spend materials.</li>
+    </ul>
+    <img class="shot" src="img/en/ana-scores.webp" width="1400" height="509" alt="Wuthering Waves Echo score cards for five Echoes" loading="lazy">
+  </section>
+
+  <section id="video">
+    <h2>Keep tuning this Echo, or stop?</h2>
+    <p>A short look at the Android app scoring Echoes in the game.</p>
+    <iframe class="v" src="https://www.youtube-nocookie.com/embed/TMs5-JdlERU" title="Wuthering Waves: Keep Tuning This Echo, or Stop? GameZH for Android" loading="lazy" allow="encrypted-media; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+    <p style="margin-top:12px"><a href="https://youtu.be/TMs5-JdlERU">Watch on YouTube</a></p>
+  </section>
+
+  <section id="more">
+    <h2>More Wuthering Waves tools</h2>
+    <div class="g">
+      <div><h3><a href="exe.html?lang=en">Echo Score HUD for Windows</a></h3><p>Click an Echo in the game and its score appears beside the stats, with advice on whether to keep leveling.</p></div>
+      <div><h3><a href="app.html?lang=en">Android app</a></h3><p>Scores Echoes on your phone. It is in closed testing, and the current version is in Traditional Chinese, with English on the way.</p></div>
+      <div><h3><a href="echo.html?lang=en#/moves">Rotation planner</a></h3><p>Write out a team rotation, share it with a code, or start from one another player shared.</p></div>
+      <div><h3><a href="echo.html?lang=en#/teams">Team planner</a></h3><p>Lay out all your teams on one screen.</p></div>
+    </div>
+  </section>
+
+  <section id="faq">
+    <h2>Questions</h2>
+    <h3>Is it free?</h3><p>Yes. The web tools are free and need no install.</p>
+    <h3>How does the Echo score work?</h3><p>The GAMEZH score looks at substats and weighs them by how useful they are to that character. You can switch to the WutheringWavesUID standard, which counts main stats too. The two scales can't be compared with each other.</p>
+    <h3>Does it change game files?</h3><p>No. The web analyzer only reads the image you give it. The Windows and Android versions read what is on your screen.</p>
+    <h3>Is it official?</h3><p>No. GAMEZH is made by a player and is not affiliated with or endorsed by Kuro Games.</p>
+    <p>Found a wrong score? Tell us on <a href="https://discord.gg/WWewHKwMwa" rel="noopener">Discord</a>.</p>
+  </section>
+</main>
+<footer><div class="w"><p>GAMEZH is a fan-made third-party tool. Wuthering Waves is a trademark of its owner.</p></div></footer>
+</body>
+</html>
