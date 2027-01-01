@@ -92,7 +92,7 @@
     <li>你按下送出的問題回報會保存，並傳到我們的私人 Discord 頻道，內容包含你寫的文字、Discord 名稱與帳號識別碼；從聊天頻道回報時，也會附上原訊息的連結。</li>
   </ul>
   <h3>Discord 機器人分析官方角色圖</h3>
-  <p>你在 Discord 分析遊戲官方 Discord 產生的角色圖（網址開頭為 wutheringwaves-dc.kurogames-global.com）時，如果圖上的 UID 是你自己在機器人綁定的，讀清楚後會直接存到網頁版的紀錄，不會再另外詢問。存的內容包含 UID、玩家名稱、角色、武器、共鳴鏈、聲骸與圖片網址。別人的圖只分析，不會自動保存。</p>
+  <p>你在 Discord 分析遊戲官方 Discord 產生的角色圖（網址開頭為 wutheringwaves-dc.kurogames-global.com）時，如果圖上的 UID 是你自己在機器人綁定的，讀清楚後會直接加到全服排行的資料庫，不會再另外詢問。存的內容包含 UID、玩家名稱、角色、武器、共鳴鏈、聲骸與圖片網址。這些資料會<b>公開</b>：任何人都能在排行看到玩家名稱、角色、武器、共鳴鏈與聲骸，也能點開原圖，<b>圖上的玩家名稱與 UID 沒有遮住</b>。不想公開的話，請不要用機器人分析自己的官方角色圖，或先在機器人移除綁定的 UID；已經加入的，可以透過下方的 Discord 要求我們刪除。別人的圖只分析，不會自動加入。</p>
 
   <h3>好友（選用，預設關閉）</h3>
   <p>只有你按下「同意並開始分享」後才會上傳，內容先在手機上以 AES-256 加密，再存到我們在 Cloudflare 的伺服器：</p>
@@ -251,7 +251,7 @@
     <li>Problem reports you submit are stored and sent to our private Discord channel, with the text you wrote, your Discord name and account ID. Reports started from a chat channel also include a link to the original message.</li>
   </ul>
   <h3>Official character cards analysed by the Discord bot</h3>
-  <p>When you analyse a character card made by the game's official Discord bot (links starting with wutheringwaves-dc.kurogames-global.com) and the UID on it is one you have linked in our bot, the result is saved to the web version's records as soon as it is read clearly, without asking again. This includes the UID, player name, character, weapon, resonance chain, echoes and the image link. Cards that belong to other people are only analysed and are not saved automatically.</p>
+  <p>When you analyse a character card made by the game's official Discord bot (links starting with wutheringwaves-dc.kurogames-global.com) and the UID on it is one you have linked in our bot, the result is added to the server ranking database as soon as it is read clearly, without asking again. This includes the UID, player name, character, weapon, resonance chain, echoes and the image link. This data is <b>public</b>: anyone can see the player name, character, weapon, resonance chain and echoes in the ranking, and can open the original image, where <b>the player name and UID are not covered</b>. If you do not want this, do not analyse your own official cards with the bot, or unlink your UID in the bot first. To remove entries already added, contact us through the Discord below. Cards that belong to other people are only analysed and are not added automatically.</p>
 
   <h3>Friends in the Discord bot (optional)</h3>
   <p>When you use Friends on Discord, the bot uses the UID you entered and your Discord account to read and update the "Shared friend list" described in the friends section. "Verify it is you" is not required. Adding, approving or removing friends and changing notes or sharing settings also applies to the Android, PC and web versions. Only after you choose "Agree and create" does the bot create a friend code and share: your nickname, the character loadouts you choose to show (from the character images you sent on Discord), and, only if you turn it on, Convene statistics (totals, number of 5-stars, averages and recent 5-stars, not the full records; if you have verified, synced records are also used to calculate them). By default, your approval is required, the middle of your UID is hidden and Convene statistics are not shared.</p>
