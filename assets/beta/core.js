@@ -6,7 +6,7 @@ function safeFixed(val, digits = 1) {
 function safeSplit(str, delimiter = '-') {
             return String(str || "").split(delimiter);
         }
-const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbzQfn6YjiTrIJI7D8SKyauQgTWwGa9_F6_3dx0qNIW6_dzCcJpPdXpN5ywZEWhnOfI8/exec?token=WW_ZH_DATABASE_SECURE_TOKEN_2026";
+const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbw5BkhqUoY4tgag9p64dwEHT7RNoRJXbmccHw8mFmcujnNOUEcaOGoKHF29p74oS8gr/exec?token=WW_ZH_DATABASE_SECURE_TOKEN_2026";
 const DEFAULT_OFFLINE_API_URL = "https://script.google.com/macros/s/AKfycbw1wXrNC47znoLpGN6qBEATjlmE6UWgYtjs9KfU5MIpF9feqlsf3Z25bPkGJcLgzuZz/exec";
 const ALLOWED_DOMAIN = "https://wutheringwaves-dc.kurogames-global.com/back/";
 const SUB_ALIAS_MAP = { "生命": "生命", "生命值": "生命", "生命固定": "生命", "生命百分比": "生命百分比", "生命%": "生命百分比", "攻擊": "攻擊", "攻擊力": "攻擊", "攻擊固定": "攻擊", "攻擊百分比": "攻擊百分比", "攻擊%": "攻擊百分比", "防禦": "防禦", "防御": "防禦", "防禦力": "防禦", "防御力": "防禦", "防禦百分比": "防禦百分比", "防禦%": "防禦百分比", "防御百分比": "防禦百分比", "暴擊": "暴擊", "爆擊": "暴擊", "暴擎": "暴擊", "暴擊傷害": "暴擊傷害", "爆擊傷害": "暴擊傷害", "暴傷": "暴擊傷害", "爆擊率": "暴擊", "共鳴效率": "共鳴效率", "效率": "共鳴效率", "普攻傷害加成": "普攻傷害加成", "普攻": "普攻傷害加成", "重擊傷害加成": "重擊傷害加成", "重擊": "重擊傷害加成", "共鳴技能傷害加成": "共鳴技能傷害加成", "共鳴技能": "共鳴技能傷害加成", "技能": "共鳴技能傷害加成", "E技能": "共鳴技能傷害加成", "共鳴解放傷害加成": "共鳴解放傷害加成", "共鳴解放": "共鳴解放傷害加成", "大招": "共鳴解放傷害加成", "解放": "共鳴解放傷害加成" };
@@ -480,7 +480,7 @@ function getOfflineApiUrl() {
         }
 function getMainApiUrl() {
             const raw = (localStorage.getItem('ww_gas_url') || '').trim();
-            if (!raw) return DEFAULT_GAS_URL;
+            if (!raw || raw.includes('AKfycbzQfn6YjiTrIJI7D8SKyauQgTWwGa9_F6_3dx0qNIW6_dzCcJpPdXpN5ywZEWhnOfI8')) return DEFAULT_GAS_URL; // 舊部署會把換過聲骸的紀錄誤判成重複
             const offlineUrl = getOfflineApiUrl();
             if (raw === offlineUrl || raw === DEFAULT_OFFLINE_API_URL) return DEFAULT_GAS_URL;
             return raw;
