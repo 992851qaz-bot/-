@@ -252,3 +252,5 @@ main:has(.tm) { max-width: 1560px; padding-top: 14px; } .tmx { display: grid; gr
 
 /* 自己取的名字；括號裡是圖片辨識到的 */
 .nm-was { color: var(--t3); font-weight: 400; font-size: .8em; } .nm-set, .rk-at button { color: var(--ac); min-height: 44px; font-size: 13px; } .nm-view { font-size: 18px; font-weight: 700; overflow-wrap: anywhere; } .rk-at { margin: -6px 0 12px; }
+.cloudline.todo .ic { color: var(--warn); } .cloudline.todo a { color: var(--ac); min-height: 40px; display: inline-flex; align-items: center; } .incloud .ic { width: 15px; height: 15px; color: var(--good); vertical-align: -2px; margin-right: 4px; }
+.cloudline > span { max-width: calc(100% - 36px); }

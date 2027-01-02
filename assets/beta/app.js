@@ -198,7 +198,7 @@
     setUid(uid);
     const last = GZ.roster(uid).find((h) => h.global.role === g.role);
     if (last && isRecordIdenticalToLatest(last, g, chains, echoes)) { toast(T('和上一筆紀錄相同，直接打開', 'Same as your last record'), 'ok'); location.hash = `#/c/${last.id}/report`; return; }
-    const item = GZ.save({ id: Date.now(), dbId: null, ts: new Date().toLocaleString(), url, global: g, chains, echoes, uploadStatus: hasErrors(echoes) ? 'wait_fix' : 'pending', hasUnsavedNote: false });
+    const item = GZ.save({ id: Date.now(), dbId: null, at: Date.now(), ts: new Date().toLocaleString(), url, global: g, chains, echoes, uploadStatus: hasErrors(echoes) ? 'wait_fix' : 'pending', hasUnsavedNote: false });
     location.hash = `#/c/${item.id}/report`;
     if (item.uploadStatus === 'wait_fix') return toast(T('有欄位沒讀清楚，請按「檢查並上傳」修正', 'Some fields need fixing before upload'), 'bad');
     toast(T('分析完成，正在存到雲端…', 'Done. Saving to the cloud…')); send(item); // 不等上傳，報告先給玩家看
@@ -207,15 +207,20 @@
   async function send(item) {
     if (sending.has(item.id)) return; sending.add(item.id);
     item.uploadStatus = 'uploading'; GZ.save(item); GZ.hooks.refresh();
-    try { await GZ.upload(item); rank.mine(item).catch(() => {}); const n = GZ.rewards.uploaded(item); GZ.hooks.refresh(); toast(T('已存到雲端', 'Saved to the cloud') + (n ? T(`，獲得 ${n} 積分`, `, +${n} points`) : ''), 'ok'); } catch (e) { toast(T('已存在這台裝置，但上傳失敗：', 'Saved here, but upload failed: ') + e.message, 'bad'); }
+    try { await GZ.upload(item); rank.mine(item).catch(() => {}); const n = GZ.rewards.uploaded(item); GZ.hooks.refresh(); toast((item.uploadStatus === 'duplicate' ? T('雲端已有相同紀錄，這台裝置會以這筆為最新', 'Already in the cloud. This device keeps it as the latest') : T('已存到雲端', 'Saved to the cloud')) + (n ? T(`，獲得 ${n} 積分`, `, +${n} points`) : ''), 'ok'); } catch (e) { toast(T('已存在這台裝置，但上傳失敗：', 'Saved here, but upload failed: ') + e.message, 'bad'); }
     finally { sending.delete(item.id); GZ.hooks.refresh(); }
   }
 
-  /* 開網站時自動補傳先前沒傳成功的。後端會擋掉重複的，所以重傳是安全的 */
+  /* 開網站時自動補傳先前沒傳成功的。後端用「收到的時間」當紀錄時間，所以先讀雲端，只補每個角色最新的那筆：補傳更舊的會蓋掉後來的新聲骸 */
   let resending = false;
   async function resend() {
-    const list = GZ.history().filter((h) => GZ.canUpload(h) && String(h.global.uid) !== BLOCKED).slice(0, 20); if (resending || sending.size || !list.length) return;
-    resending = true; let ok = 0;
+    const waiting = () => GZ.history().filter((h) => GZ.canUpload(h) && !sending.has(h.id) && String(h.global.uid) !== BLOCKED); if (resending || job || sending.size || !waiting().length) return;
+    resending = true; let ok = 0; const list = [];
+    for (const uid of new Set(waiting().map((h) => String(h.global.uid)))) {
+      try { await GZ.syncUid(uid); } catch (e) { continue; } // 不知道雲端有沒有更新的，就先不補
+      const top = new Set(GZ.roster(uid).map((h) => String(h.id))); list.push(...waiting().filter((h) => String(h.global.uid) === uid && top.has(String(h.id))));
+    }
+    list.splice(20);
     for (const item of list) { try { await GZ.upload(item); rank.mine(item).catch(() => {}); GZ.rewards.uploaded(item); ok++; } catch (e) { break; } } // 一筆失敗多半是連線問題，下次再試
     resending = false; GZ.hooks.refresh();
     if (ok) toast(T(`已把先前沒傳成功的 ${ok} 筆補傳到雲端`, `Uploaded ${ok} earlier records`), 'ok');
@@ -270,7 +275,7 @@
         const out = JSON.parse(JSON.stringify(work));
         out.echoes.forEach((x) => { x.subs = (x.subs || []).filter((s) => !s.blank); });
         if (go.id === 'ed-draft') {
-          GZ.save(Object.assign(out, { id: Date.now(), dbId: null, ts: new Date().toLocaleString(), uploadStatus: 'custom_local', isCustomRole: true, url: '' }));
+          GZ.save(Object.assign(out, { id: Date.now(), dbId: null, at: Date.now(), ts: new Date().toLocaleString(), uploadStatus: 'custom_local', isCustomRole: true, url: '' }));
           el.close('saved'); await box; location.hash = `#/c/${out.id}/report`; return toast(T('已存成試算稿，不會上傳', 'Draft saved. It is never uploaded.'), 'ok');
         }
         if (!/^\d{9}$/.test(String(out.global.uid))) return toast(T('UID 要剛好 9 位數', 'A UID has exactly 9 digits'), 'bad');

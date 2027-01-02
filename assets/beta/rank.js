@@ -266,7 +266,7 @@
   rank.mine = async (fresh) => {
     const uid = fresh ? String(fresh.global.uid) : GZ.uid(), best = new Map();
     if (!rank.info || !/^\d{9}$/.test(uid)) return;
-    for (const h of fresh ? [fresh] : GZ.history()) if (String(h.global.uid) === uid && (fresh || h.uploadStatus === 'success') && !GZ.isLocal(h)) { const had = best.get(h.global.role); if (!had || GZ.timeOf(h) > GZ.timeOf(had)) best.set(h.global.role, h); }
+    for (const h of fresh ? [fresh] : GZ.history()) if (String(h.global.uid) === uid && (fresh || GZ.inCloud(h)) && !GZ.isLocal(h)) { const had = best.get(h.global.role); if (!had || GZ.timeOf(h) > GZ.timeOf(had)) best.set(h.global.role, h); }
     const list = [...best.values()].map((h) => ({ uid, role: h.global.role, player: String(h.global.player || ''), weapon: h.global.weapon, chain: h.chains.filter(Boolean).length, url: String(h.url || ''), ts: fresh ? Date.now() : GZ.timeOf(h), fresh: !!fresh,
       echoes: h.echoes.map((e) => ({ c: String(e.cost || ''), m: e.main2 ? `${e.main1},${e.main2}` : String(e.main1 || ''), s: (e.subs || []).map((s) => s.name + s.val).join(',') })) }));
     if (!list.length) return;

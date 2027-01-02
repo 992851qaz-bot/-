@@ -163,7 +163,7 @@
     const best = new Map(), old = GZ.history(); let any = false;
     for (const side of ['pc', 'phone']) { const b = await readApp(side); if (!b) continue; any = true; for (const r of appRoles(b)) { const k = r.uid + '|' + r.role, had = best.get(k); if (!had || r.at > had.at) best.set(k, r); } }
     if (!any || !best.size) return 0;
-    const used = new Set(), items = [...best.values()].map((r) => { let id = r.at || Date.now() - 864e5; while (used.has(id)) id++; used.add(id); return { id, dbId: null, ts: new Date(r.at || Date.now()).toLocaleString(), url: '', global: { uid: r.uid, player: '', role: r.role, weapon: r.weapon }, chains: Array.from({ length: 6 }, (_, i) => i < r.chain), uploadStatus: 'app', hasUnsavedNote: false, echoes: r.echoes }; });
+    const used = new Set(), items = [...best.values()].map((r) => { let id = r.at || Date.now() - 864e5; while (used.has(id)) id++; used.add(id); return { id, dbId: null, at: r.at, ts: new Date(r.at || Date.now()).toLocaleString(), url: '', global: { uid: r.uid, player: '', role: r.role, weapon: r.weapon }, chains: Array.from({ length: 6 }, (_, i) => i < r.chain), uploadStatus: 'app', hasUnsavedNote: false, echoes: r.echoes }; });
     if (!write('ww_history', [...items, ...old.filter((h) => h.uploadStatus !== 'app' && !used.has(+h.id))])) throw oops('瀏覽器儲存空間已滿', 'Browser storage is full');
     return items.filter((x) => x.global.uid === pass().uid).length || items.length;
   }

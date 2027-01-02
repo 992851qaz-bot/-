@@ -57,7 +57,8 @@
     return steps;
   }
 
-  const STATUS = { success: ['已存到雲端', 'Saved to cloud'], duplicate: ['已存到雲端', 'Saved to cloud'], uploading: ['上傳中', 'Uploading'], pending: ['尚未上傳', 'Not uploaded'], wait_fix: ['有欄位要修正', 'Needs a fix'], error: ['上傳失敗', 'Upload failed'], custom_local: ['本機試算稿', 'Local draft'], demo: ['範例資料', 'Sample data'], app: ['從電腦、手機載入', 'From your apps'] };
+  const STATUS = { success: ['已存到雲端', 'Saved to cloud'], duplicate: ['雲端已有相同紀錄', 'Already in the cloud'], uploading: ['上傳中', 'Uploading'], pending: ['尚未上傳', 'Not uploaded'], wait_fix: ['有欄位要修正', 'Needs a fix'], error: ['上傳失敗', 'Upload failed'], custom_local: ['本機試算稿', 'Local draft'], demo: ['範例資料', 'Sample data'], app: ['從電腦、手機載入', 'From your apps'] };
+  GZ.statusOf = (h) => T(...(STATUS[h.uploadStatus] || STATUS.pending));
   function header(item, ev, tab) {
     const g = item.global, gr = grade(ev.pct), st = STATUS[item.uploadStatus], builds = ev.builds;
     const retry = ['pending', 'wait_fix', 'error'].includes(item.uploadStatus);
@@ -139,7 +140,7 @@
 
   function compare(item, ev) {
     const role = item.global.role, sum = ev.missing ? null : summary(role, ev.index), mine = subTotals(item.echoes);
-    const past = GZ.history().filter((h) => h.global.role === role && (!h.global.uid || !item.global.uid || String(h.global.uid) === String(item.global.uid))).sort((a, b) => (+b.id || 0) - (+a.id || 0));
+    const past = GZ.history().filter((h) => h.global.role === role && (!h.global.uid || !item.global.uid || String(h.global.uid) === String(item.global.uid))).sort(GZ.newest);
     const log = past.length ? `<section class="gap"><div class="head"><h2>${T('這個角色的歷次紀錄', 'Past records')}</h2></div><div class="scroll"><table><thead><tr><th>${T('時間', 'Date')}</th><th>${T('武器', 'Weapon')}</th><th class="rt">${T('總分', 'Score')}</th><th class="rt">${T('和這筆差', 'vs. this')}</th><th></th></tr></thead><tbody>${past.slice(0, 60).map((h) => { const x = evaluate(h, ev.index), d = x.pct - ev.pct; return `<tr><td>${esc(h.ts)}${GZ.isLocal(h) ? ` <span class="b-chip">${T('試算', 'Draft')}</span>` : ''}</td><td>${esc(h.global.weapon)}</td><td class="rt">${totalText(x.pct)}</td><td class="rt ${d > .05 ? 'b-good' : d < -.05 ? 'b-bad' : ''}">${Math.abs(d) < .05 ? '–' : deltaText(d)}</td><td class="rt">${String(h.id) === String(item.id) ? `<span class="b-mut">${T('目前這筆', 'Viewing')}</span>` : `<a href="#/c/${encodeURIComponent(h.id)}/report">${T('打開', 'Open')}</a>`}</td></tr>`; }).join('')}</tbody></table></div></section>` : '';
     const grow = ev.missing ? '' : GZ.plan.trend(past, ev, item);
     if (!sum) return `<div class="hero">${header(item, ev)}${ev.missing ? '' : scale(ev, sum)}</div>${grow}${log}`;
