@@ -207,7 +207,7 @@
   async function send(item) {
     if (sending.has(item.id)) return; sending.add(item.id);
     item.uploadStatus = 'uploading'; GZ.save(item); GZ.hooks.refresh();
-    try { await GZ.upload(item); rank.mine(item).catch(() => {}); const n = GZ.rewards.uploaded(item); GZ.hooks.refresh(); toast((item.uploadStatus === 'duplicate' ? T('雲端已有相同紀錄，這台裝置會以這筆為最新', 'Already in the cloud. This device keeps it as the latest') : T('已存到雲端', 'Saved to the cloud')) + (n ? T(`，獲得 ${n} 積分`, `, +${n} points`) : ''), 'ok'); } catch (e) { toast(T('已存在這台裝置，但上傳失敗：', 'Saved here, but upload failed: ') + e.message, 'bad'); }
+    try { await GZ.upload(item); rank.mine(item).catch(() => {}); const n = GZ.rewards.uploaded(item); GZ.hooks.refresh(); toast((item.uploadStatus === 'duplicate' ? T('雲端已有相同紀錄', 'Already in the cloud') : T('已存到雲端', 'Saved to the cloud')) + (n ? T(`，獲得 ${n} 積分`, `, +${n} points`) : ''), 'ok'); } catch (e) { toast(T('已存在這台裝置，但上傳失敗：', 'Saved here, but upload failed: ') + e.message, 'bad'); }
     finally { sending.delete(item.id); GZ.hooks.refresh(); }
   }
 
@@ -221,7 +221,7 @@
       const top = new Set(GZ.roster(uid).map((h) => String(h.id))); list.push(...waiting().filter((h) => String(h.global.uid) === uid && top.has(String(h.id))));
     }
     list.splice(20);
-    for (const item of list) { try { await GZ.upload(item); rank.mine(item).catch(() => {}); GZ.rewards.uploaded(item); ok++; } catch (e) { break; } } // 一筆失敗多半是連線問題，下次再試
+    for (const item of list) { try { await GZ.upload(item); rank.mine(item).catch(() => {}); GZ.rewards.uploaded(item); if (item.uploadStatus === 'success') ok++; } catch (e) { break; } } // 一筆失敗多半是連線問題，下次再試
     resending = false; GZ.hooks.refresh();
     if (ok) toast(T(`已把先前沒傳成功的 ${ok} 筆補傳到雲端`, `Uploaded ${ok} earlier records`), 'ok');
   }

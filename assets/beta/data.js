@@ -96,7 +96,7 @@
     };
   }
   /* 雲端紀錄覆蓋同一個 UID 的舊快取，但保留所有還沒上傳的和本機試算稿。
-     這台剛上傳、雲端最新一筆卻不是它的也要留著：換回以前配過的聲骸時，後端只回 duplicate、不會更新時間，丟掉就會變回另一套 */
+     這台剛上傳、雲端最新一筆卻不是它的也要留著，丟掉就會變回舊的那套 */
   async function syncUid(uid, wait = 20e3) {
     const json = await getJson(api('getHistory', `&uid=${encodeURIComponent(uid)}&mode=all`), wait);
     const cloud = (json.data || []).map(fromRow);
@@ -110,6 +110,8 @@
       return !t || (timeOf(h) > timeOf(t) && !isRecordIdenticalToLatest(t, h.global, h.chains, h.echoes));
     };
     const keep = history().filter((h) => isLocal(h) || (inCloud(h) ? (h.uploadStatus === 'duplicate' || !ids.has(String(h.dbId || h.id))) && held(h) : !ids.has(String(h.dbId || h.id))));
+    /* 後端說重複、雲端最新一筆卻不是它：其實沒存進去，改回失敗，下次開網站會自動補傳 */
+    for (const h of keep) if (h.uploadStatus === 'duplicate' && String(h.global.uid || '') === String(uid)) { h.uploadStatus = 'error'; h.dbId = null; }
     if (cloud.length || keep.length) { if (!write('ww_history', [...keep, ...cloud])) throw new Error(T('瀏覽器儲存空間已滿，請先匯出備份再清理', 'Browser storage is full')); write('ww_history_ts_' + uid, String(Date.now())); }
     return cloud.length;
   }
